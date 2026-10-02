@@ -116,6 +116,14 @@ public class CharacterCreationService
         var wel = new WelcomeToTheMatrix { PlayerID = player.PlayerId, Unk1 = [], Unk2 = [] };
         client.NetChannels[ChannelType.Matrix].SendMessage(wel);
 
+        if (ZoneTransfer.ConsumeArrival(player.CharacterId) && zone.POIs.TryGetValue("transport", out var transport))
+        {
+            _logger.Information("Zone {ZoneId} at the transport", zone.ID);
+            player.ArrivalPosition = transport;
+            player.EnterZone(zone, 0, transport);
+            return;
+        }
+
         uint outpostId;
         if (data.Character != null)
         {

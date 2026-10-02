@@ -21,7 +21,10 @@ public static class DataUtils
         AddZone(844, "Omnidyne-M Prototype Stadium", 1461290362014u, new Vector3(-2.26f, -44.72f, 130.17f));
         AddZone(865, "Abyss - Melding Tornado Pocket", 1461290368902u, new Vector3(0.0f, 0.0f, 0.0f));
         AddZone(868, "Cinerarium", 1461290369176u, new Vector3(54.54f, -129.94f, 356.0f));
-        AddZone(1030, "Sertao", 1461290383710u, new Vector3(524.82f, -1110.16f, 773.0f));
+        AddZone(1030, "Sertao", 1461290383710u, new Vector3(522.6f, -1118.8f, 773.0f));
+        _zones[162].POIs.Add("transport", new Vector3(794.8f, -196.0f, 94.0f));
+        _zones[448].POIs.Add("transport", new Vector3(-611.4f, -307.4f, 456.0f));
+        _zones[1030].POIs.Add("transport", new Vector3(522.6f, -1118.8f, 773.0f));
         AddZone(1051, "Baneclaw Lair", 1461290384421u, new Vector3(-56.0f, -36.0f, 216.0f));
         AddZone(1069, "OP01_Operation_Miru", 1461290388635u, new Vector3(-253.31f, -238.03f, 60.5f));
         AddZone(1089, "OP03_Operation_The_ARES_Team", 1461290393342u, new Vector3(819.31f, 148.59f, 75.7f));

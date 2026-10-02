@@ -18,6 +18,7 @@ public static class ZoneTransfer
 {
     private static readonly ILogger _logger = Log.ForContext(typeof(ZoneTransfer));
     private static readonly ConcurrentDictionary<ulong, byte> _pending = new();
+    private static readonly ConcurrentDictionary<ulong, byte> _arrivals = new();
 
     private static readonly Dictionary<uint, uint> _transitDropshipZones = new()
     {
@@ -49,6 +50,11 @@ public static class ZoneTransfer
 
         _ = TransferAsync(player, zone);
         return true;
+    }
+
+    public static bool ConsumeArrival(ulong characterId)
+    {
+        return _arrivals.TryRemove(characterId, out _);
     }
 
     private static string Validate(INetworkPlayer player, uint zoneId, out Zone zone)
@@ -111,6 +117,7 @@ public static class ZoneTransfer
             player.TransferringZone = true;
 
             _logger.Information("Transferring {CharacterId:X} to zone {ZoneId}", player.CharacterId, zone.ID);
+            _arrivals[player.CharacterId] = 0;
             var close = new AeroMessages.Control.CloseConnection { ShutdownCode = 0 };
             player.NetChannels[ChannelType.Control].SendMessage(close);
         }
