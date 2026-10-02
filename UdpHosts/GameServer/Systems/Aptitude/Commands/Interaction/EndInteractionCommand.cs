@@ -2,6 +2,7 @@ using AeroMessages.GSS.Character.Event;
 using GameServer.Entities;
 using GameServer.Entities.Carryable;
 using GameServer.Entities.Character;
+using GameServer.Entities.Deployable;
 using GameServer.Entities.Vehicle;
 using GameServer.Protocol;
 using GameServer.Systems.Encounters;
@@ -79,6 +80,11 @@ public class EndInteractionCommand : ICommand
                     context.Shard.CurrentTime,
                     new AptitudeTargets(character),
                     context.ExecutionId);
+        }
+
+        if (interactionEntity is DeployableEntity deployable && character.IsPlayerControlled)
+        {
+            ZoneTransfer.BoardTransitDropship(character.Player, deployable.Type);
         }
 
         var interactionType = interactionEntity.Interaction.Type;

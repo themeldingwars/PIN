@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using GameServer.Data;
 using GameServer.GRPC;
@@ -17,6 +18,20 @@ public static class ZoneTransfer
 {
     private static readonly ILogger _logger = Log.ForContext(typeof(ZoneTransfer));
     private static readonly ConcurrentDictionary<ulong, byte> _pending = new();
+
+    private static readonly Dictionary<uint, uint> _transitDropshipZones = new()
+    {
+        [2414] = 1030, // Transit to Sertao
+        [3088] = 162, // Transit to Devil's Tusk
+    };
+
+    public static void BoardTransitDropship(INetworkPlayer player, uint deployableType)
+    {
+        if (_transitDropshipZones.TryGetValue(deployableType, out var zoneId) && !TryStart(player, zoneId, out var refusal))
+        {
+            player.SendDebugChat(refusal);
+        }
+    }
 
     public static bool TryStart(INetworkPlayer player, uint zoneId, out string refusal)
     {
