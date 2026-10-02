@@ -122,7 +122,8 @@ public class DamageSystem
 
     private void ApplyDamageToDeployable(DeployableEntity deployable, int amount, IEntity source, DamageInfo damageInfo)
     {
-        if (deployable.IsDead)
+        // Deployables without hit points (terminals, dropships, ...) can't be destroyed
+        if (deployable.IsDead || deployable.MaxHealth <= 0)
         {
             return;
         }
