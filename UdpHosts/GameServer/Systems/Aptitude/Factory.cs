@@ -433,8 +433,8 @@ public class Factory
             //     return new LoadRegisterFromModulePowerCommand(SDBInterface.GetLoadRegisterFromModulePowerCommandDef(commandId));
             // case CommandType.ForcedMovementDuration:
             //     return new ForcedMovementDurationCommand(SDBInterface.GetForcedMovementDurationCommandDef(commandId));
-            // case CommandType.ActivateSpawnTable:
-            //     return new ActivateSpawnTableCommand(CustomDBInterface.GetActivateSpawnTableCommandDef(commandId));
+            case CommandType.ActivateSpawnTable:
+                return new ActivateSpawnTableCommand(CustomDBInterface.GetActivateSpawnTableCommandDef(commandId));
             // case CommandType.SinLinkReveal:
             //     return new SinLinkRevealCommand(CustomDBInterface.GetSinLinkRevealCommandDef(commandId));
             // case CommandType.SinLinkUnlock:
