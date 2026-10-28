@@ -84,6 +84,11 @@ public static partial class ContentValidator
             problems.Add(new ContentProblem(null, kind, duplicate.Key, $"id used {duplicate.Count()} times, in {string.Join(", ", duplicate.Select(t => $"{t.Family}.json"))}"));
         }
 
+        foreach (var command in tables.SelectMany(t => (t.Table.ActivatedBy ?? []).Select(id => (Id: id, t.Table))).GroupBy(c => c.Id).Where(g => g.Count() > 1))
+        {
+            problems.Add(new ContentProblem(null, kind, null, $"command {command.Key} activates {string.Join(" and ", command.Select(c => c.Table.Id))}, it can only spawn one table"));
+        }
+
         foreach (var (_, table) in tables)
         {
             void Add(string message) => problems.Add(new ContentProblem(null, kind, table.Key, message));

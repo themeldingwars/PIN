@@ -100,6 +100,17 @@ public sealed class ContentValidatorTests
     }
 
     [TestMethod]
+    public void Validate_FindsACommandThatActivatesTwoTables()
+    {
+        var herd = new SpawnTable { Id = "brontodon-herd", RespawnSeconds = new NumberRange(60, 60), Groups = [new SpawnGroup { Members = [new SpawnMember { Monster = 582 }] }], ActivatedBy = [515552] };
+
+        var problems = ContentValidator.Validate([new SpawnTableFile("brontodons", [herd, herd with { Id = "brontodon-call" }])]);
+
+        Assert.HasCount(1, problems);
+        StringAssert.Contains(problems[0].Message, "command 515552");
+    }
+
+    [TestMethod]
     public void Validate_ComparesALeashWithTheStylesSpread()
     {
         var herd = new SpawnTable { Id = "brontodon-herd", RespawnSeconds = new NumberRange(60, 60), Groups = [new SpawnGroup { LeashDistance = 10, Members = [new SpawnMember { Monster = 582 }] }] };
