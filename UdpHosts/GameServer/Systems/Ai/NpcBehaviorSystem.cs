@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using System.Threading;
 using AeroMessages.GSS.Character;
@@ -73,6 +74,18 @@ public sealed class NpcBehaviorSystem
     private const uint _chargedShotReleaseMs = 400;
     private const uint _scopeInLeadMs = 1330;
 
+    // A charge slower than this after its first half second ran into something
+    private const float _chargeStuckSpeed = 2f;
+    private const float _chargeStuckGraceSeconds = 0.5f;
+
+    // Abilities whose chain only applies an effect that animates and hits whatever is in front, while the live AI ran the
+    // NPC, by ability id: the effect, the marker it puts on everyone it hit, and the speed. Charge (34924) is a Brontodon's,
+    // its effect 2800 runs for 6 s. The replays never show a Brontodon faster than about 13 m/s, the speed is a guess.
+    private static readonly Dictionary<uint, (uint Effect, uint HitMarker, float Speed)> _charges = new()
+    {
+        [34924] = (2800, 1387, 12f),
+    };
+
     private readonly IShard _shard;
     private readonly ILogger _logger;
     private readonly HostilityResolver _hostility;
@@ -84,6 +97,7 @@ public sealed class NpcBehaviorSystem
     private readonly Dictionary<ulong, BurstFireState> _burstFire = [];
     private readonly Dictionary<ulong, float[]> _abilityTimers = [];
     private readonly List<(ulong Npc, ulong Attacker, ulong At)> _assists = [];
+    private readonly Dictionary<ulong, Charge> _activeCharges = [];
 
     // Drives the am1/am2 "chance" roll (probability the NPC actually uses a ready ability this cycle).
     private readonly Random _rng = new();
@@ -112,6 +126,7 @@ public sealed class NpcBehaviorSystem
         const float dt = PhysicsEngine.TimeStepSeconds;
 
         RunAssists();
+        RunCharges(dt);
         foreach (var entity in _shard.Entities.Values)
         {
             if (entity is not CharacterEntity { IsNpc: true } npc || npc.NpcMovement is not { } comp)
@@ -321,6 +336,8 @@ public sealed class NpcBehaviorSystem
         };
     }
 
+    private static bool HasEffect(IAptitudeTarget target, uint effectId) => target.GetActiveEffects().Exists(state => state?.Effect.Id == effectId);
+
     private void UpdateAggroCounts()
     {
         var counts = new Dictionary<ulong, int>();
@@ -428,6 +445,48 @@ public sealed class NpcBehaviorSystem
                 _assists.Add((member.EntityId, attacker.EntityId, now + delay));
             }
         }
+    }
+
+    // A charge runs straight on until it hits its target, passes it or gets stuck, then its effect goes too, or it would keep
+    // hitting whatever the NPC walks into. Otherwise it ends with its effect.
+    private void RunCharges(float dt)
+    {
+        foreach (var (npcId, charge) in _activeCharges.ToList())
+        {
+            charge.Seconds += dt;
+            if (!_shard.Entities.TryGetValue(npcId, out var entity) || entity is not CharacterEntity { IsAlive: true } npc)
+            {
+                _activeCharges.Remove(npcId);
+                continue;
+            }
+
+            var running = HasEffect(npc, charge.Effect);
+            if (running && !ChargeIsOver(npc, charge))
+            {
+                _shard.Physics.ApplyPushVelocity(npc, charge.Velocity, PhysicsEngine.TimeStepSeconds * 2f);
+                continue;
+            }
+
+            _activeCharges.Remove(npcId);
+            if (running)
+            {
+                _shard.Abilities.DoRemoveEffect(npc, charge.Effect, _shard.CurrentTime);
+            }
+        }
+    }
+
+    private bool ChargeIsOver(CharacterEntity npc, Charge charge)
+    {
+        if (!_shard.Entities.TryGetValue(charge.TargetId, out var entity) || entity is not CharacterEntity { IsAlive: true } target
+            || HasEffect(target, charge.HitMarker))
+        {
+            return true;
+        }
+
+        var toTarget = new Vector3(target.Position.X - npc.Position.X, target.Position.Y - npc.Position.Y, 0f);
+        var velocity = _shard.Physics.GetNpcVelocity(npc);
+        return Vector3.Dot(toTarget, charge.Velocity) <= 0f
+            || (charge.Seconds > _chargeStuckGraceSeconds && new Vector2(velocity.X, velocity.Y).Length() < _chargeStuckSpeed);
     }
 
     private void RunAssists()
@@ -801,6 +860,15 @@ public sealed class NpcBehaviorSystem
 
         _shard.Abilities.HandleActivateAbility(_shard, npc, abilityId, time, new AptitudeTargets(target), initiate: context => context.DamagePoints = npc.GetActiveWeaponDetails()?.WeaponProfile.DamagePerRound ?? 0);
 
+        if (_charges.TryGetValue(abilityId, out var charge))
+        {
+            var toTarget = new Vector3(target.Position.X - npc.Position.X, target.Position.Y - npc.Position.Y, 0f);
+            if (toTarget.LengthSquared() > 0.01f)
+            {
+                _activeCharges[npc.EntityId] = new Charge(target.EntityId, charge.Effect, charge.HitMarker, Vector3.Normalize(toTarget) * charge.Speed);
+            }
+        }
+
         _logger.Debug(
             "[Behavior] npc={EntityId} cast am{Slot}Id={AbilityId} -> target={TargetId}",
             npc.EntityId,
@@ -879,5 +947,14 @@ public sealed class NpcBehaviorSystem
         public float RestLeft;
         public bool Scoped;
         public uint ScopeTime;
+    }
+
+    private sealed class Charge(ulong targetId, uint effect, uint hitMarker, Vector3 velocity)
+    {
+        public ulong TargetId { get; } = targetId;
+        public uint Effect { get; } = effect;
+        public uint HitMarker { get; } = hitMarker;
+        public Vector3 Velocity { get; } = velocity;
+        public float Seconds { get; set; }
     }
 }
