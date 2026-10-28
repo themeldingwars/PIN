@@ -35,6 +35,7 @@ using GameServer.Systems.Turret;
 using GameServer.Systems.WeaponSim;
 using GameServer.Systems.ZoneBorders;
 using Shared.Common;
+using Shared.Content.Loot;
 using Shared.Content.Spawns;
 using Shared.Content.Zones;
 using Shared.Udp;
@@ -126,6 +127,7 @@ public class Shard : IShard
     public IDictionary<uint, INetworkPlayer> Clients { get; }
     public ZoneContent Content => _content.Zone(ZoneId);
     public IReadOnlyDictionary<string, SpawnTable> SpawnTables => _content.SpawnTables;
+    public IReadOnlyDictionary<uint, IReadOnlyList<LootFixItem>> LootFixes => _content.LootFixes;
     public EventBus EventBus { get; }
     public PhysicsEngine Physics { get; }
     public ShardNavigation Navigation { get; }

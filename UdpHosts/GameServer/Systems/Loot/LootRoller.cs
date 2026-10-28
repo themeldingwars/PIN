@@ -173,6 +173,14 @@ public static class LootRoller
             entries.Add(new LootEntry(dist.DistId, dist.ItemdropId, false, dist.Probability, dist.MinQuantity, dist.MaxQuantity, dist.RollWithQuality));
         }
 
+        foreach (var extra in context.ExtraItems.GetValueOrDefault(table.Id, []))
+        {
+            if (SDBInterface.GetRootItem(extra.Item) is { } item && PassesRequiredLevel(item, context) && PassesClassFilter(table, item.ClassCertId, context))
+            {
+                entries.Add(new LootEntry(0, extra.Item, false, extra.Probability, (ushort)extra.Count.Min, (ushort)extra.Count.Max, 0));
+            }
+        }
+
         foreach (var dist in SDBInterface.GetLootTableSubTableDists(table.Id))
         {
             if (SDBInterface.GetLootTable(dist.SubtableId) == null)

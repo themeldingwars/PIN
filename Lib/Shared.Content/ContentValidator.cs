@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
+using Shared.Content.Loot;
 using Shared.Content.Spawns;
 using Shared.Content.Zones;
 
@@ -144,6 +145,43 @@ public static partial class ContentValidator
                 foreach (var member in group.Members)
                 {
                     CheckRange(member.Count, $"count of monster {member.Monster} in group {i + 1}", Add);
+                }
+            }
+        }
+
+        return problems;
+    }
+
+    public static IReadOnlyList<ContentProblem> Validate(IReadOnlyList<LootFixFile> files)
+    {
+        var kind = ContentKinds.LootFixes.Name;
+        var problems = new List<ContentProblem>();
+        var fixes = files.SelectMany(file => file.Fixes.Select(fix => (file.Family, Fix: fix))).ToList();
+        foreach (var duplicate in fixes.GroupBy(f => f.Fix.Id).Where(g => g.Count() > 1))
+        {
+            problems.Add(new ContentProblem(null, kind, duplicate.Key, $"id used {duplicate.Count()} times, in {string.Join(", ", duplicate.Select(f => $"{f.Family}.json"))}"));
+        }
+
+        foreach (var (_, fix) in fixes)
+        {
+            void Add(string message) => problems.Add(new ContentProblem(null, kind, fix.Key, message));
+
+            if (!IdFormat().IsMatch(fix.Id))
+            {
+                Add("ids are lowercase letters and digits with dashes, e.g. brontodon-ivory");
+            }
+
+            if (fix.Items.Count == 0)
+            {
+                Add("has no items");
+            }
+
+            foreach (var item in fix.Items)
+            {
+                CheckRange(item.Count, $"count of item {item.Item}", Add);
+                if (item.Probability <= 0)
+                {
+                    Add($"item {item.Item} has probability {item.Probability}, it would never drop");
                 }
             }
         }

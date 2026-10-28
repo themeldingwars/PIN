@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using Shared.Content.Loot;
+
 namespace GameServer.Systems.Loot;
 
 /// <summary>
@@ -8,6 +11,9 @@ namespace GameServer.Systems.Loot;
 public sealed class LootRollContext
 {
     public int Level { get; init; } = 10;
+
+    /// <summary>Items the content's loot fixes add, by loot table.</summary>
+    public IReadOnlyDictionary<uint, IReadOnlyList<LootFixItem>> ExtraItems { get; init; } = new Dictionary<uint, IReadOnlyList<LootFixItem>>();
 
     // RootItem.class_cert_id of the collector. 0 means unknown, which disables the class_specific filter.
     public uint ClassCertId { get; init; }

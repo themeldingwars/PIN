@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Numerics;
+using Shared.Content.Loot;
 using Shared.Content.Spawns;
 using Shared.Content.Zones;
 
@@ -108,6 +109,17 @@ public sealed class ContentValidatorTests
 
         Assert.HasCount(1, problems);
         StringAssert.Contains(problems[0].Message, "command 515552");
+    }
+
+    [TestMethod]
+    public void Validate_FindsALootFixThatCanNeverDrop()
+    {
+        var fix = new LootFix { Id = "brontodon-ivory", Table = 5445, Items = [new LootFixItem { Item = 95084, Probability = 0 }] };
+
+        var problems = ContentValidator.Validate([new LootFixFile("brontodons", [fix])]);
+
+        Assert.HasCount(1, problems);
+        StringAssert.Contains(problems[0].Message, "never drop");
     }
 
     [TestMethod]

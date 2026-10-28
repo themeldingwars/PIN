@@ -25,6 +25,7 @@ using GameServer.Systems.SystemEvents;
 using GameServer.Systems.Turret;
 using GameServer.Systems.WeaponSim;
 using Serilog;
+using Shared.Content.Loot;
 using Shared.Content.Spawns;
 using Shared.Content.Zones;
 using Shared.Udp;
@@ -39,6 +40,9 @@ public interface IShard : IPacketSender
     ZoneContent Content { get; }
 
     IReadOnlyDictionary<string, SpawnTable> SpawnTables { get; }
+
+    /// <summary>The items the content's loot fixes add, by SDB loot table.</summary>
+    IReadOnlyDictionary<uint, IReadOnlyList<LootFixItem>> LootFixes { get; }
 
     IDictionary<ulong, IEntity> Entities { get; }
     IDictionary<ulong, IEncounter> Encounters { get; }

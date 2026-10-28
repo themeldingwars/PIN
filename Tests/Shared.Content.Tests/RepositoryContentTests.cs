@@ -17,6 +17,14 @@ public sealed class RepositoryContentTests
     }
 
     [TestMethod]
+    public void TheLootFixes_LoadWithoutProblems()
+    {
+        var problems = ContentValidator.Validate(ContentFolder.LoadLootFixes(ContentRoot()));
+
+        Assert.IsEmpty(problems, string.Join("\n", problems));
+    }
+
+    [TestMethod]
     public void EveryZone_LoadsWithoutProblems()
     {
         var root = ContentRoot();

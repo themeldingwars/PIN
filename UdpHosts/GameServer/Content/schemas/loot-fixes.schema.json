@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Loot fixes, items the SDB's loot tables are missing",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "loot_fixes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "Items an SDB loot table drops on top of its own",
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/$defs/id"
+          },
+          "table": {
+            "$ref": "common.schema.json#/$defs/uint32",
+            "description": "SDB loot table, dbitems::LootTable"
+          },
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "properties": {
+                "item": {
+                  "$ref": "common.schema.json#/$defs/uint32",
+                  "description": "SDB item, dbitems::RootItem"
+                },
+                "probability": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "A weight or a percentage, depending on the table's roll mode, 1 when left out"
+                },
+                "count": {
+                  "$ref": "common.schema.json#/$defs/range",
+                  "description": "1 when left out"
+                }
+              },
+              "required": [
+                "item"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "source": {
+            "$ref": "common.schema.json#/$defs/source"
+          },
+          "edited": {
+            "$ref": "common.schema.json#/$defs/edited"
+          },
+          "notes": {
+            "$ref": "common.schema.json#/$defs/notes"
+          }
+        },
+        "required": [
+          "id",
+          "table",
+          "items"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "loot_fixes"
+  ],
+  "additionalProperties": false
+}
