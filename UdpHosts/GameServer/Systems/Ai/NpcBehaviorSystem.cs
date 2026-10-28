@@ -146,7 +146,10 @@ public sealed class NpcBehaviorSystem
             {
                 config.ActiveMode = config.OffensiveResolved != null ? NpcBehaviorMode.Offensive : NpcBehaviorMode.Base;
                 var combat = config.CurrentResolved;
-                var combatDist = combat.Spacing.CombatDist ?? DefaultCombatDist(combat.Style);
+
+                // Melee distances count from the body's edge, a large creature's center never gets close to anyone
+                var reach = IsMelee(combat.Style) ? npc.BodySize.Radius : 0f;
+                var combatDist = (combat.Spacing.CombatDist ?? DefaultCombatDist(combat.Style)) + reach;
                 var minDist = combat.Spacing.MinDist ?? 0f;
 
                 var engaging = !comp.HasCombat;
@@ -172,7 +175,7 @@ public sealed class NpcBehaviorSystem
                 var los = HasLineOfSight(npc, aggro);
                 comp.SetCombatLos(los);
 
-                RunCombatFire(npc, combat, aggro, combatDist, dt, los);
+                RunCombatFire(npc, combat, aggro, combatDist, reach, dt, los);
             }
             else
             {
@@ -224,6 +227,11 @@ public sealed class NpcBehaviorSystem
         var b = config.BaseResolved.Perception;
         var o = config.OffensiveResolved?.Perception;
         return b.AggroDistance ?? b.PerceptionDist ?? o?.AggroDistance ?? o?.PerceptionDist ?? _defaultAggroRadius;
+    }
+
+    private static bool IsMelee(BehaviorStyle style)
+    {
+        return style is BehaviorStyle.Melee or BehaviorStyle.MeleeAdditive or BehaviorStyle.MeleeFullbody or BehaviorStyle.Charger or BehaviorStyle.Kamikaze;
     }
 
     private static float DefaultCombatDist(BehaviorStyle style)
@@ -519,7 +527,7 @@ public sealed class NpcBehaviorSystem
     // Ranged fire control: drives the WeaponSim fire state machine while the target is in weapon range AND visible.
     // NPC attacks are 1ms trigger presses: FireBurst at T, FireEnd at T+1. By default they repeat every shot spacing
     // for triggerPullTime and then rest for fireRestDuration; singlePress behaviors press once per attack interval.
-    private void RunCombatFire(CharacterEntity npc, ResolvedBehavior combat, CharacterEntity target, float combatDist, float dt, bool los)
+    private void RunCombatFire(CharacterEntity npc, ResolvedBehavior combat, CharacterEntity target, float combatDist, float reach, float dt, bool los)
     {
         var dist = HorizontalDistance(npc.Position, target.Position);
         var range = WeaponRange(npc);
@@ -538,7 +546,7 @@ public sealed class NpcBehaviorSystem
         if (!combat.Cadence.SinglePress)
         {
             RunBurstFire(npc, combat, details, inRange, dt);
-            RunAbilityTimers(npc, combat, target, combatDist, dist, dt, los);
+            RunAbilityTimers(npc, combat, target, combatDist - reach, dist - reach, dt, los);
             return;
         }
 
@@ -548,7 +556,7 @@ public sealed class NpcBehaviorSystem
         if (!inRange)
         {
             _fireRest[npc.EntityId] = interval;
-            RunAbilityTimers(npc, combat, target, combatDist, dist, dt, los);
+            RunAbilityTimers(npc, combat, target, combatDist - reach, dist - reach, dt, los);
             return;
         }
 
@@ -563,7 +571,7 @@ public sealed class NpcBehaviorSystem
 
         _fireRest[npc.EntityId] = restLeft;
 
-        RunAbilityTimers(npc, combat, target, combatDist, dist, dt, los);
+        RunAbilityTimers(npc, combat, target, combatDist - reach, dist - reach, dt, los);
     }
 
     private void RunHeldTrigger(CharacterEntity npc, ResolvedBehavior combat, CharacterEntity.ActiveWeaponDetails details, bool inRange, float dt)
@@ -734,7 +742,7 @@ public sealed class NpcBehaviorSystem
         return !hit.Hit || hit.HitEntityId == target.EntityId;
     }
 
-    // Ability (am1/am2) cadence: when a slot's cooldown has elapsed, the target is within the ability's max distance,
+    // Ability (am1/am2) cadence: when a slot's cooldown has elapsed, the target is between the ability's min and max distance,
     // the NPC can see the target, and the behavior's chance roll passes, activate the ability (see CastAbility). The
     // cooldown is spent whether or not the chance roll succeeds, so a failed roll just skips this cycle.
     private void RunAbilityTimers(CharacterEntity npc, ResolvedBehavior combat, CharacterEntity target, float combatDist, float dist, float dt, bool los)
@@ -760,7 +768,7 @@ public sealed class NpcBehaviorSystem
             var cooldown = a.Cooldown is float c ? c * _msToSeconds : _defaultAbilityCooldownSeconds;
             var maxDist = a.MaxDist ?? combatDist;
             timers[a.Slot] -= dt;
-            if (timers[a.Slot] > 0f || dist > maxDist || !los)
+            if (timers[a.Slot] > 0f || dist > maxDist || dist < (a.MinDist ?? 0f) || !los)
             {
                 continue;
             }
