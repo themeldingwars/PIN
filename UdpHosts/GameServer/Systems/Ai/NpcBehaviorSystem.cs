@@ -4,7 +4,9 @@ using System.Collections.Generic;
 using System.Numerics;
 using System.Threading;
 using AeroMessages.GSS.Character;
+using GameServer.Entities;
 using GameServer.Entities.Character;
+using GameServer.Entities.Vehicle;
 using GameServer.Physics;
 using GameServer.Systems.Ai.Behavior;
 using GameServer.Systems.Aptitude;
@@ -269,7 +271,6 @@ public sealed class NpcBehaviorSystem
         return spacingMs > 0f ? spacingMs * _msToSeconds : _defaultShotIntervalSeconds;
     }
 
-    // Nearest live player the NPC is allowed to attack, within the aggro radius.
     private static bool IsHiddenFromNpcs(CharacterEntity character)
     {
         return character.GetCurrentStatModifierValue(Enums.AptitudeStat.SinVulnerability) <= 0f;
@@ -280,6 +281,17 @@ public sealed class NpcBehaviorSystem
         var profile = details.WeaponProfile;
         var charge = Math.Max(profile.MsChargeUpMin, profile.MsChargeUp);
         return WeaponSim.WeaponSim.IsContinuousFireMode(details.Weapon) ? charge + BurstMs(combat) : charge + _chargedShotReleaseMs;
+    }
+
+    private static CharacterEntity? Attacker(IEntity? source)
+    {
+        return source switch
+        {
+            CharacterEntity character => character,
+            VehicleEntity vehicle => vehicle.ControllingPlayer?.CharacterEntity,
+            BaseAptitudeEntity entity => entity.Owner,
+            _ => null,
+        };
     }
 
     private void UpdateAggroCounts()
@@ -332,12 +344,14 @@ public sealed class NpcBehaviorSystem
 
     private void OnEntityDamaged(EntityDamagedEvent evt)
     {
-        if (evt.Target is CharacterEntity { IsNpc: true, NpcMovement: { } comp } && evt.Source is CharacterEntity { IsNpc: false } attacker)
+        // Whoever is behind the damage, the driver of a vehicle or the owner of a deployable too
+        if (evt.Target is CharacterEntity { IsNpc: true, NpcMovement: { } comp } npc && Attacker(evt.Source) is { } attacker && attacker.EntityId != npc.EntityId)
         {
             comp.Provoke(attacker.EntityId, _shard.CurrentTimeLong + _provokedDurationMs);
         }
     }
 
+    // Nearest hostile player in the aggro radius, otherwise whoever provoked it. Neutral monsters only fight whoever provoked them.
     private CharacterEntity? FindAggroTarget(CharacterEntity npc, NpcMovementComponent comp, float radius)
     {
         CharacterEntity? best = null;
@@ -349,7 +363,7 @@ public sealed class NpcBehaviorSystem
                 continue;
             }
 
-            if (!_hostility.CanDamage(npc, player))
+            if (_hostility.GetStance(npc, player) != HostilityStance.Hostile)
             {
                 continue;
             }
@@ -369,7 +383,7 @@ public sealed class NpcBehaviorSystem
 
         if (best == null && comp.ProvokedBy != 0 && _shard.CurrentTimeLong < comp.ProvokedUntil
             && _shard.Entities.TryGetValue(comp.ProvokedBy, out var provoker)
-            && provoker is CharacterEntity { IsNpc: false, IsAlive: true, NotTargetable: false } attacker
+            && provoker is CharacterEntity { IsAlive: true, NotTargetable: false } attacker
             && !IsHiddenFromNpcs(attacker)
             && _hostility.CanDamage(npc, attacker)
             && HorizontalDistance(npc.Position, attacker.Position) <= _provokedLeashDistance)
