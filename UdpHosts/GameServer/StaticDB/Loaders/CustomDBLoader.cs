@@ -131,7 +131,7 @@ public class CustomDBLoader
 
     public Dictionary<uint, ActivateSpawnTableCommandDef> LoadActivateSpawnTableCommandDef()
     {
-        return LoadJSON<ActivateSpawnTableCommandDef>("./StaticDB/CustomData/Todo/aptgss_agsActivateSpawnTableCommandDef.json")
+        return LoadJSON<ActivateSpawnTableCommandDef>("./StaticDB/CustomData/aptgss_agsActivateSpawnTableCommandDef.json")
             .ToDictionary(row => row.Id);
     }
 

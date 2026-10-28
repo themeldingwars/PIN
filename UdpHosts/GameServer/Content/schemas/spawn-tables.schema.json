@@ -89,6 +89,13 @@
               "additionalProperties": false
             }
           },
+          "activated_by": {
+            "type": "array",
+            "items": {
+              "$ref": "common.schema.json#/$defs/uint32"
+            },
+            "description": "Ids of the ActivateSpawnTable commands that spawn one of the groups next to their caster"
+          },
           "source": {
             "$ref": "common.schema.json#/$defs/source"
           },

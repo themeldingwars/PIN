@@ -18,6 +18,13 @@ public sealed record SpawnTable : ContentEntry
     /// <summary>A spawn picks one of these by weight.</summary>
     public required IReadOnlyList<SpawnGroup> Groups { get; init; }
 
+    /// <summary>
+    ///     The ids of the ActivateSpawnTable commands that spawn one of the groups next to their caster, e.g. a
+    ///     Herdmaster calling for help. The SDB only has the commands, which table they spawned was server data.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<uint>? ActivatedBy { get; init; }
+
     [JsonIgnore]
     public override string Key => Id;
 }
