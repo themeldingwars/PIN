@@ -31,7 +31,6 @@ public class TargetPBAECommand : Command, ICommand
     {
         // Unused:
         // Params.IgnoreWalls
-        // Params.ScaleOffset
         float radius = AbilitySystem.RegistryOp(context.Register, Params.Radius, (Operand)Params.RadiusRegop);
 
         if (Params.UseWeaponRadius == 1)
@@ -46,7 +45,7 @@ public class TargetPBAECommand : Command, ICommand
 
         if (Params.ScaleQuerySize == 1)
         {
-            Logger.Debug("{Command} {CommandId} has ScaleQuerySize set, leaving the radius unscaled by the caster's physics scale", nameof(TargetPBAECommand), Params.Id);
+            radius *= QueryPose.PhysicsScale(context);
         }
 
         radius = Math.Min(radius, _maxRadius);
@@ -59,7 +58,13 @@ public class TargetPBAECommand : Command, ICommand
         // The client resolves the origin before it looks at Filter, so both modes measure from the same point.
         QueryBasis basis = QueryPose.BuildBasis(context.Self);
         Vector3 aimDirection = QueryPose.ResolveAimDirection(context, Params.UseInitPos, basis.Forward);
-        Vector3 origin = QueryPose.BuildOrigin(context, basis, aimDirection, Params.UseInitPos, Params.UseBodyPosition, SDBUtils.Vector3FromFauFau(Params.AimPosOffset));
+        Vector3 aimPosOffset = SDBUtils.Vector3FromFauFau(Params.AimPosOffset);
+        if (Params.ScaleOffset == 1)
+        {
+            aimPosOffset *= QueryPose.PhysicsScale(context);
+        }
+
+        Vector3 origin = QueryPose.BuildOrigin(context, basis, aimDirection, Params.UseInitPos, Params.UseBodyPosition, aimPosOffset);
 
         var hits = new List<IAptitudeTarget>();
 
