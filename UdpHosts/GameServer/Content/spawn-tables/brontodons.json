@@ -30,6 +30,23 @@
         }
       ],
       "notes": "New Eden herds in the 2016-07-18 and 2017-04-29 replays: a Herdmaster each, Brontodons, Young and rarely an Elder, levels 17 to 19. Sertao's herds were level 30 to 33"
+    },
+    {
+      "id": "brontodon-herd-call",
+      "respawn_seconds": 0,
+      "groups": [
+        {
+          "weight": 1,
+          "members": [
+            {
+              "monster": 633,
+              "count": [1, 2]
+            }
+          ]
+        }
+      ],
+      "activated_by": [515552],
+      "notes": "Who a Herdmaster calls with Herd Spawn (35273), they get the Herdmaster's level. A guess, no recording shows a call. Never in a region, so respawn_seconds doesn't matter"
     }
   ]
 }
