@@ -33,9 +33,12 @@ public class TargetConeAECommand : Command, ICommand
         float minRadius = AbilitySystem.RegistryOp(context.Register, Params.MinRadius, (Operand)Params.RadiusRegop);
         float maxRadius = AbilitySystem.RegistryOp(context.Register, (angleSine * range) + Params.MaxRadius, (Operand)Params.RadiusRegop);
 
-        if (Params.ScaleQuerySize == 1 || Params.ScaleOffset == 1)
+        if (Params.ScaleQuerySize == 1)
         {
-            Logger.Debug("{Command} {CommandId} has ScaleQuerySize/ScaleOffset set, which would scale by the caster's physics scale", nameof(TargetConeAECommand), Params.Id);
+            float scale = QueryPose.PhysicsScale(context);
+            range *= scale;
+            minRadius *= scale;
+            maxRadius *= scale;
         }
 
         // The client compares the resolved radii against FLT_MAX and bails with status 10; in practice that
@@ -215,6 +218,10 @@ public class TargetConeAECommand : Command, ICommand
 
         Vector3 aimPosOffset = SDBUtils.Vector3FromFauFau(Params.AimPosOffset);
         Vector3 aimDirOffset = SDBUtils.Vector3FromFauFau(Params.AimDirOffset);
+        if (Params.ScaleOffset == 1)
+        {
+            aimPosOffset *= QueryPose.PhysicsScale(context);
+        }
 
         origin = QueryPose.BuildOrigin(context, basis, aimDirection, Params.UseInitPos, Params.UseBodyPosition, aimPosOffset);
 
