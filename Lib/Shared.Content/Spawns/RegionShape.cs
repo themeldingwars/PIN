@@ -19,6 +19,9 @@ public abstract record RegionShape
     /// <summary>How far the shape reaches from <see cref="Middle"/> at most.</summary>
     [JsonIgnore]
     public abstract float BoundingRadius { get; }
+
+    /// <summary>Whether the point lies inside, only x and y count.</summary>
+    public abstract bool Contains(Vector2 point);
 }
 
 /// <summary>Groups spawn anywhere on the navmesh within the radius, a radius of 0 spawns them at the center.</summary>
@@ -33,6 +36,8 @@ public sealed record CircleShape : RegionShape
 
     [JsonIgnore]
     public override float BoundingRadius => Radius;
+
+    public override bool Contains(Vector2 point) => Vector2.Distance(new Vector2(Center.X, Center.Y), point) <= Radius;
 }
 
 /// <summary>
@@ -76,7 +81,7 @@ public sealed record PolygonShape : RegionShape
     }
 
     /// <summary>Even-odd, so a polygon that crosses itself has holes where it overlaps.</summary>
-    public bool Contains(Vector2 point)
+    public override bool Contains(Vector2 point)
     {
         var inside = false;
         for (int i = 0, j = Points.Count - 1; i < Points.Count; j = i++)

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using GameServer.Entities;
 using GameServer.Entities.Thumper;
 using GameServer.Enums;
+using GameServer.Systems.Thumping;
 
 namespace GameServer.Systems.Encounters.Encounters;
 
@@ -11,12 +12,18 @@ public class Thumper : BaseEncounter, IInteractionHandler
     private const uint CloseAbility = 34215;
     private const uint OutroAbility = 34216;
 
+    // How long the waves stay after the thumper closed or blew up, the replays end before that. A guess, as in Arcfield
+    private const uint _wavesLingerMs = 30_000;
+
     // The recorded progress updates came every 2 s, in steps of 0.0067
     private const uint _updateFrequency = 2000;
     private readonly ThumperEntity _thumper;
     private ulong _lastUpdate;
     private bool _recalled;
     private bool _landed;
+    private bool _ended;
+    private ulong _wavesEndAt;
+    private ThumperWaveRunner _waves;
 
     public Thumper(IShard shard, ulong entityId, HashSet<INetworkPlayer> participants, ThumperEntity thumperEntity)
         : base(shard, entityId, participants)
@@ -38,8 +45,7 @@ public class Thumper : BaseEncounter, IInteractionHandler
             case ThumperState.THUMPING:
                 _recalled = true;
                 UpdateProgress();
-                Shard.Abilities.HandleActivateAbility(Shard, _thumper, CloseAbility);
-                _thumper.TransitionToState(ThumperState.CLOSING);
+                Close();
                 break;
             case ThumperState.COMPLETED:
                 _thumper.StateInfo = _thumper.StateInfo with { CountdownTime = Shard.CurrentTime };
@@ -49,6 +55,20 @@ public class Thumper : BaseEncounter, IInteractionHandler
 
     public override void OnUpdate(ulong currentTime)
     {
+        if (_wavesEndAt != 0 && Shard.CurrentTimeLong >= _wavesEndAt)
+        {
+            var left = _waves?.End(keepFighters: State != ThumperState.DESTROYED) ?? false;
+            if (_ended && !left)
+            {
+                Shard.EncounterMan.StopUpdatingEncounter(this);
+            }
+        }
+
+        if (_ended)
+        {
+            return;
+        }
+
         if (State == ThumperState.AWAITING_CLEARANCE)
         {
             if (Shard.CurrentTime >= _thumper.StateInfo.Time + ThumperState.AWAITING_CLEARANCE.CountdownTime())
@@ -66,6 +86,11 @@ public class Thumper : BaseEncounter, IInteractionHandler
 
         if (Shard.CurrentTime < _thumper.StateInfo.CountdownTime)
         {
+            if (State == ThumperState.THUMPING)
+            {
+                _waves?.Update((Shard.CurrentTime - _thumper.StateInfo.Time) / 1000f);
+            }
+
             if (State == ThumperState.THUMPING && currentTime >= _lastUpdate + _updateFrequency)
             {
                 UpdateProgress();
@@ -88,11 +113,11 @@ public class Thumper : BaseEncounter, IInteractionHandler
             case ThumperState.WARMINGUP:
                 Shard.Abilities.HandleActivateAbility(Shard, _thumper, WarmupAbility);
                 _thumper.TransitionToState(ThumperState.THUMPING);
+                _waves = ThumperWaveRunner.Create(Shard, _thumper);
                 break;
             case ThumperState.THUMPING:
                 _thumper.SetProgress(1);
-                Shard.Abilities.HandleActivateAbility(Shard, _thumper, CloseAbility);
-                _thumper.TransitionToState(ThumperState.CLOSING);
+                Close();
                 break;
             case ThumperState.CLOSING when _recalled:
                 Shard.Abilities.HandleActivateAbility(Shard, _thumper, OutroAbility);
@@ -116,6 +141,13 @@ public class Thumper : BaseEncounter, IInteractionHandler
                 OnFailure();
                 break;
         }
+    }
+
+    private void Close()
+    {
+        Shard.Abilities.HandleActivateAbility(Shard, _thumper, CloseAbility);
+        _thumper.TransitionToState(ThumperState.CLOSING);
+        _wavesEndAt = Shard.CurrentTimeLong + _wavesLingerMs;
     }
 
     private void UpdateProgress()
@@ -144,6 +176,7 @@ public class Thumper : BaseEncounter, IInteractionHandler
         }
 
         _thumper.TransitionToState(ThumperState.DESTROYED);
+        _wavesEndAt = Shard.CurrentTimeLong + _wavesLingerMs;
         if (_thumper.DeathAbility != 0)
         {
             Shard.Abilities.HandleActivateAbility(Shard, _thumper, _thumper.DeathAbility);
@@ -152,19 +185,28 @@ public class Thumper : BaseEncounter, IInteractionHandler
 
     public override void OnFailure()
     {
-        Shard.EncounterMan.StopUpdatingEncounter(this);
-
-        Shard.EntityMan.Remove(_thumper);
-
+        Finish();
         base.OnFailure();
     }
 
     public override void OnSuccess()
     {
-        Shard.EncounterMan.StopUpdatingEncounter(this);
-
-        Shard.EntityMan.Remove(_thumper);
-
+        Finish();
         base.OnSuccess();
+    }
+
+    // The thumper goes, the encounter keeps ticking until its last monster left
+    private void Finish()
+    {
+        _ended = true;
+        Shard.EntityMan.Remove(_thumper);
+        if (_waves == null || !_waves.End(keepFighters: State != ThumperState.DESTROYED))
+        {
+            Shard.EncounterMan.StopUpdatingEncounter(this);
+        }
+        else
+        {
+            _wavesEndAt = Shard.CurrentTimeLong;
+        }
     }
 }

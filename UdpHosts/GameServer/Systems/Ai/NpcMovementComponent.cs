@@ -117,6 +117,27 @@ public sealed class NpcMovementComponent
     // What the NPC was sent for, e.g. the thumper of a wave. It goes for it whenever nobody else is in reach.
     public ulong ObjectiveId { get; set; }
 
+    /// <summary>
+    ///     Whether it goes for the nearest player around its objective and for the objective only when nobody is near. The
+    ///     others stick to the objective, "half the time, half of them will ignore you and attack a thumper" (forums,
+    ///     2016-06-13).
+    /// </summary>
+    public bool HuntsNearObjective { get; set; }
+
+    /// <summary>
+    ///     How much of its health an attacker's threat has to reach before it leaves its objective for them. Drawn per NPC,
+    ///     so a group doesn't turn at once; the range is a guess.
+    /// </summary>
+    public float ObjectiveDamageShare { get; set; } = 0.3f;
+
+    /// <summary>How long it keeps at an attacker that stopped hurting it before it goes back to its objective.</summary>
+    public uint ObjectivePatienceMs { get; set; } = 12_000;
+
+    /// <summary>The damage each attacker dealt it while it had an objective, fading with time.</summary>
+    public Dictionary<ulong, float> Threat { get; } = [];
+
+    public ulong ThreatDecayedAt { get; set; }
+
     public float CombatDist { get; private set; }
     public float CombatMinDist { get; private set; }
     public bool HasCombat => CombatTargetId != 0;
@@ -401,6 +422,7 @@ public sealed class NpcMovementComponent
     public void Calm()
     {
         ProvokedBy = 0;
+        Threat.Clear();
     }
 
     /// <summary>
