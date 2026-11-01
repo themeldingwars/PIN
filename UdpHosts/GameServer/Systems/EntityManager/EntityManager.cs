@@ -30,6 +30,7 @@ using GameServer.StaticDB.Records.customdata;
 using GameServer.Systems.Aptitude;
 using GameServer.Systems.Content;
 using GameServer.Systems.Encounters.Encounters;
+using GameServer.Systems.Thumping;
 using Serilog;
 using Shared.Collision.Navigation;
 using Shared.Content;
@@ -346,8 +347,14 @@ public class EntityManager
         ResourceNodeBeaconCalldownCommandDef commandDef)
     {
         var beacon = SDBInterface.GetResourceNodeBeacon(commandDef.ResourceNodeBeaconId);
-        var thumperEntity = new ThumperEntity(_shard, _shard.GetNextGuid(), nodeType, position, owner, commandDef);
+        var level = ThumperRules.AreaLevels(_shard.Content.Outposts, position)?.Min ?? owner.Level;
+        var maxHealth = ThumperRules.MaxHealth(commandDef.ResourceNodeBeaconId, level);
+        var thumperEntity = new ThumperEntity(_shard, _shard.GetNextGuid(), nodeType, position, owner, commandDef, level, maxHealth);
         thumperEntity.Scale = beacon.Scale;
+
+        // The pose file is the thumper's hitbox like for tiny objects, its body comes when it touches down
+        thumperEntity.Collision = new CollisionComponent() { HitboxCollisionId = beacon.PosefileId, Scale = beacon.Scale };
+
         Add(thumperEntity.EntityId, thumperEntity);
         return thumperEntity;
     }
