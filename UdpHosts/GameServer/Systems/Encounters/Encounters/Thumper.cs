@@ -7,9 +7,16 @@ namespace GameServer.Systems.Encounters.Encounters;
 
 public class Thumper : BaseEncounter, IInteractionHandler
 {
-    private static readonly uint _updateFrequency = ThumperState.THUMPING.CountdownTime() / 100;
+    private const uint WarmupAbility = 34579;
+    private const uint CloseAbility = 34215;
+    private const uint OutroAbility = 34216;
+
+    // The recorded progress updates came every 2 s, in steps of 0.0067
+    private const uint _updateFrequency = 2000;
     private readonly ThumperEntity _thumper;
     private ulong _lastUpdate;
+    private bool _recalled;
+    private bool _landed;
 
     public Thumper(IShard shard, ulong entityId, HashSet<INetworkPlayer> participants, ThumperEntity thumperEntity)
         : base(shard, entityId, participants)
@@ -19,14 +26,20 @@ public class Thumper : BaseEncounter, IInteractionHandler
         Shard.EncounterMan.StartUpdatingEncounter(this);
     }
 
+    public ThumperEntity Entity => _thumper;
+
+    private ThumperState State => (ThumperState)_thumper.StateInfo.State;
+
     public void OnInteraction(BaseEntity actingEntity, BaseEntity target)
     {
-        switch ((ThumperState)_thumper.StateInfo.State)
+        switch (State)
         {
+            // A recall closes the thumper and leaves without COMPLETED, 4 -> 5 -> 7 in the replays
             case ThumperState.THUMPING:
-                Shard.Abilities.HandleActivateAbility(Shard, _thumper, 34216);
-
-                _thumper.TransitionToState(ThumperState.LEAVING);
+                _recalled = true;
+                UpdateProgress();
+                Shard.Abilities.HandleActivateAbility(Shard, _thumper, CloseAbility);
+                _thumper.TransitionToState(ThumperState.CLOSING);
                 break;
             case ThumperState.COMPLETED:
                 _thumper.StateInfo = _thumper.StateInfo with { CountdownTime = Shard.CurrentTime };
@@ -36,42 +49,114 @@ public class Thumper : BaseEncounter, IInteractionHandler
 
     public override void OnUpdate(ulong currentTime)
     {
-        if (Shard.CurrentTime >= _thumper.StateInfo.CountdownTime)
+        if (State == ThumperState.AWAITING_CLEARANCE)
         {
-            switch ((ThumperState)_thumper.StateInfo.State)
+            if (Shard.CurrentTime >= _thumper.StateInfo.Time + ThumperState.AWAITING_CLEARANCE.CountdownTime())
             {
-                case ThumperState.LANDING:
-                    Shard.Abilities.HandleActivateAbility(Shard, _thumper, _thumper.LandedAbility);
-                    break;
-                case ThumperState.WARMINGUP:
-                    Shard.Abilities.HandleActivateAbility(Shard, _thumper, 34579);
-                    break;
-                case ThumperState.THUMPING:
-                    _thumper.SetProgress(1);
-                    Shard.Abilities.HandleActivateAbility(Shard, _thumper, 34215);
-                    break;
-                case ThumperState.CLOSING:
-                    break;
-                case ThumperState.COMPLETED:
-                    Shard.Abilities.HandleActivateAbility(Shard, _thumper, 34216);
-                    break;
-                case ThumperState.LEAVING:
-                    OnSuccess();
-                    break;
+                _thumper.TransitionToState(ThumperState.LANDING);
             }
 
-            if (_thumper.StateInfo.State < (byte)ThumperState.LEAVING)
-            {
-                _thumper.TransitionToState((ThumperState)(_thumper.StateInfo.State + 1));
-            }
+            return;
         }
-        else if (_thumper.StateInfo.State == (byte)ThumperState.THUMPING && currentTime > _lastUpdate + _updateFrequency)
-        {
-            _thumper.SetProgress((float)(Shard.CurrentTime - _thumper.StateInfo.Time)
-                                / (_thumper.StateInfo.CountdownTime - _thumper.StateInfo.Time));
 
-            _lastUpdate = currentTime;
+        if (State == ThumperState.LANDING && !_landed && Shard.CurrentTime >= _thumper.StateInfo.Time + _thumper.TouchdownMs)
+        {
+            Land();
         }
+
+        if (Shard.CurrentTime < _thumper.StateInfo.CountdownTime)
+        {
+            if (State == ThumperState.THUMPING && currentTime >= _lastUpdate + _updateFrequency)
+            {
+                UpdateProgress();
+                _lastUpdate = currentTime;
+            }
+
+            return;
+        }
+
+        switch (State)
+        {
+            case ThumperState.LANDING:
+                if (!_landed)
+                {
+                    Land();
+                }
+
+                _thumper.TransitionToState(ThumperState.WARMINGUP);
+                break;
+            case ThumperState.WARMINGUP:
+                Shard.Abilities.HandleActivateAbility(Shard, _thumper, WarmupAbility);
+                _thumper.TransitionToState(ThumperState.THUMPING);
+                break;
+            case ThumperState.THUMPING:
+                _thumper.SetProgress(1);
+                Shard.Abilities.HandleActivateAbility(Shard, _thumper, CloseAbility);
+                _thumper.TransitionToState(ThumperState.CLOSING);
+                break;
+            case ThumperState.CLOSING when _recalled:
+                Shard.Abilities.HandleActivateAbility(Shard, _thumper, OutroAbility);
+                _thumper.TransitionToState(ThumperState.LEAVING);
+                break;
+            case ThumperState.CLOSING:
+                _thumper.TransitionToState(ThumperState.COMPLETED);
+                break;
+            case ThumperState.COMPLETED:
+                Shard.Abilities.HandleActivateAbility(Shard, _thumper, OutroAbility);
+                _thumper.TransitionToState(ThumperState.LEAVING);
+                break;
+            case ThumperState.LEAVING:
+                // The spot stays reserved for 30 s after the thumper is gone
+                _thumper.TransitionToState(ThumperState.RESERVED);
+                break;
+            case ThumperState.RESERVED:
+                OnSuccess();
+                break;
+            case ThumperState.DESTROYED:
+                OnFailure();
+                break;
+        }
+    }
+
+    private void UpdateProgress()
+    {
+        _thumper.SetProgress((float)(Shard.CurrentTime - _thumper.StateInfo.Time)
+                             / (_thumper.StateInfo.CountdownTime - _thumper.StateInfo.Time));
+    }
+
+    private void Land()
+    {
+        _landed = true;
+
+        // A body so NPC weapons and abilities can hit it, not before it's down
+        _thumper.OnGround = true;
+        Shard.Physics.CreateKineticEntity(_thumper);
+        Shard.Physics.UpdateEntity(_thumper);
+        Shard.Abilities.HandleActivateAbility(Shard, _thumper, _thumper.LandedAbility);
+    }
+
+    /// <summary>Blows the thumper up, a destroyed thumper pays nothing.</summary>
+    public void OnDestroyed()
+    {
+        if (State == ThumperState.DESTROYED)
+        {
+            return;
+        }
+
+        _thumper.TransitionToState(ThumperState.DESTROYED);
+        if (_thumper.DeathAbility != 0)
+        {
+            Shard.Abilities.HandleActivateAbility(Shard, _thumper, _thumper.DeathAbility);
+        }
+    }
+
+    public override void OnFailure()
+    {
+        Shard.EncounterMan.StopUpdatingEncounter(this);
+
+        Shard.EntityMan.Remove(_thumper);
+
+        base.OnFailure();
     }
 
     public override void OnSuccess()
