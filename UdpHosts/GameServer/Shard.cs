@@ -36,6 +36,7 @@ using GameServer.Systems.WeaponSim;
 using GameServer.Systems.ZoneBorders;
 using Shared.Common;
 using Shared.Content.Spawns;
+using Shared.Content.Waves;
 using Shared.Content.Zones;
 using Shared.Udp;
 
@@ -128,6 +129,8 @@ public class Shard : IShard
     public IDictionary<uint, INetworkPlayer> Clients { get; }
     public ZoneContent Content => _content.Zone(ZoneId);
     public IReadOnlyDictionary<string, SpawnTable> SpawnTables => _content.SpawnTables;
+    public IReadOnlyDictionary<string, CreaturePool> CreaturePools => _content.CreaturePools;
+    public IReadOnlyDictionary<string, WavePlan> WavePlans => _content.WavePlans;
     public EventBus EventBus { get; }
     public PhysicsEngine Physics { get; }
     public ShardNavigation Navigation { get; }

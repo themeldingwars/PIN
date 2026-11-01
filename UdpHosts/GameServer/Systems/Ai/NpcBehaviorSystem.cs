@@ -427,6 +427,12 @@ public sealed class NpcBehaviorSystem
             var now = _shard.CurrentTimeLong;
             comp.LastDamagedAt = now;
             Aggro(npc, comp, attacker, now);
+            if (comp.ObjectiveId != 0)
+            {
+                DecayThreat(comp);
+                comp.Threat[attacker.EntityId] = comp.Threat.GetValueOrDefault(attacker.EntityId) + evt.DamageAmount;
+            }
+
             CallAssists(npc, comp, attacker, now);
         }
     }
@@ -544,10 +550,92 @@ public sealed class NpcBehaviorSystem
         npc.SetCurrentHealth(Math.Min(max, health + Math.Max(1, (int)(max * monster.HealthRegen / 100f * dt))));
     }
 
-    // The nearest hostile player in the aggro radius or whoever provoked it, otherwise what the NPC was sent for
+    // An NPC with an objective, e.g. the thumper of a wave, turns on an attacker whose threat reached its share of its
+    // health, and a hunter goes for the players near it first. Otherwise the nearest hostile player in the aggro radius or
+    // whoever provoked it.
     private IAptitudeTarget? SelectTarget(CharacterEntity npc, NpcMovementComponent comp, float aggroRadius)
     {
-        return FindAggroTarget(npc, comp, aggroRadius) ?? Objective(npc, comp);
+        if (Objective(npc, comp) is { } objective)
+        {
+            return Attacker(npc, comp) ?? (comp.HuntsNearObjective && FindAggroTarget(npc, comp, aggroRadius) is { } player ? player : objective);
+        }
+
+        return FindAggroTarget(npc, comp, aggroRadius);
+    }
+
+    // The attacker an NPC with an objective fights, null to go back to the objective. It keeps at one until its threat
+    // fell below half the share or it went its patience without being hit, and only switches to one with 1.5 times the
+    // threat. Arcfield's model, the numbers are guesses there too.
+    private CharacterEntity? Attacker(CharacterEntity npc, NpcMovementComponent comp)
+    {
+        DecayThreat(comp);
+        CharacterEntity? best = null;
+        var bestThreat = 0f;
+        CharacterEntity? current = null;
+        foreach (var (id, threat) in comp.Threat.ToList())
+        {
+            if (Foe(npc, id) is not { } foe)
+            {
+                comp.Threat.Remove(id);
+                continue;
+            }
+
+            if (id == comp.CombatTargetId)
+            {
+                current = foe;
+            }
+
+            if (threat > bestThreat)
+            {
+                best = foe;
+                bestThreat = threat;
+            }
+        }
+
+        var threshold = npc.MaxHealth.Value * comp.ObjectiveDamageShare;
+        if (current != null && _shard.CurrentTimeLong > comp.LastDamagedAt + comp.ObjectivePatienceMs)
+        {
+            comp.Threat.Clear();
+            return null;
+        }
+
+        if (current != null && comp.Threat[current.EntityId] >= threshold * 0.5f)
+        {
+            return best != null && bestThreat > comp.Threat[current.EntityId] * 1.5f ? best : current;
+        }
+
+        return best != null && bestThreat >= threshold ? best : null;
+    }
+
+    private static readonly ulong _threatHalfLifeMs = 8000;
+
+    private void DecayThreat(NpcMovementComponent comp)
+    {
+        var now = _shard.CurrentTimeLong;
+        var elapsed = now - comp.ThreatDecayedAt;
+        comp.ThreatDecayedAt = now;
+        if (elapsed == 0 || elapsed > now || comp.Threat.Count == 0)
+        {
+            return;
+        }
+
+        var factor = MathF.Pow(0.5f, elapsed / (float)_threatHalfLifeMs);
+        foreach (var id in comp.Threat.Keys.ToList())
+        {
+            comp.Threat[id] *= factor;
+        }
+    }
+
+    // One it may still fight: alive, targetable, hostile and not too far
+    private CharacterEntity? Foe(CharacterEntity npc, ulong entityId)
+    {
+        return _shard.Entities.TryGetValue(entityId, out var entity)
+               && entity is CharacterEntity { IsAlive: true, NotTargetable: false } foe
+               && !IsHiddenFromNpcs(foe)
+               && _hostility.CanDamage(npc, foe)
+               && HorizontalDistance(npc.Position, foe.Position) <= _provokedLeashDistance
+                   ? foe
+                   : null;
     }
 
     private IAptitudeTarget? Objective(CharacterEntity npc, NpcMovementComponent comp)
@@ -609,23 +697,27 @@ public sealed class NpcBehaviorSystem
             }
         }
 
-        if (best == null && comp.ProvokedBy != 0)
+        return best ?? Provoker(npc, comp);
+    }
+
+    private CharacterEntity? Provoker(CharacterEntity npc, NpcMovementComponent comp)
+    {
+        if (comp.ProvokedBy == 0)
         {
-            if (_shard.Entities.TryGetValue(comp.ProvokedBy, out var provoker)
-                && provoker is CharacterEntity { IsAlive: true, NotTargetable: false } attacker
-                && !IsHiddenFromNpcs(attacker)
-                && _hostility.CanDamage(npc, attacker)
-                && HorizontalDistance(npc.Position, attacker.Position) <= _provokedLeashDistance)
-            {
-                best = attacker;
-            }
-            else
-            {
-                comp.Calm();
-            }
+            return null;
         }
 
-        return best;
+        if (_shard.Entities.TryGetValue(comp.ProvokedBy, out var provoker)
+            && provoker is CharacterEntity { IsAlive: true, NotTargetable: false } attacker
+            && !IsHiddenFromNpcs(attacker)
+            && _hostility.CanDamage(npc, attacker)
+            && HorizontalDistance(npc.Position, attacker.Position) <= _provokedLeashDistance)
+        {
+            return attacker;
+        }
+
+        comp.Calm();
+        return null;
     }
 
     // Ranged fire control: drives the WeaponSim fire state machine while the target is in weapon range AND visible.

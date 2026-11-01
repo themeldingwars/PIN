@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using Shared.Content.Spawns;
+using Shared.Content.Waves;
 using Shared.Content.Zones;
 
 namespace Shared.Content;
@@ -12,8 +13,9 @@ namespace Shared.Content;
 /// </summary>
 public static partial class ContentValidator
 {
-    public static IReadOnlyList<ContentProblem> Validate(ZoneContent zone, IReadOnlyCollection<string> spawnTables)
+    public static IReadOnlyList<ContentProblem> Validate(ZoneContent zone, IReadOnlyCollection<string> spawnTables, IReadOnlyCollection<string>? creaturePools = null)
     {
+        creaturePools ??= [];
         var problems = new List<ContentProblem>();
         Check(zone.ZoneId, ContentKinds.Deployables, zone.Deployables, problems, d => d.Id);
         Check(zone.ZoneId, ContentKinds.Outposts, zone.Outposts, problems, null);
@@ -36,6 +38,11 @@ public static partial class ContentValidator
             problems.Add(new ContentProblem(zone.ZoneId, "zone", null, "population.activation_radius has to be more than 0"));
         }
 
+        if (zone.Settings.Creatures is { } zoneCreatures && !creaturePools.Contains(zoneCreatures))
+        {
+            problems.Add(new ContentProblem(zone.ZoneId, "zone", null, $"creature pool {zoneCreatures} doesn't exist"));
+        }
+
         foreach (var region in zone.Regions)
         {
             void Add(string message) => problems.Add(new ContentProblem(zone.ZoneId, ContentKinds.Regions.Name, region.Key, message));
@@ -43,6 +50,11 @@ public static partial class ContentValidator
             if (!spawnTables.Contains(region.Table))
             {
                 Add($"spawn table {region.Table} doesn't exist");
+            }
+
+            if (region.Creatures is { } creatures && !creaturePools.Contains(creatures))
+            {
+                Add($"creature pool {creatures} doesn't exist");
             }
 
             switch (region.Shape)
@@ -66,6 +78,111 @@ public static partial class ContentValidator
             if (region.Population == 0)
             {
                 Add("population is 0, nothing would ever spawn");
+            }
+        }
+
+        return problems;
+    }
+
+    public static IReadOnlyList<ContentProblem> Validate(IReadOnlyList<ContentFile<CreaturePool>> files)
+    {
+        var kind = ContentKinds.CreaturePools.Name;
+        var problems = CheckFiles(kind, files, "centauri");
+        foreach (var pool in files.SelectMany(file => file.Entries))
+        {
+            void Add(string message) => problems.Add(new ContentProblem(null, kind, pool.Key, message));
+
+            if (pool.Roles.Count == 0)
+            {
+                Add("has no roles");
+            }
+
+            foreach (var (role, creatures) in pool.Roles)
+            {
+                if (!IdFormat().IsMatch(role))
+                {
+                    Add($"role {role}: roles are lowercase letters and digits with dashes, e.g. basic");
+                }
+
+                if (creatures.Count == 0)
+                {
+                    Add($"role {role} has no creatures, leave the role out instead");
+                }
+
+                foreach (var creature in creatures)
+                {
+                    CheckRange(creature.Count, $"count of monster {creature.Monster} in role {role}", Add);
+                    if (creature.Weight == 0)
+                    {
+                        Add($"monster {creature.Monster} in role {role} has weight 0, it would never come");
+                    }
+                }
+            }
+
+            if (pool.Distance is { } distance)
+            {
+                CheckRange(distance, "distance", Add);
+            }
+        }
+
+        return problems;
+    }
+
+    /// <param name="roles">Every role of the creature pools, a role no pool has is a typo.</param>
+    public static IReadOnlyList<ContentProblem> Validate(IReadOnlyList<ContentFile<WavePlan>> files, IReadOnlyCollection<string> roles)
+    {
+        var kind = ContentKinds.WavePlans.Name;
+        var problems = CheckFiles(kind, files, "thumper");
+        foreach (var plan in files.SelectMany(file => file.Entries))
+        {
+            void Add(string message) => problems.Add(new ContentProblem(null, kind, plan.Key, message));
+
+            if (!(plan.IntervalSeconds > 0))
+            {
+                Add("interval_seconds has to be more than 0");
+            }
+
+            if (!(plan.IntervalJitterSeconds >= 0 && plan.IntervalJitterSeconds < plan.IntervalSeconds))
+            {
+                Add("interval_jitter_seconds has to be at least 0 and less than interval_seconds");
+            }
+
+            CheckRange(plan.Distance, "distance", Add);
+            if (plan.Stages.Count == 0)
+            {
+                Add("has no stages, nothing would ever spawn");
+            }
+
+            for (var i = 0; i < plan.Stages.Count; i++)
+            {
+                var stage = plan.Stages[i];
+                if (stage.Every == 0)
+                {
+                    Add($"every of stage {i + 1} is 0, use 1 for every group");
+                }
+
+                if (stage.Groups.Count == 0)
+                {
+                    Add($"stage {i + 1} has no groups");
+                }
+
+                foreach (var group in stage.Groups)
+                {
+                    CheckRoles(group.Roles, $"a group of stage {i + 1}", roles, Add);
+                    if (group.Weight == 0)
+                    {
+                        Add($"a group of stage {i + 1} has weight 0, it would never come");
+                    }
+                }
+            }
+
+            if (plan.Boss is { } boss)
+            {
+                CheckRoles(boss.Roles, "the boss", roles, Add);
+                if (boss.AtSeconds.Max < boss.AtSeconds.Min)
+                {
+                    Add("boss.at_seconds ends before it starts");
+                }
             }
         }
 
@@ -146,6 +263,38 @@ public static partial class ContentValidator
                     CheckRange(member.Count, $"count of monster {member.Monster} in group {i + 1}", Add);
                 }
             }
+        }
+
+        return problems;
+    }
+
+    private static void CheckRoles(IReadOnlyList<string> groupRoles, string name, IReadOnlyCollection<string> roles, System.Action<string> add)
+    {
+        if (groupRoles.Count == 0)
+        {
+            add($"{name} has no roles");
+        }
+
+        foreach (var role in groupRoles.Distinct().Where(role => !roles.Contains(role)))
+        {
+            add($"{name} needs role {role}, no creature pool has it");
+        }
+    }
+
+    // Ids are unique across all files, regions and encounters refer to them without naming the file
+    private static List<ContentProblem> CheckFiles<T>(string kind, IReadOnlyList<ContentFile<T>> files, string example)
+        where T : ContentEntry
+    {
+        var problems = new List<ContentProblem>();
+        var entries = files.SelectMany(file => file.Entries.Select(entry => (file.Family, Entry: entry))).ToList();
+        foreach (var duplicate in entries.GroupBy(e => e.Entry.Key).Where(g => g.Count() > 1))
+        {
+            problems.Add(new ContentProblem(null, kind, duplicate.Key, $"id used {duplicate.Count()} times, in {string.Join(", ", duplicate.Select(e => $"{e.Family}.json"))}"));
+        }
+
+        foreach (var (_, entry) in entries.Where(e => !IdFormat().IsMatch(e.Entry.Key)))
+        {
+            problems.Add(new ContentProblem(null, kind, entry.Key, $"ids are lowercase letters and digits with dashes, e.g. {example}"));
         }
 
         return problems;
