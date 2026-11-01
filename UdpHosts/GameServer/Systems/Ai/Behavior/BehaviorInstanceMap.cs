@@ -89,6 +89,11 @@ public static class BehaviorInstanceMap
         [118] = _meleeCreature,
         [404] = _meleeCreature,
 
+        // Aranha Workers and Soldiers bite with a 2.6 m melee weapon, the Giant Aranha spits at 20 m.
+        [386] = "Arch_FullbodyMelee_Base(combatDist=2)",
+        [319] = "Arch_FullbodyMelee_Base(combatDist=2)",
+        [321] = _rangedCreature,
+
         // Melee humanoids (Chosen melee).
         [472] = _meleeHumanoid,
 
