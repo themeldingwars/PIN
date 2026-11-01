@@ -21,6 +21,10 @@
         }
       },
       "additionalProperties": false
+    },
+    "creatures": {
+      "$ref": "common.schema.json#/$defs/id",
+      "description": "Id of the creature pool where no region names one, e.g. what attacks a thumper. None when left out"
     }
   },
   "additionalProperties": false

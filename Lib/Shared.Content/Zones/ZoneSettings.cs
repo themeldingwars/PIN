@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Shared.Content.Zones;
 
 /// <summary>
@@ -7,6 +9,10 @@ namespace Shared.Content.Zones;
 public sealed record ZoneSettings
 {
     public PopulationSettings Population { get; init; } = new();
+
+    /// <summary>The creature pool where no region names one, e.g. what attacks a thumper. None when left out.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Creatures { get; init; }
 }
 
 /// <summary>How the zone's spawn regions behave, a region can override each of these.</summary>

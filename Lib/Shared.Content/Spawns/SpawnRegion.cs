@@ -23,6 +23,10 @@ public sealed record SpawnRegion : ContentEntry
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public uint? DespawnAfterSeconds { get; init; }
 
+    /// <summary>The creature pool of the area, e.g. what attacks a thumper in it. Overrides the zone's.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Creatures { get; init; }
+
     [JsonIgnore]
     public override string Key => Id;
 }

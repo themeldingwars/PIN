@@ -26,6 +26,7 @@ using GameServer.Systems.Turret;
 using GameServer.Systems.WeaponSim;
 using Serilog;
 using Shared.Content.Spawns;
+using Shared.Content.Waves;
 using Shared.Content.Zones;
 using Shared.Udp;
 
@@ -39,6 +40,10 @@ public interface IShard : IPacketSender
     ZoneContent Content { get; }
 
     IReadOnlyDictionary<string, SpawnTable> SpawnTables { get; }
+
+    IReadOnlyDictionary<string, CreaturePool> CreaturePools { get; }
+
+    IReadOnlyDictionary<string, WavePlan> WavePlans { get; }
 
     IDictionary<ulong, IEntity> Entities { get; }
     IDictionary<ulong, IEncounter> Encounters { get; }

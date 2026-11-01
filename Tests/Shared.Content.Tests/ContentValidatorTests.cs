@@ -1,6 +1,8 @@
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Shared.Content.Spawns;
+using Shared.Content.Waves;
 using Shared.Content.Zones;
 
 namespace Shared.Content.Tests;
@@ -71,6 +73,73 @@ public sealed class ContentValidatorTests
 
         Assert.HasCount(2, problems);
         StringAssert.Contains(problems[0].ToString(), "zone 448 zone: population.activation_radius");
+    }
+
+    [TestMethod]
+    public void Validate_FindsACreaturePoolThatDoesntExist()
+    {
+        var region = new SpawnRegion { Id = "ne-brontodon-01", Table = "brontodon-herd", Shape = new CircleShape { Center = Vector3.Zero, Radius = 40 }, Creatures = "aranhas" };
+
+        var problems = ContentValidator.Validate(new ZoneContent(448) { Settings = new ZoneSettings { Creatures = "aranha" }, Regions = [region] }, ["brontodon-herd"], ["aranha"]);
+
+        Assert.HasCount(1, problems);
+        StringAssert.Contains(problems[0].ToString(), "zone 448 regions ne-brontodon-01: creature pool aranhas");
+    }
+
+    [TestMethod]
+    public void Validate_FindsAnEmptyRoleAndACreatureThatNeverComes()
+    {
+        var pool = new CreaturePool
+        {
+            Id = "centauri",
+            Roles = new Dictionary<string, IReadOnlyList<PoolCreature>> { ["basic"] = [new PoolCreature { Monster = 1404, Weight = 0 }], ["heavy"] = [] },
+        };
+
+        var problems = ContentValidator.Validate([new ContentFile<CreaturePool>("centauri", [pool])]);
+
+        Assert.HasCount(2, problems);
+        StringAssert.Contains(problems[0].ToString(), "monster 1404 in role basic has weight 0");
+        StringAssert.Contains(problems[1].ToString(), "role heavy has no creatures");
+    }
+
+    [TestMethod]
+    public void Validate_FindsAWavePlanWithARoleNoPoolHasAndEveryOfZero()
+    {
+        var plan = new WavePlan { Id = "thumper", Stages = [new WaveStage { Every = 0, Groups = [new WaveGroup { Roles = ["basic", "haevy"] }] }] };
+
+        var problems = ContentValidator.Validate([new ContentFile<WavePlan>("thumper", [plan])], ["basic", "heavy"]);
+
+        Assert.HasCount(2, problems);
+        StringAssert.Contains(problems[0].ToString(), "every of stage 1 is 0");
+        StringAssert.Contains(problems[1].ToString(), "needs role haevy, no creature pool has it");
+    }
+
+    [TestMethod]
+    public void Validate_FindsAJitterAsLongAsTheInterval()
+    {
+        var plan = new WavePlan { Id = "thumper", IntervalSeconds = 30, IntervalJitterSeconds = 30, Stages = [new WaveStage { Groups = [new WaveGroup { Roles = ["basic"] }] }] };
+
+        var problems = ContentValidator.Validate([new ContentFile<WavePlan>("thumper", [plan])], ["basic"]);
+
+        Assert.HasCount(1, problems);
+        StringAssert.Contains(problems[0].ToString(), "interval_jitter_seconds");
+    }
+
+    [TestMethod]
+    public void Validate_FindsABossWithARoleNoPoolHasOrABackwardsTime()
+    {
+        var plan = new WavePlan
+        {
+            Id = "thumper",
+            Stages = [new WaveStage { Groups = [new WaveGroup { Roles = ["basic"] }] }],
+            Boss = new WaveBoss { Roles = ["basic", "bos"], AtSeconds = new NumberRange(225, 180) },
+        };
+
+        var problems = ContentValidator.Validate([new ContentFile<WavePlan>("thumper", [plan])], ["basic", "boss"]);
+
+        Assert.HasCount(2, problems);
+        StringAssert.Contains(problems[0].ToString(), "the boss needs role bos");
+        StringAssert.Contains(problems[1].ToString(), "boss.at_seconds");
     }
 
     [TestMethod]

@@ -44,6 +44,10 @@
             "$ref": "common.schema.json#/$defs/uint32",
             "description": "How long the region keeps its NPCs after the last player left, the zone's population.despawn_after_seconds when left out"
           },
+          "creatures": {
+            "$ref": "common.schema.json#/$defs/id",
+            "description": "Id of the area's creature pool, e.g. what attacks a thumper in it. The zone's creatures when left out"
+          },
           "source": {
             "$ref": "common.schema.json#/$defs/source"
           },
