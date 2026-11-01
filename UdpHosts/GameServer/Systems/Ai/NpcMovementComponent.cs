@@ -127,6 +127,10 @@ public sealed class NpcMovementComponent
     // sets this goal; the movement system steers to keep the horizontal gap at CombatDist (approach if farther, back off
     // under CombatMinDist, hold otherwise). CombatTargetId == 0 means not in combat.
     public ulong CombatTargetId { get; private set; }
+
+    // What the NPC was sent for, e.g. the thumper of a wave. It goes for it whenever nobody else is in reach.
+    public ulong ObjectiveId { get; set; }
+
     public float CombatDist { get; private set; }
     public float CombatMinDist { get; private set; }
     public bool HasCombat => CombatTargetId != 0;
