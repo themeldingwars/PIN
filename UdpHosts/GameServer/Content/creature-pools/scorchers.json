@@ -1,0 +1,40 @@
+{
+  "$schema": "../schemas/creature-pools.schema.json",
+  "creature_pools": [
+    {
+      "id": "scorchers",
+      "roles": {
+        "basic": [
+          {
+            "monster": 2336,
+            "count": [3, 4]
+          }
+        ],
+        "extra": [
+          {
+            "monster": 2337,
+            "weight": 4
+          },
+          {
+            "monster": 1797,
+            "count": [1, 2],
+            "weight": 5
+          }
+        ],
+        "heavy": [
+          {
+            "monster": 2338,
+            "count": [1, 2]
+          }
+        ],
+        "boss": [
+          {
+            "monster": 2338,
+            "count": [1, 2]
+          }
+        ]
+      },
+      "notes": "Devil's Tusk thumper waves in two 1.7 replays of Squad III thumpers in Diamond Head, the counts divided by the thumper's scale of 1.4: 3 to 4 Scorchers, a Hellfire Scorcher or Firebreath Scorchers as the extra and Armored Scorchers in the heavy groups. In the replays the Firebreath Scorchers came in pairs from 90 s on and the Armored ones from 120 s on, the thumper plan sends the heavy groups from 60 s on like in Sertao. The boss group is the heaviest one recorded, Scorchers with a Firebreath and one or two Armored ones"
+    }
+  ]
+}
