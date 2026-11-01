@@ -131,8 +131,9 @@ public class Thumper : BaseEncounter, IInteractionHandler
                 _thumper.TransitionToState(ThumperState.LEAVING);
                 break;
             case ThumperState.LEAVING:
-                // The spot stays reserved for 30 s after the thumper is gone
+                // The spot stays reserved for 30 s after the thumper is gone, its body goes with it
                 _thumper.TransitionToState(ThumperState.RESERVED);
+                Shard.Physics.RemoveEntity(_thumper);
                 break;
             case ThumperState.RESERVED:
                 OnSuccess();
