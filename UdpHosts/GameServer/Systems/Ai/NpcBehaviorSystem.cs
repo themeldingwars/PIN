@@ -7,6 +7,7 @@ using System.Threading;
 using AeroMessages.GSS.Character;
 using GameServer.Entities;
 using GameServer.Entities.Character;
+using GameServer.Entities.Thumper;
 using GameServer.Entities.Vehicle;
 using GameServer.Physics;
 using GameServer.StaticDB;
@@ -155,7 +156,7 @@ public sealed class NpcBehaviorSystem
 
             var config = comp.Behavior;
             UpdateLeash(npc, comp);
-            var aggro = !comp.Passive && IsCombatCapable(config) && !comp.IsReturning ? FindAggroTarget(npc, comp, ResolveAggroRadius(config) * comp.AggroRangeMultiplier) : null;
+            var aggro = !comp.Passive && IsCombatCapable(config) && !comp.IsReturning ? SelectTarget(npc, comp, ResolveAggroRadius(config) * comp.AggroRangeMultiplier) : null;
 
             if (aggro != null)
             {
@@ -164,6 +165,13 @@ public sealed class NpcBehaviorSystem
 
                 // Melee distances count from the body's edge, a large creature's center never gets close to anyone
                 var reach = IsMelee(combat.Style) ? npc.BodySize.Radius : 0f;
+
+                // A thumper is a building, hit it from its wall rather than walking into its center
+                if (aggro is ThumperEntity thumper)
+                {
+                    reach += _shard.Physics.GetBodyRadius(thumper);
+                }
+
                 var combatDist = (combat.Spacing.CombatDist ?? DefaultCombatDist(combat.Style)) + reach;
                 var minDist = combat.Spacing.MinDist ?? 0f;
 
@@ -536,6 +544,29 @@ public sealed class NpcBehaviorSystem
         npc.SetCurrentHealth(Math.Min(max, health + Math.Max(1, (int)(max * monster.HealthRegen / 100f * dt))));
     }
 
+    // The nearest hostile player in the aggro radius or whoever provoked it, otherwise what the NPC was sent for
+    private IAptitudeTarget? SelectTarget(CharacterEntity npc, NpcMovementComponent comp, float aggroRadius)
+    {
+        return FindAggroTarget(npc, comp, aggroRadius) ?? Objective(npc, comp);
+    }
+
+    private IAptitudeTarget? Objective(CharacterEntity npc, NpcMovementComponent comp)
+    {
+        if (comp.ObjectiveId == 0)
+        {
+            return null;
+        }
+
+        if (_shard.Entities.TryGetValue(comp.ObjectiveId, out var entity) && NpcTargets.IsValid(entity, out var objective)
+            && _hostility.CanDamage(npc, entity))
+        {
+            return objective;
+        }
+
+        comp.ObjectiveId = 0;
+        return null;
+    }
+
     // Nearest hostile player in the aggro radius, unless its group only fights back, otherwise whoever provoked it. Neutral
     // monsters only fight whoever provoked them.
     private CharacterEntity? FindAggroTarget(CharacterEntity npc, NpcMovementComponent comp, float radius)
@@ -600,7 +631,7 @@ public sealed class NpcBehaviorSystem
     // Ranged fire control: drives the WeaponSim fire state machine while the target is in weapon range AND visible.
     // NPC attacks are 1ms trigger presses: FireBurst at T, FireEnd at T+1. By default they repeat every shot spacing
     // for triggerPullTime and then rest for fireRestDuration; singlePress behaviors press once per attack interval.
-    private void RunCombatFire(CharacterEntity npc, ResolvedBehavior combat, CharacterEntity target, float combatDist, float reach, float dt, bool los)
+    private void RunCombatFire(CharacterEntity npc, ResolvedBehavior combat, IAptitudeTarget target, float combatDist, float reach, float dt, bool los)
     {
         var dist = HorizontalDistance(npc.Position, target.Position);
         var range = WeaponRange(npc);
@@ -807,7 +838,7 @@ public sealed class NpcBehaviorSystem
 
     // True when nothing but the target itself blocks the muzzle->chest ray. Static terrain and other entities (deployables,
     // vehicles) occlude; other NPCs are ignored so a crowd never blinds the shooter. A hit on the target counts as clear.
-    private bool HasLineOfSight(CharacterEntity npc, CharacterEntity target)
+    private bool HasLineOfSight(CharacterEntity npc, IAptitudeTarget target)
     {
         var from = new Vector3(npc.Position.X, npc.Position.Y, npc.Position.Z + _losMuzzleHeight);
         var to = new Vector3(target.Position.X, target.Position.Y, target.Position.Z + _losChestHeight);
@@ -818,7 +849,7 @@ public sealed class NpcBehaviorSystem
     // Ability (am1/am2) cadence: when a slot's cooldown has elapsed, the target is between the ability's min and max distance,
     // the NPC can see the target, and the behavior's chance roll passes, activate the ability (see CastAbility). The
     // cooldown is spent whether or not the chance roll succeeds, so a failed roll just skips this cycle.
-    private void RunAbilityTimers(CharacterEntity npc, ResolvedBehavior combat, CharacterEntity target, float combatDist, float dist, float dt, bool los)
+    private void RunAbilityTimers(CharacterEntity npc, ResolvedBehavior combat, IAptitudeTarget target, float combatDist, float dist, float dt, bool los)
     {
         if (combat.Abilities.Count == 0 || npc.HasCombatFlag(CombatFlag.RestrictAbilities))
         {
@@ -868,7 +899,7 @@ public sealed class NpcBehaviorSystem
     // Activates an NPC ability. Projectile abilities queue a PendingAbilityProjectile on the NPC (possibly after a
     // delayed UpdateWaitAndFireOnce chain); WeaponSim then fires it for NPCs, since they have no client
     // FireWeaponProjectile to consume it. Non-projectile abilities run entirely inside the chain.
-    private void CastAbility(CharacterEntity npc, CharacterEntity target, uint abilityId, int slot)
+    private void CastAbility(CharacterEntity npc, IAptitudeTarget target, uint abilityId, int slot)
     {
         var time = _shard.CurrentTime;
 

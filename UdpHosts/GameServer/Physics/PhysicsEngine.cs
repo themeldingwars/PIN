@@ -429,6 +429,18 @@ public partial class PhysicsEngine
         return body.Kinematic ? Vector3.Zero : body.Velocity.Linear;
     }
 
+    /// <summary>Half the width of the entity's body seen from above, the longer side counts. 0 without a body.</summary>
+    public float GetBodyRadius(IEntity entity)
+    {
+        if (!_entityIdToBody.TryGetValue(entity.EntityId, out var bodyHandle))
+        {
+            return 0f;
+        }
+
+        var box = Simulation.Bodies[bodyHandle].BoundingBox;
+        return MathF.Max(box.Max.X - box.Min.X, box.Max.Y - box.Min.Y) / 2f;
+    }
+
     /// <summary>
     ///     Probes downward for a ground surface beneath an NPC, ignoring the NPC's own body and other NPC bodies.
     /// </summary>
