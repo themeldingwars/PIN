@@ -96,6 +96,12 @@ public class CombatSim
             return;
         }
 
+        if (source is CharacterEntity { NpcMovement: { } movement } && !movement.MayHurt(target, _hostility.GetStance(source, target), _shard.CurrentTimeLong))
+        {
+            _logger.Debug("Dropping ProjectileHitEvent hit on {targetId} from {sourceId}, it doesn't fight it", evt.TargetId, evt.SourceId);
+            return;
+        }
+
         var headShot = evt.HeadShot;
         var crit = evt.Crit;
         if (target is CharacterEntity armored && armored.HasIntactArmor(evt.HitMaterial))

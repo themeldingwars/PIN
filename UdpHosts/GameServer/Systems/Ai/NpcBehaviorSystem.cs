@@ -38,6 +38,12 @@ public sealed class NpcBehaviorSystem
 
     private const float _provokedLeashDistance = 250f;
 
+    // Group members near one that gets hit join after a moment, the closest first. In the 1962 replays a Brontodon next to
+    // the one that was hit turned within a second, one 15 m away after several.
+    private const ulong _assistDelayMinMs = 500;
+    private const ulong _assistDelayPerAssistDistanceMs = 2500;
+    private const ulong _assistDelayJitterMs = 500;
+
     // Burst/rest fallbacks when the behavior declares no triggerPullTime (burst length) / fireRestDuration (rest).
     private const uint _defaultBurstMs = 1000;
     private const float _defaultRestSeconds = 1f;
@@ -70,6 +76,7 @@ public sealed class NpcBehaviorSystem
     private readonly Dictionary<ulong, float> _fireRest = [];
     private readonly Dictionary<ulong, BurstFireState> _burstFire = [];
     private readonly Dictionary<ulong, float[]> _abilityTimers = [];
+    private readonly List<(ulong Npc, ulong Attacker, ulong At)> _assists = [];
 
     // Drives the am1/am2 "chance" roll (probability the NPC actually uses a ready ability this cycle).
     private readonly Random _rng = new();
@@ -97,6 +104,7 @@ public sealed class NpcBehaviorSystem
         _accumulator = Math.Min(_accumulator - PhysicsEngine.TimeStepMs, PhysicsEngine.TimeStepMs);
         const float dt = PhysicsEngine.TimeStepSeconds;
 
+        RunAssists();
         foreach (var entity in _shard.Entities.Values)
         {
             if (entity is not CharacterEntity { IsNpc: true } npc || npc.NpcMovement is not { } comp)
@@ -347,37 +355,92 @@ public sealed class NpcBehaviorSystem
         // Whoever is behind the damage, the driver of a vehicle or the owner of a deployable too
         if (evt.Target is CharacterEntity { IsNpc: true, NpcMovement: { } comp } npc && Attacker(evt.Source) is { } attacker && attacker.EntityId != npc.EntityId)
         {
-            comp.Provoke(attacker.EntityId, _shard.CurrentTimeLong + _provokedDurationMs);
+            if (comp.Group?.Contains(attacker) == true)
+            {
+                return;
+            }
+
+            var now = _shard.CurrentTimeLong;
+            comp.Provoke(attacker.EntityId, now + _provokedDurationMs);
+            CallAssists(npc, comp, attacker, now);
         }
     }
 
-    // Nearest hostile player in the aggro radius, otherwise whoever provoked it. Neutral monsters only fight whoever provoked them.
+    private void CallAssists(CharacterEntity npc, NpcMovementComponent comp, CharacterEntity attacker, ulong now)
+    {
+        if (comp.Group is not { Rules.AssistDistance: > 0f } group)
+        {
+            return;
+        }
+
+        foreach (var member in group.Members)
+        {
+            if (member == npc || !member.IsAlive || member.NpcMovement is not { } other || other.IsProvokedBy(attacker.EntityId, now)
+                || _assists.Exists(assist => assist.Npc == member.EntityId && assist.Attacker == attacker.EntityId))
+            {
+                continue;
+            }
+
+            var distance = HorizontalDistance(npc.Position, member.Position);
+            if (distance <= group.Rules.AssistDistance)
+            {
+                var delay = _assistDelayMinMs + (ulong)(_assistDelayPerAssistDistanceMs * distance / group.Rules.AssistDistance) + (ulong)_rng.NextInt64((long)_assistDelayJitterMs);
+                _assists.Add((member.EntityId, attacker.EntityId, now + delay));
+            }
+        }
+    }
+
+    private void RunAssists()
+    {
+        var now = _shard.CurrentTimeLong;
+        for (var i = _assists.Count - 1; i >= 0; i--)
+        {
+            var (npcId, attackerId, at) = _assists[i];
+            if (now < at)
+            {
+                continue;
+            }
+
+            _assists.RemoveAt(i);
+            if (_shard.Entities.TryGetValue(npcId, out var entity) && entity is CharacterEntity { IsAlive: true, NpcMovement: { } comp }
+                && _shard.Entities.TryGetValue(attackerId, out var other) && other is CharacterEntity { IsAlive: true } attacker)
+            {
+                comp.Provoke(attacker.EntityId, now + _provokedDurationMs);
+            }
+        }
+    }
+
+    // Nearest hostile player in the aggro radius, unless its group only fights back, otherwise whoever provoked it. Neutral
+    // monsters only fight whoever provoked them.
     private CharacterEntity? FindAggroTarget(CharacterEntity npc, NpcMovementComponent comp, float radius)
     {
         CharacterEntity? best = null;
         var bestDist = float.MaxValue;
-        foreach (var entity in _shard.Entities.Values)
+        if (comp.Group is not { Rules.AttacksOnSight: false })
         {
-            if (entity is not CharacterEntity { IsNpc: false, IsAlive: true } player)
+            foreach (var entity in _shard.Entities.Values)
             {
-                continue;
-            }
+                if (entity is not CharacterEntity { IsNpc: false, IsAlive: true } player)
+                {
+                    continue;
+                }
 
-            if (_hostility.GetStance(npc, player) != HostilityStance.Hostile)
-            {
-                continue;
-            }
+                if (_hostility.GetStance(npc, player) != HostilityStance.Hostile)
+                {
+                    continue;
+                }
 
-            if (player.NotTargetable || IsHiddenFromNpcs(player))
-            {
-                continue;
-            }
+                if (player.NotTargetable || IsHiddenFromNpcs(player))
+                {
+                    continue;
+                }
 
-            var d = HorizontalDistance(npc.Position, player.Position);
-            if (d <= radius && d < bestDist)
-            {
-                bestDist = d;
-                best = player;
+                var d = HorizontalDistance(npc.Position, player.Position);
+                if (d <= radius && d < bestDist)
+                {
+                    bestDist = d;
+                    best = player;
+                }
             }
         }
 
