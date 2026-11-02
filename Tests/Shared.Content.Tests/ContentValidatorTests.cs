@@ -100,6 +100,17 @@ public sealed class ContentValidatorTests
     }
 
     [TestMethod]
+    public void Validate_ComparesALeashWithTheStylesSpread()
+    {
+        var herd = new SpawnTable { Id = "brontodon-herd", RespawnSeconds = new NumberRange(60, 60), Groups = [new SpawnGroup { LeashDistance = 10, Members = [new SpawnMember { Monster = 582 }] }] };
+
+        var problems = ContentValidator.Validate([new SpawnTableFile("brontodons", [herd])]);
+
+        Assert.HasCount(1, problems);
+        StringAssert.Contains(problems[0].Message, "spread of 20 m");
+    }
+
+    [TestMethod]
     public void Changes_MatchEntriesByKey()
     {
         var kept = new ZoneDeployable { Id = "kept", Type = 1, Position = Vector3.Zero };

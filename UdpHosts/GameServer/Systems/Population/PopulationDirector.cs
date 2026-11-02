@@ -236,6 +236,11 @@ public sealed class PopulationDirector
                 // A behavior that wanders on its own keeps this center, the AI only sets one when there's none yet
                 var home = rules.SharesHome ? spot : position;
                 _shard.AI.Wander(npc, home, rules.Spread);
+                if (npc.NpcMovement is { } movement)
+                {
+                    movement.Group = spawned;
+                }
+
                 spawned.Add(npc, home);
             }
         }

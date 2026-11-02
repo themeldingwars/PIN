@@ -116,6 +116,18 @@ public static partial class ContentValidator
                     Add($"group {i + 1} has a spread below 0");
                 }
 
+                var spread = group.Spread ?? GroupStyleDefaults.Spread(group.Style);
+                var leash = group.LeashDistance ?? GroupStyleDefaults.LeashDistance(group.Style);
+                if (!(leash > spread))
+                {
+                    Add($"group {i + 1} has a leash_distance of {leash} m within its spread of {spread} m, its members would give up the chase over and over");
+                }
+
+                if (group.AssistDistance is { } assist && !(assist >= 0))
+                {
+                    Add($"group {i + 1} has an assist_distance below 0");
+                }
+
                 if (group.Weight == 0)
                 {
                     Add($"group {i + 1} has weight 0, it would never spawn");
