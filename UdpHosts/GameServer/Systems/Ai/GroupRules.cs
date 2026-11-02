@@ -5,13 +5,19 @@ namespace GameServer.Systems.Ai;
 /// <summary>How a spawned group behaves: the defaults of its style, with what the spawn table overrides.</summary>
 public sealed record GroupRules
 {
-    private static readonly GroupRules _herd = new() { Style = GroupStyle.Herd, Spread = 20f, AssistDistance = 30f, AttacksOnSight = false };
-    private static readonly GroupRules _solo = new() { Style = GroupStyle.Solo, Spread = 20f, AssistDistance = 0f, AttacksOnSight = true };
+    private static readonly GroupRules _herd = new() { Style = GroupStyle.Herd, Spread = 20f, LeashDistance = 150f, AssistDistance = 30f, AttacksOnSight = false };
+    private static readonly GroupRules _solo = new() { Style = GroupStyle.Solo, Spread = 20f, LeashDistance = 100f, AssistDistance = 0f, AttacksOnSight = true };
 
     public required GroupStyle Style { get; init; }
 
     /// <summary>How far the members spawn and wander from their home, in meters.</summary>
     public required float Spread { get; init; }
+
+    /// <summary>
+    ///     A member chasing someone this far from its home gives up once nobody has hit it for a few seconds and walks back,
+    ///     until it's within <see cref="Spread"/> of its home or gets hit again.
+    /// </summary>
+    public required float LeashDistance { get; init; }
 
     /// <summary>
     ///     Members this close to one that gets hit join the fight, after a moment. The rest of the group stays calm, in the
@@ -37,6 +43,7 @@ public sealed record GroupRules
         return defaults with
         {
             Spread = group.Spread ?? defaults.Spread,
+            LeashDistance = group.LeashDistance ?? defaults.LeashDistance,
             AssistDistance = group.AssistDistance ?? defaults.AssistDistance,
             AttacksOnSight = group.AttacksOnSight ?? defaults.AttacksOnSight,
         };

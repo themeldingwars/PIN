@@ -53,6 +53,12 @@ public sealed class NpcMovementComponent
     /// <summary>The herd or squad the NPC fights with, null for one on its own.</summary>
     public NpcGroup? Group { get; set; }
 
+    /// <summary>Gave up a chase and walks back to its home, it only fights again once it gets hit.</summary>
+    public bool IsReturning { get; set; }
+
+    /// <summary>When it was last damaged, in shard time.</summary>
+    public ulong LastDamagedAt { get; set; }
+
     public NpcSpeeds Speeds { get; }
     public Vector3 Destination { get; private set; }
 
@@ -319,6 +325,12 @@ public sealed class NpcMovementComponent
     }
 
     public bool IsProvokedBy(ulong entityId, ulong now) => ProvokedBy == entityId && now < ProvokedUntil;
+
+    public void Calm()
+    {
+        ProvokedBy = 0;
+        ProvokedUntil = 0;
+    }
 
     /// <summary>
     ///     Whether the NPC's attacks hurt <paramref name="target"/>: its enemies, players it isn't friendly to and whoever

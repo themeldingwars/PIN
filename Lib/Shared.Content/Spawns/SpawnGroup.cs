@@ -18,6 +18,10 @@ public sealed record SpawnGroup
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public float? Spread { get; init; }
 
+    /// <summary>How far a member chases someone from its home before it walks back, in meters. Overrides the style's default.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public float? LeashDistance { get; init; }
+
     /// <summary>
     ///     How close in meters a member has to be to one that gets hit to join the fight, 0 for none. Overrides the style's
     ///     default.

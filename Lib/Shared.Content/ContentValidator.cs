@@ -116,6 +116,11 @@ public static partial class ContentValidator
                     Add($"group {i + 1} has a spread below 0");
                 }
 
+                if (group.LeashDistance is { } leash && !(leash > (group.Spread ?? 0)))
+                {
+                    Add($"group {i + 1} has a leash_distance within its spread, its members would never stop walking home");
+                }
+
                 if (group.AssistDistance is { } assist && !(assist >= 0))
                 {
                     Add($"group {i + 1} has an assist_distance below 0");

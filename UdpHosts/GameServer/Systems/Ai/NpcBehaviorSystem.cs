@@ -8,6 +8,7 @@ using GameServer.Entities;
 using GameServer.Entities.Character;
 using GameServer.Entities.Vehicle;
 using GameServer.Physics;
+using GameServer.StaticDB;
 using GameServer.Systems.Ai.Behavior;
 using GameServer.Systems.Aptitude;
 using GameServer.Systems.Combat;
@@ -37,6 +38,12 @@ public sealed class NpcBehaviorSystem
     private const ulong _provokedDurationMs = 15000;
 
     private const float _provokedLeashDistance = 250f;
+
+    // A monster that was hit within this long keeps chasing past its leash, so it can't be shot at from just outside of it
+    private const ulong _chaseAfterHitMs = 8000;
+
+    // Health regenerates once the NPC has been left alone this long, the SDB's health_regen is read as percent per second
+    private const ulong _regenDelayMs = 5000;
 
     // Group members near one that gets hit join after a moment, the closest first. In the 1962 replays a Brontodon next to
     // the one that was hit turned within a second, one 15 m away after several.
@@ -132,7 +139,8 @@ public sealed class NpcBehaviorSystem
             }
 
             var config = comp.Behavior;
-            var aggro = !comp.Passive && IsCombatCapable(config) ? FindAggroTarget(npc, comp, ResolveAggroRadius(config) * comp.AggroRangeMultiplier) : null;
+            UpdateLeash(npc, comp);
+            var aggro = !comp.Passive && IsCombatCapable(config) && !comp.IsReturning ? FindAggroTarget(npc, comp, ResolveAggroRadius(config) * comp.AggroRangeMultiplier) : null;
 
             if (aggro != null)
             {
@@ -170,13 +178,16 @@ public sealed class NpcBehaviorSystem
             {
                 if (comp.HasCombat)
                 {
+                    // Without the stop it keeps walking to where the fight was, and wandering or patrolling never resumes
                     comp.ClearCombat();
+                    comp.Stop();
                     npc.SetNpcTarget(null);
                 }
 
                 StopFiring(npc);
                 config.ActiveMode = NpcBehaviorMode.Base;
                 ApplyIdleBehavior(npc, comp, config.BaseResolved);
+                Regenerate(npc, comp, dt);
             }
         }
 
@@ -322,6 +333,26 @@ public sealed class NpcBehaviorSystem
         }
     }
 
+    private void UpdateLeash(CharacterEntity npc, NpcMovementComponent comp)
+    {
+        if (comp.Group is not { } group)
+        {
+            return;
+        }
+
+        var fromHome = HorizontalDistance(npc.Position, group.HomeOf(npc));
+        if (!comp.IsReturning && fromHome > group.Rules.LeashDistance && !WasHitRecently(comp))
+        {
+            _logger.Debug("{Npc} gives up the chase {Distance:F0} m from its home and walks back", npc, fromHome);
+            comp.Calm();
+            comp.IsReturning = true;
+        }
+        else if (comp.IsReturning && fromHome <= group.Rules.Spread)
+        {
+            comp.IsReturning = false;
+        }
+    }
+
     // A NPC can fight if it has an offensive behavior, or its calm behavior is a combat/wander archetype. Civilians
     // (idle / interaction styles) never aggro.
     // The NPC's effective weapon reach (0 when it has no usable weapon). Used to gate ranged firing.
@@ -361,7 +392,8 @@ public sealed class NpcBehaviorSystem
             }
 
             var now = _shard.CurrentTimeLong;
-            comp.Provoke(attacker.EntityId, now + _provokedDurationMs);
+            comp.LastDamagedAt = now;
+            Aggro(npc, comp, attacker, now);
             CallAssists(npc, comp, attacker, now);
         }
     }
@@ -402,12 +434,39 @@ public sealed class NpcBehaviorSystem
             }
 
             _assists.RemoveAt(i);
-            if (_shard.Entities.TryGetValue(npcId, out var entity) && entity is CharacterEntity { IsAlive: true, NpcMovement: { } comp }
+            if (_shard.Entities.TryGetValue(npcId, out var entity) && entity is CharacterEntity { IsAlive: true, NpcMovement: { } comp } npc
                 && _shard.Entities.TryGetValue(attackerId, out var other) && other is CharacterEntity { IsAlive: true } attacker)
             {
-                comp.Provoke(attacker.EntityId, now + _provokedDurationMs);
+                Aggro(npc, comp, attacker, now);
             }
         }
+    }
+
+    // Damage turns one that is walking home around right away
+    private void Aggro(CharacterEntity npc, NpcMovementComponent comp, CharacterEntity attacker, ulong now)
+    {
+        if (comp.IsReturning)
+        {
+            _logger.Debug("{Npc} turns around for {Attacker}", npc, attacker);
+            comp.IsReturning = false;
+        }
+
+        comp.Provoke(attacker.EntityId, now + _provokedDurationMs);
+    }
+
+    private bool WasHitRecently(NpcMovementComponent comp) => comp.LastDamagedAt != 0 && _shard.CurrentTimeLong < comp.LastDamagedAt + _chaseAfterHitMs;
+
+    private void Regenerate(CharacterEntity npc, NpcMovementComponent comp, float dt)
+    {
+        var health = npc.CurrentHealth;
+        var max = npc.MaxHealth.Value;
+        if (health >= max || _shard.CurrentTimeLong < comp.LastDamagedAt + _regenDelayMs
+            || SDBInterface.GetMonster(npc.StaticInfo.CharacterTypeId) is not { HealthRegen: > 0f } monster)
+        {
+            return;
+        }
+
+        npc.SetCurrentHealth(Math.Min(max, health + Math.Max(1, (int)(max * monster.HealthRegen / 100f * dt))));
     }
 
     // Nearest hostile player in the aggro radius, unless its group only fights back, otherwise whoever provoked it. Neutral

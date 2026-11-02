@@ -47,6 +47,11 @@
                   "minimum": 0,
                   "description": "Meters the members spread around their home, where they spawn and wander. The style's default when left out, 20 for both"
                 },
+                "leash_distance": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "description": "Meters a member chases someone from its home before it gives up and walks back, more than the spread. The style's default when left out, 150 for a herd and 100 for solo"
+                },
                 "assist_distance": {
                   "type": "number",
                   "minimum": 0,
