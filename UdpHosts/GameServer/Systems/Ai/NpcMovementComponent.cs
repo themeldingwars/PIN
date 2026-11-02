@@ -3,10 +3,13 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using DotRecast.Detour.Crowd;
+using GameServer.Entities;
 using GameServer.Entities.Character;
+using GameServer.Entities.Vehicle;
 using GameServer.Enums;
 using GameServer.Navigation;
 using GameServer.Systems.Ai.Behavior;
+using GameServer.Systems.Combat;
 
 namespace GameServer.Systems.Ai;
 
@@ -46,6 +49,16 @@ public sealed class NpcMovementComponent
     public NavigationLayer? Navigation { get; set; }
 
     public NpcBehaviorConfig Behavior { get; }
+
+    /// <summary>The herd or squad the NPC fights with, null for one on its own.</summary>
+    public NpcGroup? Group { get; set; }
+
+    /// <summary>Gave up a chase and walks back to its home, it only fights again once it gets hit.</summary>
+    public bool IsReturning { get; set; }
+
+    /// <summary>When it was last damaged, in shard time.</summary>
+    public ulong LastDamagedAt { get; set; }
+
     public NpcSpeeds Speeds { get; }
     public Vector3 Destination { get; private set; }
 
@@ -126,8 +139,6 @@ public sealed class NpcMovementComponent
     public bool Passive { get; set; }
 
     public ulong ProvokedBy { get; private set; }
-
-    public ulong ProvokedUntil { get; private set; }
 
     public ulong ForcedTargetId { get; private set; }
 
@@ -375,10 +386,9 @@ public sealed class NpcMovementComponent
         CombatManeuverTimer = 0f;
     }
 
-    public void Provoke(ulong attackerId, ulong until)
+    public void Provoke(ulong attackerId)
     {
         ProvokedBy = attackerId;
-        ProvokedUntil = until;
     }
 
     public void ForceTarget(ulong targetId, ulong until)
@@ -394,6 +404,38 @@ public sealed class NpcMovementComponent
             ForcedTargetId = 0;
             ForcedTargetUntil = 0;
         }
+    }
+
+    public bool IsProvokedBy(ulong entityId) => ProvokedBy != 0 && ProvokedBy == entityId;
+
+    public void Calm()
+    {
+        ProvokedBy = 0;
+    }
+
+    /// <summary>
+    ///     Whether the NPC's attacks hurt <paramref name="target"/>: its enemies, players it isn't friendly to and whoever
+    ///     provoked it or a hostility hack forces on it. Otherwise never its own group, and not an NPC it's only neutral to,
+    ///     e.g. a neighboring herd of another faction.
+    /// </summary>
+    public bool MayHurt(IEntity target, HostilityStance stance, ulong now)
+    {
+        if (target.EntityId == ForcedTargetId && now < ForcedTargetUntil)
+        {
+            return true;
+        }
+
+        if (Group?.Contains(target) == true)
+        {
+            return false;
+        }
+
+        return stance switch
+        {
+            HostilityStance.Hostile => true,
+            HostilityStance.Neutral => target is CharacterEntity { IsPlayerControlled: true } or VehicleEntity { IsPlayerControlled: true } || IsProvokedBy(target.EntityId),
+            _ => false,
+        };
     }
 
     /// <summary>Records whether the combat target is currently visible (set by the behavior system each tick).</summary>
