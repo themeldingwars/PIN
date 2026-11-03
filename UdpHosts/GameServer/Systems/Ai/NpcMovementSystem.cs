@@ -10,6 +10,7 @@ using GameServer.Entities.Deployable;
 using GameServer.Entities.Vehicle;
 using GameServer.Navigation;
 using GameServer.Physics;
+using GameServer.Systems.Ai.Behavior;
 using GameServer.Systems.SystemEvents;
 using Serilog;
 using Serilog.Events;
@@ -597,14 +598,34 @@ public sealed class NpcMovementSystem
         return GetMaxAcceleration(comp) * _brakeAccelerationMultiplier;
     }
 
-    private static Quaternion CreateBipedOrientation(CharacterEntity npc, Vector3 desiredVelocity)
+    private static Quaternion CreateBipedOrientation(CharacterEntity npc, Vector3 direction)
     {
-        if (new Vector3(desiredVelocity.X, desiredVelocity.Y, 0f).LengthSquared() <= 0.01f)
+        if (new Vector3(direction.X, direction.Y, 0f).LengthSquared() <= 0.01f)
         {
             return npc.Orientation;
         }
 
-        return Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.Atan2(desiredVelocity.X, desiredVelocity.Y));
+        return Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.Atan2(direction.X, direction.Y));
+    }
+
+    // Turns towards the direction at most at the chassis' turn rate, a large creature that snaps around looks far too quick
+    private static Quaternion CreateBipedOrientation(CharacterEntity npc, NpcMovementComponent comp, Vector3 direction, float dt)
+    {
+        if (new Vector3(direction.X, direction.Y, 0f).LengthSquared() <= 0.01f)
+        {
+            return npc.Orientation;
+        }
+
+        var yaw = MathF.Atan2(direction.X, direction.Y);
+        if (comp.Speeds.TurnRate > 0f)
+        {
+            var current = 2f * MathF.Atan2(npc.Orientation.Z, npc.Orientation.W);
+            var delta = MathF.IEEERemainder(yaw - current, MathF.Tau);
+            var step = comp.Speeds.TurnRate * (MathF.PI / 180f) * dt;
+            yaw = current + Math.Clamp(delta, -step, step);
+        }
+
+        return Quaternion.CreateFromAxisAngle(Vector3.UnitZ, yaw);
     }
 
     private static float AngleOf(Vector3 horizontal)
@@ -714,6 +735,15 @@ public sealed class NpcMovementSystem
     private static float GroundProbeRange(CharacterEntity npc) => npc.HoverHeight > 0f
         ? npc.HoverHeight + _hoverProbeSlack
         : MathF.Max(_groundProbeRange, npc.BodySize.Radius * (npc.IsClimber ? _climberProbeRangePerBodyRadius : _groundProbeRangePerBodyRadius));
+
+    // Red 5 set moveChance and maxMove on its ranged humanoids. In the replays only those move sideways, melee creatures
+    // swing, chargers run through their target and ranged creatures stand inside their range.
+    private static (float Chance, float Leg) StrafeOf(NpcMovementComponent comp)
+    {
+        var combat = comp.Behavior.CurrentResolved;
+        var chance = combat.Spacing.MoveChance ?? (combat.Style == BehaviorStyle.Ranged ? 1f : 0f);
+        return (Math.Clamp(chance, 0f, 1f), combat.Spacing.MaxMove ?? _strafeLegDistance);
+    }
 
     /// <summary>
     ///     Launch watchdog: reads the real integrated body Z-velocity (not the entity's reported velocity, which is
@@ -1178,7 +1208,17 @@ public sealed class NpcMovementSystem
                 return;
             }
 
-            if (TryBeginStrafeLeg(npc, comp, target.Position))
+            var (chance, leg) = StrafeOf(comp);
+            if (chance <= 0f)
+            {
+                return;
+            }
+
+            if (_rand.NextSingle() >= chance)
+            {
+                comp.ResetCombatManeuverTimer(_strafePauseMin + ((_strafePauseMax - _strafePauseMin) * _rand.NextSingle()));
+            }
+            else if (TryBeginStrafeLeg(npc, comp, target.Position, leg))
             {
                 comp.ResetCombatManeuverTimer(_strafePauseMin + ((_strafePauseMax - _strafePauseMin) * _rand.NextSingle()));
             }
@@ -1200,8 +1240,9 @@ public sealed class NpcMovementSystem
     /// <param name="npc">The NPC performing the strafe.</param>
     /// <param name="comp">The NPC's movement component (holds the strafe side and maneuver timer).</param>
     /// <param name="targetPos">The combat target's world position (the standoff circle center).</param>
+    /// <param name="legDistance">How far the leg goes along the standoff circle.</param>
     /// <returns>True when a walkable strafe leg was started; false when the side is blocked.</returns>
-    private bool TryBeginStrafeLeg(CharacterEntity npc, NpcMovementComponent comp, Vector3 targetPos)
+    private bool TryBeginStrafeLeg(CharacterEntity npc, NpcMovementComponent comp, Vector3 targetPos, float legDistance)
     {
         var offset = new Vector3(npc.Position.X - targetPos.X, npc.Position.Y - targetPos.Y, 0f);
         var radius = offset.Length();
@@ -1211,7 +1252,7 @@ public sealed class NpcMovementSystem
         }
 
         var side = comp.CombatStrafeSide >= 0 ? 1f : -1f;
-        var angle = (_strafeLegDistance / MathF.Max(radius, 1f)) * side;
+        var angle = (legDistance / MathF.Max(radius, 1f)) * side;
         var cos = MathF.Cos(angle);
         var sin = MathF.Sin(angle);
         var rotated = new Vector3((offset.X * cos) - (offset.Y * sin), (offset.X * sin) + (offset.Y * cos), 0f);
@@ -1241,13 +1282,14 @@ public sealed class NpcMovementSystem
     }
 
     /// <summary>
-    ///     Points the NPC's aim and body yaw at its combat target. Runs after the move/stop dispatch so it is the final
-    ///     word on aim for the tick; the WeaponSim reads <see cref="CharacterEntity.AimDirection" /> (pose fallback) when
-    ///     it fires, so shots land on the target whether the NPC is approaching, strafing, or holding.
+    ///     Points the NPC's aim at its combat target as far as its body has turned. Runs after the move/stop dispatch so it
+    ///     is the final word on aim for the tick; the WeaponSim reads <see cref="CharacterEntity.AimDirection" /> (pose
+    ///     fallback) when it fires, so a slow turner misses a target that circles it.
     /// </summary>
     /// <param name="npc">The NPC whose aim and body yaw are set.</param>
     /// <param name="comp">The NPC's movement component (holds the combat target id).</param>
-    private void AimAtCombatTarget(CharacterEntity npc, NpcMovementComponent comp)
+    /// <param name="facing">The body yaw of this tick, already held to the turn rate.</param>
+    private void AimAtCombatTarget(CharacterEntity npc, NpcMovementComponent comp, Quaternion facing)
     {
         if (!(_shard.Entities.TryGetValue(comp.CombatTargetId, out var entity) &&
               entity is CharacterEntity { IsAlive: true } target))
@@ -1264,8 +1306,10 @@ public sealed class NpcMovementSystem
         }
 
         aim = Vector3.Normalize(aim);
-        npc.AimDirection = aim;
-        npc.Orientation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.Atan2(aim.X, aim.Y));
+        var yaw = 2f * MathF.Atan2(facing.Z, facing.W);
+        var horizontal = MathF.Sqrt((aim.X * aim.X) + (aim.Y * aim.Y));
+        npc.AimDirection = new Vector3(MathF.Sin(yaw) * horizontal, MathF.Cos(yaw) * horizontal, aim.Z);
+        npc.Orientation = facing;
     }
 
     /// <summary>
@@ -1571,8 +1615,8 @@ public sealed class NpcMovementSystem
         // 7. Orientation: bipeds yaw around Z. While in combat the body faces the combat target (CombatFacing) rather
         //    than the movement direction, so it strafes / backs off / flanks while keeping its aim on the target.
         var orientation = comp.HasCombatFacing
-            ? CreateBipedOrientation(npc, comp.CombatFacing)
-            : CreateBipedOrientation(npc, desired);
+            ? CreateBipedOrientation(npc, comp, comp.CombatFacing, dt)
+            : CreateBipedOrientation(npc, comp, desired, dt);
 
         // 8. Publish the desired velocity; physics applies the bounded motor during the next fixed timestep.
         physics.SetNpcSteering(npc, desired, GetMaxAcceleration(comp), orientation, climb);
@@ -1593,7 +1637,7 @@ public sealed class NpcMovementSystem
         // NPC looks, whether it is approaching, strafing, or holding. Overrides the movement-direction aim set above.
         if (comp.HasCombat)
         {
-            AimAtCombatTarget(npc, comp);
+            AimAtCombatTarget(npc, comp, orientation);
         }
     }
 
@@ -1765,11 +1809,11 @@ public sealed class NpcMovementSystem
     {
         // Steer the body to a stop while the brake is active, then let the motor sleep. While in combat the body keeps
         // rotating to face the target (CombatFacing) even as it brakes/holds, so it tracks a target that moves off-line.
+        var facing = comp.HasCombatFacing ? CreateBipedOrientation(npc, comp, comp.CombatFacing, dt) : npc.Orientation;
         if (comp.BrakeTimer > 0f)
         {
             comp.DecrementBrakeTimer(dt);
-            var orient = comp.HasCombatFacing ? CreateBipedOrientation(npc, comp.CombatFacing) : npc.Orientation;
-            _shard.Physics.StopNpcSteering(npc, GetBrakeAcceleration(comp), orient);
+            _shard.Physics.StopNpcSteering(npc, GetBrakeAcceleration(comp), facing);
         }
         else if (IsSlow(npc))
         {
@@ -1788,7 +1832,7 @@ public sealed class NpcMovementSystem
 
         if (comp.HasCombat)
         {
-            AimAtCombatTarget(npc, comp);
+            AimAtCombatTarget(npc, comp, facing);
             _shard.Physics.SetNpcOrientation(npc, npc.Orientation);
         }
     }

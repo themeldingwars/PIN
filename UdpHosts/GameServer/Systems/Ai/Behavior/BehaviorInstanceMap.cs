@@ -19,7 +19,7 @@ public static class BehaviorInstanceMap
     private const string _rangedHumanoid = "Arch_MedRangedHumanoid_Base(triggerPullTime=1500,fireRestDuration=1000,combatDist=20)";
     private const string _rangedHeavy = "Arch_MedRangedHumanoid_Base(triggerPullTime=2000,fireRestDuration=1500,combatDist=25)";
     private const string _sniper = "Arch_Sniper_Base(triggerPullTime=2500,fireRestDuration=3000,combatDist=40)";
-    private const string _rangedCreature = "Arch_MedRanged_Base(triggerPullTime=1500,fireRestDuration=1000,combatDist=15)";
+    private const string _rangedCreature = "Arch_MedRanged_Base(triggerPullTime=1500,fireRestDuration=1000,combatDist=15,moveChance=0)";
     private const string _meleeCreature = "Arch_FullbodyMelee_Base(combatDist=3)";
     private const string _meleeHumanoid = "Arch_AdditiveMelee_Base(combatDist=1)";
     private const string _idle = "Stand";
