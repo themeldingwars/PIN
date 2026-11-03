@@ -10,6 +10,7 @@ using GameServer.Entities.Deployable;
 using GameServer.Entities.Vehicle;
 using GameServer.Navigation;
 using GameServer.Physics;
+using GameServer.Systems.Ai.Behavior;
 using GameServer.Systems.SystemEvents;
 using Serilog;
 using Serilog.Events;
@@ -504,6 +505,15 @@ public sealed class NpcMovementSystem
         ? npc.HoverHeight + _hoverProbeSlack
         : MathF.Max(_groundProbeRange, npc.BodySize.Radius * _groundProbeRangePerBodyRadius);
 
+    // Red 5 set moveChance and maxMove on its ranged humanoids. No fullbody creature has them, a Brontodon faces its target
+    // and swings instead of juking sideways at full speed.
+    private static (float Chance, float Leg) StrafeOf(NpcMovementComponent comp)
+    {
+        var combat = comp.Behavior.CurrentResolved;
+        var chance = combat.Spacing.MoveChance ?? (combat.Style == BehaviorStyle.MeleeFullbody ? 0f : 1f);
+        return (Math.Clamp(chance, 0f, 1f), combat.Spacing.MaxMove ?? _strafeLegDistance);
+    }
+
     /// <summary>
     ///     Launch watchdog: reads the real integrated body Z-velocity (not the entity's reported velocity, which is
     ///     overwritten with the desired steering each tick) and logs a detailed snapshot when a biped is rising fast
@@ -679,7 +689,17 @@ public sealed class NpcMovementSystem
                 return;
             }
 
-            if (TryBeginStrafeLeg(npc, comp, target.Position))
+            var (chance, leg) = StrafeOf(comp);
+            if (chance <= 0f)
+            {
+                return;
+            }
+
+            if (_rand.NextSingle() >= chance)
+            {
+                comp.ResetCombatManeuverTimer(_strafePauseMin + ((_strafePauseMax - _strafePauseMin) * _rand.NextSingle()));
+            }
+            else if (TryBeginStrafeLeg(npc, comp, target.Position, leg))
             {
                 comp.ResetCombatManeuverTimer(_strafePauseMin + ((_strafePauseMax - _strafePauseMin) * _rand.NextSingle()));
             }
@@ -701,8 +721,9 @@ public sealed class NpcMovementSystem
     /// <param name="npc">The NPC performing the strafe.</param>
     /// <param name="comp">The NPC's movement component (holds the strafe side and maneuver timer).</param>
     /// <param name="targetPos">The combat target's world position (the standoff circle center).</param>
+    /// <param name="legDistance">How far the leg goes along the standoff circle.</param>
     /// <returns>True when a walkable strafe leg was started; false when the side is blocked.</returns>
-    private bool TryBeginStrafeLeg(CharacterEntity npc, NpcMovementComponent comp, Vector3 targetPos)
+    private bool TryBeginStrafeLeg(CharacterEntity npc, NpcMovementComponent comp, Vector3 targetPos, float legDistance)
     {
         var offset = new Vector3(npc.Position.X - targetPos.X, npc.Position.Y - targetPos.Y, 0f);
         var radius = offset.Length();
@@ -712,7 +733,7 @@ public sealed class NpcMovementSystem
         }
 
         var side = comp.CombatStrafeSide >= 0 ? 1f : -1f;
-        var angle = (_strafeLegDistance / MathF.Max(radius, 1f)) * side;
+        var angle = (legDistance / MathF.Max(radius, 1f)) * side;
         var cos = MathF.Cos(angle);
         var sin = MathF.Sin(angle);
         var rotated = new Vector3((offset.X * cos) - (offset.Y * sin), (offset.X * sin) + (offset.Y * cos), 0f);
