@@ -431,14 +431,24 @@ public sealed class NpcMovementSystem
         return GetMaxAcceleration(comp) * _brakeAccelerationMultiplier;
     }
 
-    private static Quaternion CreateBipedOrientation(CharacterEntity npc, Vector3 desiredVelocity)
+    // Turns towards the direction at most at the chassis' turn rate, a large creature that snaps around looks far too quick
+    private static Quaternion CreateBipedOrientation(CharacterEntity npc, NpcMovementComponent comp, Vector3 direction, float dt)
     {
-        if (new Vector3(desiredVelocity.X, desiredVelocity.Y, 0f).LengthSquared() <= 0.01f)
+        if (new Vector3(direction.X, direction.Y, 0f).LengthSquared() <= 0.01f)
         {
             return npc.Orientation;
         }
 
-        return Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.Atan2(desiredVelocity.X, desiredVelocity.Y));
+        var yaw = MathF.Atan2(direction.X, direction.Y);
+        if (comp.Speeds.TurnRate > 0f)
+        {
+            var current = 2f * MathF.Atan2(npc.Orientation.Z, npc.Orientation.W);
+            var delta = MathF.IEEERemainder(yaw - current, MathF.Tau);
+            var step = comp.Speeds.TurnRate * (MathF.PI / 180f) * dt;
+            yaw = current + Math.Clamp(delta, -step, step);
+        }
+
+        return Quaternion.CreateFromAxisAngle(Vector3.UnitZ, yaw);
     }
 
     /// <summary>
@@ -1085,8 +1095,8 @@ public sealed class NpcMovementSystem
         // 7. Orientation: bipeds yaw around Z. While in combat the body faces the combat target (CombatFacing) rather
         //    than the movement direction, so it strafes / backs off / flanks while keeping its aim on the target.
         var orientation = comp.HasCombatFacing
-            ? CreateBipedOrientation(npc, comp.CombatFacing)
-            : CreateBipedOrientation(npc, desired);
+            ? CreateBipedOrientation(npc, comp, comp.CombatFacing, dt)
+            : CreateBipedOrientation(npc, comp, desired, dt);
 
         // 8. Publish the desired velocity; physics applies the bounded motor during the next fixed timestep.
         physics.SetNpcSteering(npc, desired, GetMaxAcceleration(comp), orientation);
@@ -1271,7 +1281,7 @@ public sealed class NpcMovementSystem
         if (comp.BrakeTimer > 0f)
         {
             comp.DecrementBrakeTimer(dt);
-            var orient = comp.HasCombatFacing ? CreateBipedOrientation(npc, comp.CombatFacing) : npc.Orientation;
+            var orient = comp.HasCombatFacing ? CreateBipedOrientation(npc, comp, comp.CombatFacing, dt) : npc.Orientation;
             _shard.Physics.StopNpcSteering(npc, GetBrakeAcceleration(comp), orient);
         }
         else if (IsSlow(npc))

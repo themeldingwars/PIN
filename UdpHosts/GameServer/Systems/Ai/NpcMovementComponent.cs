@@ -10,8 +10,8 @@ using GameServer.Systems.Ai.Behavior;
 
 namespace GameServer.Systems.Ai;
 
-/// <summary>Precomputed NPC movement speeds (see <see cref="NpcSpeedCalculator" />).</summary>
-public readonly record struct NpcSpeeds(float Run, float Sprint, float Crouch);
+/// <summary>Precomputed NPC movement speeds (see <see cref="NpcSpeedCalculator" />), the turn rate in degrees per second, 0 for no limit.</summary>
+public readonly record struct NpcSpeeds(float Run, float Sprint, float Crouch, float TurnRate = 0f);
 
 /// <summary>
 ///     Per-NPC movement state, owned by a <see cref="CharacterEntity" />.
