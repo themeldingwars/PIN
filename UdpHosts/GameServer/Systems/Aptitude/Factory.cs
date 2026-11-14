@@ -332,8 +332,8 @@ public class Factory
             //     return new LoadRegisterFromBonusCommand(SDBInterface.GetLoadRegisterFromBonusCommandDef(commandId));
             // case CommandType.BonusGreaterThan:
             //     SDB has zero instances of this command
-            // case CommandType.TargetByNPC:
-            //     return new TargetByNPCCommand(CustomDBInterface.GetTargetByNPCCommandDef(commandId));
+            case CommandType.TargetByNPC:
+                return new TargetByNPCCommand(CustomDBInterface.GetTargetByNPCCommandDef(commandId));
             case CommandType.ImpactToggleEffect:
                 return new ImpactToggleEffectCommand(SDBInterface.GetImpactToggleEffectCommandDef(commandId));
             case CommandType.DeployableCalldown:
