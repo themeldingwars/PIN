@@ -172,13 +172,8 @@ public class PoseData
     // "00213000\\00213550.HKX";
     public static string TryParseFilename(string input)
     {
-        int lastIndex = input.LastIndexOf('\\');
-        if (lastIndex >= 0)
-        {
-            return Path.GetFileNameWithoutExtension(input[(lastIndex + 1)..]);
-        }
-
-        return string.Empty;
+        int lastIndex = input.LastIndexOfAny(['\\', '/']);
+        return Path.GetFileNameWithoutExtension(input[(lastIndex + 1)..]);
     }
 
     public static ShapeFlags ParseFlags(string flagString)
