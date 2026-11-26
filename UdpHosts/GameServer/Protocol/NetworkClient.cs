@@ -307,6 +307,12 @@ public class NetworkClient : INetworkClient
 
                 break;
             case ControlPacketType.TimeSyncRequest:
+                if (packet.BytesRemaining < sizeof(ulong))
+                {
+                    Logger.Warning("---> Truncated TimeSyncRequest: {PacketBytes} bytes", packet.TotalBytes);
+                    break;
+                }
+
                 var timeSyncRequestPackage = packet.Unpack<TimeSyncRequest>();
                 NetChannels[ChannelType.Control].SendMessage(new TimeSyncResponse()
                 {
