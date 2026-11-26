@@ -127,6 +127,12 @@ public static class TagfileParser
         byte index = 0;
         do
         {
+            // A uint never needs more than 5 bytes, a longer run is a corrupt file
+            if (index == 5)
+            {
+                throw new InvalidDataException("Tagfile varint is longer than 5 bytes");
+            }
+
             input = reader.ReadByte();
             hasMore = (byte)(input >> 7) == 1;
             result = ((input & 0x7Fu) << (7 * index)) | result;
