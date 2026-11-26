@@ -45,6 +45,10 @@ public static class ArmyEventHandler
         }
 
         var playerEntity = player.CharacterEntity;
+        if (playerEntity == null)
+        {
+            return;
+        }
 
         var staticInfo = playerEntity.StaticInfo;
         staticInfo.ArmyTag = DataUtils.FormatArmyTag(e.ArmyTag);
@@ -123,7 +127,7 @@ public static class ArmyEventHandler
 
     private static IEnumerable<INetworkPlayer> GetArmyMembers(IDictionary<uint, INetworkPlayer> clients, ulong armyGuid)
     {
-        return clients.Values.Where(p => p.CharacterEntity.Character_BaseController.ArmyGUIDProp == armyGuid);
+        return clients.Values.Where(p => p.CharacterEntity?.Character_BaseController.ArmyGUIDProp == armyGuid);
     }
 
     private static void SendMessageToCharacter(
