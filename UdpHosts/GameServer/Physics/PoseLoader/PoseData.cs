@@ -67,9 +67,14 @@ public class PoseData
 
             string name = section.Key["Shape-".Length..]; // Remove "Shape-" prefix
             var values = section.Value;
-            var type = Enum.TryParse<ShapeType>(values.GetValueOrDefault("Type")?.Trim('"'), true, out var typeValue)
-                    ? typeValue
-                    : throw new InvalidOperationException($"Unknown shape type: {typeValue}");
+            var rawType = values.GetValueOrDefault("Type")?.Trim('"');
+            if (!Enum.TryParse<ShapeType>(rawType, true, out var type) || !Enum.IsDefined(type))
+            {
+                // One shape we can't read shouldn't cost the pose its other hitboxes
+                Log.ForContext<PoseData>().Warning("Skipping shape {Shape} of unknown type {Type}", name, rawType);
+                continue;
+            }
+
             var flags = ParseFlags(values.GetValueOrDefault("Flags") ?? string.Empty);
             var material = TryParseInt(values.GetValueOrDefault("Material")) ?? 0;
             var damageMod = values.TryGetValue("DamageMod", out var dmgStr) ? TryParseFloat(dmgStr) ?? 0 : -1.0f;
