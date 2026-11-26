@@ -109,7 +109,15 @@ public abstract class PacketServer : IPacketSender
             Packet? p;
             while ((p = await IncomingPackets.ReceiveAsync(ct)) != null)
             {
-                HandlePacket(p.Value, ct);
+                // This is an async void, an exception escaping it ends the process
+                try
+                {
+                    HandlePacket(p.Value, ct);
+                }
+                catch (Exception e)
+                {
+                    Logger.Error(e, "Dropping a datagram from {RemoteEndpoint} that failed to handle", p.Value.RemoteEndpoint);
+                }
             }
         }
         catch (OperationCanceledException)
@@ -218,6 +226,18 @@ public abstract class PacketServer : IPacketSender
             catch (OperationCanceledException)
             {
                 break;
+            }
+            catch (SocketException ex)
+            {
+                Logger.Error(ex, "Failed to send a datagram");
+            }
+            catch (Exception ex)
+            {
+                // An exception escaping this async void ends the process
+                if (!ct.IsCancellationRequested)
+                {
+                    Logger.Error(ex, "Sending a datagram failed");
+                }
             }
 
             _ = Thread.Yield();
