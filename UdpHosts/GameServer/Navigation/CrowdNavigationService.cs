@@ -131,9 +131,9 @@ public sealed class CrowdNavigationService
     /// <param name="entityId">The NPC whose agent is removed.</param>
     public void RemoveAgent(ulong entityId)
     {
+        _refusedNotice.Remove(entityId);
         if (_crowd == null || !_agents.Remove(entityId, out var agent))
         {
-            _refusedNotice.Remove(entityId);
             return;
         }
 
@@ -146,6 +146,9 @@ public sealed class CrowdNavigationService
     /// <param name="liveEntityIds">The entity ids seen by the caller this tick.</param>
     public void RemoveStaleAgents(IReadOnlySet<ulong> liveEntityIds)
     {
+        // NPCs the crowd refused never get an agent, so they're only ever dropped here
+        _refusedNotice.RemoveWhere(entityId => !liveEntityIds.Contains(entityId));
+
         if (_agents.Count == 0)
         {
             return;
