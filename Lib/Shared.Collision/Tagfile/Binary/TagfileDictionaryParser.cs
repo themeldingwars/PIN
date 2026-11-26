@@ -261,6 +261,11 @@ public class TagfileDictionaryParser
             return i;
         }
 
+        if (value is byte b)
+        {
+            return b;
+        }
+
         return 0;
     }
 
