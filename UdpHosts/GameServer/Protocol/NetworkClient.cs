@@ -414,7 +414,7 @@ public class NetworkClient : INetworkClient
             }
             else
             {
-                endIndex = FindSplitIndex(input, endIndex);
+                endIndex = FindSplitIndex(input, index, endIndex);
             }
 
             result.Add($"\n\n{input.Substring(index, endIndex - index).Trim()}");
@@ -424,10 +424,11 @@ public class NetworkClient : INetworkClient
         return result;
     }
 
-    private int FindSplitIndex(string input, int endIndex)
+    private int FindSplitIndex(string input, int startIndex, int endIndex)
     {
+        // A newline before the start of this chunk would split at the same place again, forever
         int splitIndex = endIndex;
-        while (splitIndex > endIndex - 745 && splitIndex > 0)
+        while (splitIndex > startIndex)
         {
             if (input[splitIndex] == '\n')
             {
