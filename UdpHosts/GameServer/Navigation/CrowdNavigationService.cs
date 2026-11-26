@@ -210,8 +210,12 @@ public sealed class CrowdNavigationService
     /// <param name="position">The NPC's world position as physics last synced it.</param>
     public void SyncPose(DtCrowdAgent agent, Vector3 position)
     {
+        // The body pivot always sits above the mesh surface the agent is snapped to, so height only counts once it
+        // is a whole agent off, e.g. after a fall to the level below
         var current = NavMeshService.FromRc(agent.npos);
-        if ((current - position).LengthSquared() <= _poseResyncTolerance * _poseResyncTolerance)
+        var dx = current.X - position.X;
+        var dy = current.Y - position.Y;
+        if ((dx * dx) + (dy * dy) <= _poseResyncTolerance * _poseResyncTolerance && MathF.Abs(current.Z - position.Z) <= agent.option.height)
         {
             // Close enough that the crowd's own integration is already tracking the body; rewriting it here
             // would only fight the snap the crowd just did.
