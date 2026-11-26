@@ -37,7 +37,7 @@ public class NetworkPlayer : NetworkClient, INetworkPlayer
     {
         CharacterEntity = null;
         Status = IPlayer.PlayerStatus.Connecting;
-        ConnectedAt = (uint)DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        PlayedSince = (uint)DateTimeOffset.UtcNow.ToUnixTimeSeconds();
     }
 
     public ulong PlayerId { get; set; }
@@ -55,7 +55,7 @@ public class NetworkPlayer : NetworkClient, INetworkPlayer
     public CharacterInventory Inventory { get; set; }
     public CharacterUnlocks Unlocks { get; set; }
     public CharacterBattleframes Battleframes { get; set; }
-    public uint ConnectedAt { get; }
+    public uint PlayedSince { get; set; }
     public bool SessionSaved { get; set; }
     public bool TransferringZone { get; set; }
     public bool LoggedOut { get; set; }
@@ -220,11 +220,13 @@ public class NetworkPlayer : NetworkClient, INetworkPlayer
         }
 
         SessionSaved = true;
+        var now = (uint)DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         _ = GRPCService.SaveCharacterSessionDataAsync(
               CharacterId + (byte)GuidService.AdditionalTypes.Character,
               zone.ID,
               ClosestOutpostId(zone),
-              (uint)DateTimeOffset.UtcNow.ToUnixTimeSeconds() - ConnectedAt);
+              now - PlayedSince);
+        PlayedSince = now;
     }
 
     public uint FindClosestAvailableOutpost(Zone zone, uint targetOutpostId = 0)
