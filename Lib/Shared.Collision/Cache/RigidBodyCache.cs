@@ -29,6 +29,9 @@ public static class RigidBodyCache
 
         writer.Write(_magic);
         writer.Write(_formatVersion);
+
+        // Convex hulls are stored as SIMD bundles, so the cache only fits machines with the same vector width
+        writer.Write(Vector<float>.Count);
         writer.Write(statics.Length);
 
         for (int i = 0; i < statics.Length; i++)
@@ -79,6 +82,13 @@ public static class RigidBodyCache
             if (version != _formatVersion)
             {
                 _logger.Information("RigidBodyCache: Version mismatch (expected {_formatVersion}, got {version}).", _formatVersion, version);
+                return false;
+            }
+
+            var lanes = reader.ReadInt32();
+            if (lanes != Vector<float>.Count)
+            {
+                _logger.Information("RigidBodyCache: Built for {Lanes} SIMD lanes, this machine has {MachineLanes}.", lanes, Vector<float>.Count);
                 return false;
             }
 
