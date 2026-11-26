@@ -91,7 +91,7 @@ public class NetworkClient : INetworkClient
         {
             var header = GamePacketHeader.Read(data.Span.Slice(index, GamePacketHeader.Size));
 
-            if (header.Length == 0 || data.Length < header.Length + index)
+            if (header.Length < GamePacketHeader.Size || data.Length < header.Length + index)
             {
                 break;
             }
