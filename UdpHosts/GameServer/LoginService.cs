@@ -154,6 +154,11 @@ public static class LoginService
 
             MoveToCharacterShard(client, data, characterId, new CharacterDataFetchedEvent(client, data, accountId));
         }
+        catch (Exception e)
+        {
+            _logger.Error(e, "Login of character {CharacterId:X16} on socket {SocketId} failed", characterId, client.SocketId);
+            CloseLogin(client);
+        }
         finally
         {
             _pending.TryRemove(client.SocketId, out _);
