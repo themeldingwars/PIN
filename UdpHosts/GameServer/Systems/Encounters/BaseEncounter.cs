@@ -14,7 +14,8 @@ namespace GameServer.Systems.Encounters;
 
 public abstract class BaseEncounter : IEncounter
 {
-    protected static readonly Random Rng = new();
+    // Encounters of different shards run on different threads
+    protected static readonly Random Rng = Random.Shared;
 
     private const ulong _vehicleRemovalDelayMs = 100;
 
