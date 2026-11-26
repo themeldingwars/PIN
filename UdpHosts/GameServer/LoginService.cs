@@ -152,9 +152,7 @@ public static class LoginService
                 _logger.Warning("Continuing the login of character {CharacterId:X16} with hardcoded character data", characterId);
             }
 
-            MoveToCharacterShard(client, data, characterId);
-
-            client.AssignedShard.EventBus.Enqueue(new CharacterDataFetchedEvent(client, data, accountId));
+            MoveToCharacterShard(client, data, characterId, new CharacterDataFetchedEvent(client, data, accountId));
         }
         finally
         {
@@ -291,20 +289,40 @@ public static class LoginService
     ///     Move the connection to the shard of the zone the character belongs in, before anything gets created
     ///     on it. The connection keeps its channels, so it never has to reconnect.
     /// </summary>
-    private static void MoveToCharacterShard(NetworkClient client, CharacterData data, ulong characterId)
+    private static void MoveToCharacterShard(NetworkClient client, CharacterData data, ulong characterId, CharacterDataFetchedEvent fetched)
     {
         var zone = PickZone(characterId, data);
         var shard = _shards.GetOrCreateShard(zone.ID);
+        var source = client.AssignedShard;
 
-        if (shard == client.AssignedShard)
+        if (shard == source)
         {
+            source.EventBus.Enqueue(fetched);
             return;
         }
 
         var player = (INetworkPlayer)client.Player;
 
-        client.AssignedShard.MigrateOut(player);
-        shard.TransferIn(player);
+        // Each shard thread changes its own clients, and the client is on neither shard in between, so they never tick it both
+        source.Post(() =>
+        {
+            if (client.NetClosedAt != null)
+            {
+                return;
+            }
+
+            source.MigrateOut(player);
+            shard.Post(() =>
+            {
+                if (client.NetClosedAt != null)
+                {
+                    return;
+                }
+
+                shard.TransferIn(player);
+                shard.EventBus.Enqueue(fetched);
+            });
+        });
     }
 
     /// <summary>
