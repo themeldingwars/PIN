@@ -773,8 +773,9 @@ public partial class PhysicsEngine
 
         var hitHandler = default(RayHitHandler);
         hitHandler.T = distance;
-        hitHandler.AvoidSourceBody = ignoreEntityId != 0;
-        hitHandler.SourceBody = _entityIdToBody.GetValueOrDefault(ignoreEntityId);
+
+        // Handle 0 is a real body, an entity without one must not hide it
+        hitHandler.AvoidSourceBody = ignoreEntityId != 0 && _entityIdToBody.TryGetValue(ignoreEntityId, out hitHandler.SourceBody);
         hitHandler.AvoidSecondBody = ignoreSecondEntityId != 0 && _entityIdToBody.ContainsKey(ignoreSecondEntityId);
         hitHandler.SecondBody = _entityIdToBody.GetValueOrDefault(ignoreSecondEntityId);
         hitHandler.IgnoreNpcs = ignoreNpcs;
