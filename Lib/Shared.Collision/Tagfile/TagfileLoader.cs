@@ -266,10 +266,13 @@ public class TagfileLoader
         var childShapeStaticArr = ProcessTagObject(childShapeObj, ref layer);
 
         var pos = new Vector3(obj.Translation[0], obj.Translation[1], obj.Translation[2]);
+        var parentPose = new RigidPose(pos);
 
+        // The child's own pose holds a hull's center or a capsule's axis, overwriting it moves the shape
         return [.. childShapeStaticArr.Select(childShapeStatic =>
         {
-            childShapeStatic.Pose.Position = pos;
+            RigidPose.MultiplyWithoutOverlap(childShapeStatic.Pose, parentPose, out var transformedPose);
+            childShapeStatic.Pose = transformedPose;
             return childShapeStatic;
         })];
     }
@@ -326,11 +329,12 @@ public class TagfileLoader
             0,
             0);
         var rot = Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(matrix));
+        var parentPose = new RigidPose(pos, rot);
 
         return [.. childShapeStaticArr.Select(childShapeStatic =>
         {
-            childShapeStatic.Pose.Orientation = rot;
-            childShapeStatic.Pose.Position = pos;
+            RigidPose.MultiplyWithoutOverlap(childShapeStatic.Pose, parentPose, out var transformedPose);
+            childShapeStatic.Pose = transformedPose;
             return childShapeStatic;
         })];
     }
