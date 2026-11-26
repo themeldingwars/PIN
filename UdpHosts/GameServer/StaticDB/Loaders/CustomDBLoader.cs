@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -887,7 +888,8 @@ public class CustomDBLoader
 
     private T[] LoadJSON<T>(string fileName)
     {
-        string jsonString = File.ReadAllText(fileName);
+        // The paths are relative to the build output, not to wherever the server was started from
+        string jsonString = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, fileName));
         return JsonSerializer.Deserialize<T[]>(jsonString, _serializerOptions);
     }
 }
