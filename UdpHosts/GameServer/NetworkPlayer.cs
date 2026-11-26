@@ -90,9 +90,7 @@ public class NetworkPlayer : NetworkClient, INetworkPlayer
     public void Respawn()
     {
         var outpostId = FindClosestAvailableOutpost(CurrentZone, CurrentOutpostId);
-        var spawnPoint = outpostId == 0 ?
-                             new SpawnPoint { Position = CurrentZone.POIs["spawn"] }
-                             : AssignedShard.Outposts[CurrentZone.ID][outpostId].RandomSpawnPoint;
+        var spawnPoint = SpawnPointAt(CurrentZone, outpostId);
 
         // The first spawn after a move between shards is where the move put the character
         if (ArrivalPosition is { } arrival)
@@ -241,7 +239,11 @@ public class NetworkPlayer : NetworkClient, INetworkPlayer
             return zone.DefaultOutpostId;
         }
 
-        var targetOutpost = outposts[targetOutpostId];
+        // A saved outpost can be gone from the zone's content
+        if (!outposts.TryGetValue(targetOutpostId, out var targetOutpost))
+        {
+            return zone.DefaultOutpostId;
+        }
 
         if (!targetOutpost.IsCapturedByHostiles)
         {
@@ -275,9 +277,7 @@ public class NetworkPlayer : NetworkClient, INetworkPlayer
     {
         var spawnPoint = position is { } at
                              ? new SpawnPoint { Position = at }
-                             : outpostId == 0
-                                 ? new SpawnPoint { Position = zone.POIs["spawn"] }
-                                 : AssignedShard.Outposts[zone.ID][outpostId].RandomSpawnPoint;
+                             : SpawnPointAt(zone, outpostId);
 
         // Ensure character entity is placed at the respawn point
         CharacterEntity.PositionAtSpawnPoint(spawnPoint);
@@ -363,5 +363,12 @@ public class NetworkPlayer : NetworkClient, INetworkPlayer
     {
         AssignedShard.EntityMan.OnPlayerLeft(this);
         AssignedShard.EntityMan.Remove(CharacterEntity);
+    }
+
+    private SpawnPoint SpawnPointAt(Zone zone, uint outpostId)
+    {
+        return AssignedShard.Outposts.TryGetValue(zone.ID, out var outposts) && outposts.TryGetValue(outpostId, out var outpost)
+                   ? outpost.RandomSpawnPoint
+                   : new SpawnPoint { Position = zone.POIs["spawn"] };
     }
 }
