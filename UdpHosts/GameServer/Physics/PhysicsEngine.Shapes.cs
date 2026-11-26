@@ -167,10 +167,11 @@ public partial class PhysicsEngine
                             continue;
                         }
 
-                        shapeId = Simulation.Shapes.Add(new Triangle(triangle.Vertex0, triangle.Vertex1, triangle.Vertex2));
+                        shapeId = Simulation.Shapes.Add(new Triangle(triangle.Vertex0 * scale, triangle.Vertex1 * scale, triangle.Vertex2 * scale));
+                        pose.Position = shapeDef.Origin * scale;
                         break;
                     case BoxShapeDef box:
-                        shapeId = Simulation.Shapes.Add(new Box(box.Extents.X, box.Extents.Y, box.Extents.Z));
+                        shapeId = Simulation.Shapes.Add(new Box(box.Extents.X * scale, box.Extents.Y * scale, box.Extents.Z * scale));
                         pose.Position = shapeDef.Origin * scale;
                         pose.Orientation = shapeDef.Rotation;
                         break;
