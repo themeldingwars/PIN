@@ -377,7 +377,7 @@ public static class TagfileParser
         {
             if (isStruct)
             {
-                var classMeta = data.Metadata.Select(m => m.Value).Where(v => v.Name.Equals(member.ClassName)).First() ?? throw new InvalidDataException($"Could not get metadata for ${member.ClassName}");
+                var classMeta = data.Metadata.Select(m => m.Value).FirstOrDefault(v => v.Name.Equals(member.ClassName)) ?? throw new InvalidDataException($"Could not get metadata for {member.ClassName}");
 
                 if (arrayLength == 1 && classMeta.Members.Length == 1)
                 {
@@ -408,10 +408,9 @@ public static class TagfileParser
         }
         else if (isStruct)
         {
-            var classMeta = data.Metadata.Select(m => m.Value).Where(v => v.Name.Equals(member.ClassName)).First();
-            return classMeta == null
-                ? throw new InvalidDataException($"Could not get meta for ${member.ClassName}")
-                : ParseObject(reader, classMeta, data);
+            var classMeta = data.Metadata.Select(m => m.Value).FirstOrDefault(v => v.Name.Equals(member.ClassName))
+                            ?? throw new InvalidDataException($"Could not get meta for {member.ClassName}");
+            return ParseObject(reader, classMeta, data);
         }
         else
         {
