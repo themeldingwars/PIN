@@ -71,8 +71,15 @@ internal class GameServer : PacketServer, IShardManager
             _content.Watch();
         }
 
-        Logger.ForContext(typeof(GRPCService)).Information("Initializing GRPC");
-        GRPCService.Init(serverSettings.GrpcChannelAddress);
+        if (!string.IsNullOrWhiteSpace(serverSettings.GrpcChannelAddress))
+        {
+            Logger.ForContext(typeof(GRPCService)).Information("Initializing GRPC");
+            GRPCService.Init(serverSettings.GrpcChannelAddress);
+        }
+        else
+        {
+            Logger.ForContext(typeof(GRPCService)).Warning("No GRPC channel address set, every login will be refused since RIN authorizes them");
+        }
     }
 
     public IShard DefaultShard => _shardsByZone[_settings.ZoneId];
@@ -155,7 +162,7 @@ internal class GameServer : PacketServer, IShardManager
 
         _ = ForgetClosedClientsAsync(ct);
 
-        if (_settings.GrpcChannelAddress != string.Empty)
+        if (!string.IsNullOrWhiteSpace(_settings.GrpcChannelAddress))
         {
             _ = ListenGrpcAsync(ct);
         }
