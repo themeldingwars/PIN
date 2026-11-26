@@ -24,6 +24,14 @@ public class AIEngine
         _movement.Tick(deltaTime, currentTime, ct);
     }
 
+    /// <summary>
+    ///     Drops the per-NPC state of a removed entity, a respawned NPC comes back with a new guid
+    /// </summary>
+    public void Forget(ulong entityId)
+    {
+        _behavior.Forget(entityId);
+    }
+
     public void MoveTo(CharacterEntity npc, Vector3 destination)
     {
         _movement.MoveTo(npc, destination);
