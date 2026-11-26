@@ -1,11 +1,15 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Reflection;
+using Serilog;
 
 namespace GameServer.Systems.SystemEvents;
 
 public sealed class EventBus : IEventBus
 {
+    private static readonly ILogger _logger = Log.ForContext<EventBus>();
+
     private readonly Dictionary<Type, List<Delegate>> _handlers = [];
 
     // Handlers run on the shard thread, but events are also enqueued from work that runs off it, such as a
@@ -81,7 +85,14 @@ public sealed class EventBus : IEventBus
         var snapshot = handlers.ToArray();
         foreach (var handler in snapshot)
         {
-            handler.DynamicInvoke(evt);
+            try
+            {
+                handler.DynamicInvoke(evt);
+            }
+            catch (TargetInvocationException e)
+            {
+                _logger.Error(e.InnerException, "{Handler} failed to handle {Event}", handler.Method.Name, type.Name);
+            }
         }
     }
 
