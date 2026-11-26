@@ -145,7 +145,8 @@ public partial class PhysicsEngine
         _simThreadId = Environment.CurrentManagedThreadId;
         DrainPending();
 
-        TimeAccumulator += deltaTime;
+        // After a stall the time is dropped, a catch-up burst would drive NPCs with stale motor targets
+        TimeAccumulator = Math.Min(TimeAccumulator + deltaTime, TimeStepMs * 4);
         var tookTimestep = false;
 
         while (!ct.IsCancellationRequested && TimeAccumulator >= TimeStepMs)
