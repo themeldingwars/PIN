@@ -284,20 +284,26 @@ public class TagfileLoader
 
         var rot = new Quaternion(obj.Rotation[0], obj.Rotation[1], obj.Rotation[2], obj.Rotation[3]);
         var pos = new Vector3(obj.Transform[3][0], obj.Transform[3][1], obj.Transform[3][2]);
+        var parentPose = new RigidPose(pos, rot);
 
         return [.. childShapeStaticArr.Select(childShapeStatic =>
         {
-            if (childShapeStatic.Shape.Type == Mesh.Id)
+            // Capsules, cylinders, hulls and nested translate shapes carry their placement in their own pose
+            if (childShapeStatic.Shape.Type != Mesh.Id)
             {
-                /*
-                Spent a day testing before landing on this fix, hopefully it lasts...
-                The issue occurs when hkpExtendedMeshShape triangle subpart has translation, and then somewhere in the lineage there is a parent hkpTransformShape to position the whole shape in the world.
-                Calling Recenter was the only thing that seemed to help, I suspect there may be some relation to these meshes having scaling as well.
-                However, we still have other hkpExtendedMeshShapes with triangle subparts and translation that are not supposed to be repositioned, so I landed on calling it before we reposition it with the transform.
-                */
-                ref var mesh = ref Simulation.Shapes.GetShape<Mesh>(childShapeStatic.Shape.Index);
-                mesh.Recenter(-childShapeStatic.Pose.Position);
+                RigidPose.MultiplyWithoutOverlap(childShapeStatic.Pose, parentPose, out var transformedPose);
+                childShapeStatic.Pose = transformedPose;
+                return childShapeStatic;
             }
+
+            /*
+            Spent a day testing before landing on this fix, hopefully it lasts...
+            The issue occurs when hkpExtendedMeshShape triangle subpart has translation, and then somewhere in the lineage there is a parent hkpTransformShape to position the whole shape in the world.
+            Calling Recenter was the only thing that seemed to help, I suspect there may be some relation to these meshes having scaling as well.
+            However, we still have other hkpExtendedMeshShapes with triangle subparts and translation that are not supposed to be repositioned, so I landed on calling it before we reposition it with the transform.
+            */
+            ref var mesh = ref Simulation.Shapes.GetShape<Mesh>(childShapeStatic.Shape.Index);
+            mesh.Recenter(-childShapeStatic.Pose.Position);
 
             childShapeStatic.Pose.Orientation = rot;
             childShapeStatic.Pose.Position = pos;
