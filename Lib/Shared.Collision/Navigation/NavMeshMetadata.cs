@@ -14,8 +14,8 @@ public sealed record NavMeshMetadata
     /// <summary>File name suffix appended to the file stem, e.g. <c>1003.nav.meta</c> or <c>1003.large.nav.meta</c>.</summary>
     public const string Suffix = ".nav.meta";
 
-    /// <summary>Bumped when the layout of the <c>.nav</c> itself changes, so older files are rejected.</summary>
-    public const int CurrentFormatVersion = 1;
+    /// <summary>Bumped when the layout of the <c>.nav</c> or the triangulation it is baked from changes, so older files are rejected.</summary>
+    public const int CurrentFormatVersion = 2;
 
     private static readonly JsonSerializerOptions _serializerOptions = new() { WriteIndented = true };
 
