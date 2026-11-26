@@ -98,11 +98,15 @@ public static class ZoneTransfer
 
     private static async Task TransferAsync(INetworkPlayer player, Zone zone)
     {
+        // No save may put the old zone back over the new one, neither while RIN takes the transfer nor on the
+        // disconnect that follows, and the playtime goes with the transfer
+        player.SessionSaved = true;
+        var transferred = false;
         try
         {
             // RIN identifies characters by the full guid, which has the character type in its last byte
             var characterGuid = player.CharacterId + (byte)GuidService.AdditionalTypes.Character;
-            var timePlayed = (uint)DateTimeOffset.UtcNow.ToUnixTimeSeconds() - player.ConnectedAt;
+            var timePlayed = (uint)DateTimeOffset.UtcNow.ToUnixTimeSeconds() - player.PlayedSince;
 
             if (!await GRPCService.TransferCharacterAsync(characterGuid, zone.ID, 0, timePlayed))
             {
@@ -111,8 +115,8 @@ public static class ZoneTransfer
                 return;
             }
 
-            // RIN has the new zone now, the disconnect that follows mustn't save the old one over it
-            player.SessionSaved = true;
+            transferred = true;
+            player.PlayedSince += timePlayed;
 
             // Friends and army aren't told about a logout that is only the relog of a zone transfer
             player.TransferringZone = true;
@@ -129,6 +133,11 @@ public static class ZoneTransfer
         }
         finally
         {
+            if (!transferred)
+            {
+                player.SessionSaved = false;
+            }
+
             _pending.TryRemove(player.CharacterId, out _);
         }
     }
