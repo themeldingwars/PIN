@@ -17,7 +17,7 @@ public static class Turret_BaseController
     public static void PoseUpdate(NetworkClient client, IShard shard, IPlayer player, ulong entityId, GamePacket packet)
     {
         var poseUpdate = packet.Unpack<PoseUpdate>();
-        if (shard.Entities.TryGetValue(entityId & 0xffffffffffffff00, out var entity) && entity is TurretEntity turret && turret.ControllingPlayer == player)
+        if (ControlledTurret(shard, player, entityId) is { } turret)
         {
             turret.Turret_ObserverView.CurrentPoseProp = new CurrentPoseStruct()
                  {
@@ -31,20 +31,14 @@ public static class Turret_BaseController
     public static void FireBurst(NetworkClient client, IShard shard, IPlayer player, ulong entityId, GamePacket packet)
     {
         var fireBurst = packet.Unpack<FireBurst>();
-        if (shard.Entities.TryGetValue(entityId & 0xffffffffffffff00, out var entity) && entity is TurretEntity turret)
-        {
-            turret.SetFireBurst(fireBurst.Time);
-        }
+        ControlledTurret(shard, player, entityId)?.SetFireBurst(fireBurst.Time);
     }
 
     [MessageID(GssTurretCommand.FireEnd)]
     public static void FireEnd(NetworkClient client, IShard shard, IPlayer player, ulong entityId, GamePacket packet)
     {
         var fireEnd = packet.Unpack<FireEnd>();
-        if (shard.Entities.TryGetValue(entityId & 0xffffffffffffff00, out var entity) && entity is TurretEntity turret)
-        {
-            turret.SetFireEnd(fireEnd.Time);
-        }
+        ControlledTurret(shard, player, entityId)?.SetFireEnd(fireEnd.Time);
     }
 
     [MessageID(GssTurretCommand.ReportProjectileHit)]
@@ -70,5 +64,13 @@ public static class Turret_BaseController
         }
 
         shard.TurretSim.FirePlayerShot(turret, gunner, fire.Time, fire.Aim);
+    }
+
+    // Only the player in the turret may steer or fire it
+    private static TurretEntity ControlledTurret(IShard shard, IPlayer player, ulong entityId)
+    {
+        return shard.Entities.TryGetValue(entityId & 0xffffffffffffff00, out var entity) && entity is TurretEntity turret && turret.ControllingPlayer == player
+                   ? turret
+                   : null;
     }
 }
