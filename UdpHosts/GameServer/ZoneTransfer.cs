@@ -102,7 +102,7 @@ public static class ZoneTransfer
         {
             // RIN identifies characters by the full guid, which has the character type in its last byte
             var characterGuid = player.CharacterId + (byte)GuidService.AdditionalTypes.Character;
-            var timePlayed = (uint)DateTimeOffset.UtcNow.ToUnixTimeSeconds() - player.ConnectedAt;
+            var timePlayed = (uint)DateTimeOffset.UtcNow.ToUnixTimeSeconds() - player.PlayedSince;
 
             if (!await GRPCService.TransferCharacterAsync(characterGuid, zone.ID, 0, timePlayed))
             {
