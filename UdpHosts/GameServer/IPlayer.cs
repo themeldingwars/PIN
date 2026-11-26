@@ -30,7 +30,12 @@ public interface IPlayer
     PlayerStatus Status { get; set; }
     PlayerPreferences Preferences { get; }
     Zone CurrentZone { get; }
-    uint ConnectedAt { get; }
+
+    /// <summary>
+    ///     Unix seconds since which the playtime hasn't been saved to RIN yet, RIN adds every save to the total
+    /// </summary>
+    uint PlayedSince { get; set; }
+
     uint LastRequestedUpdate { get; set; }
     uint RequestedClientTime { get; set; }
     bool FirstUpdateRequested { get; set; }
