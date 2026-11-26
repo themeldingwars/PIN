@@ -339,13 +339,15 @@ public sealed class NavMeshService
             }
 
             var path = new long[64];
-            if (_query.Raycast(startRef, rcFrom, rcTo, _filter, out var t, out var hitPos, path, out _, 64).Failed())
+
+            // The second out is the wall normal, the hit point comes from t, which is float.MaxValue on a miss
+            if (_query.Raycast(startRef, rcFrom, rcTo, _filter, out var t, out _, path, out _, 64).Failed())
             {
                 return false;
             }
 
-            hitT = t;
-            hitPoint = FromRc(hitPos);
+            hitT = MathF.Min(t, 1f);
+            hitPoint = from + ((to - from) * hitT);
             return t < 1f;
         }
     }
