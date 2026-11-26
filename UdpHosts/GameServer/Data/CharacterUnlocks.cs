@@ -124,11 +124,13 @@ public class CharacterUnlocks
     /// Re-read the persisted unlocks. The change event is raised by a trigger on the storage, so it also covers
     /// unlocks granted elsewhere, and it only says something changed - the whole set has to be re-read.
     /// </summary>
-    public async Task RefreshAsync()
+    /// <param name="shard">The shard of the character, the set is only replaced on its thread</param>
+    public async Task RefreshAsync(IShard shard)
     {
         try
         {
-            LoadRemote(await GRPCService.GetCharacterUnlocksAsync((long)_characterGuid));
+            var response = await GRPCService.GetCharacterUnlocksAsync((long)_characterGuid);
+            shard.Post(() => LoadRemote(response));
         }
         catch (Exception e)
         {
