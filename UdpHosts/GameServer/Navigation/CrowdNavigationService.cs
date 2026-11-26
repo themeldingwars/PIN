@@ -257,10 +257,12 @@ public sealed class CrowdNavigationService
             var before = _preUpdatePos[agent.idx];
             var vel = agent.vel;
             var after = NavMeshService.FromRc(agent.npos);
+
+            // before is world Z-up, vel is still Recast Y-up
             var predicted = new Vector3(
                 before.X + (vel.X * dt),
-                before.Z + (vel.Z * dt),
-                before.Y + (vel.Y * dt));
+                before.Y + (vel.Z * dt),
+                before.Z + (vel.Y * dt));
 
             // Horizontal only: vertical placement is gravity and the ground probe's job.
             _deoverlap[agent.idx] = new Vector3(after.X - predicted.X, after.Y - predicted.Y, 0f);
