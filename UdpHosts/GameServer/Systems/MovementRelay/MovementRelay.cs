@@ -32,7 +32,7 @@ public class MovementRelay
         var poseData = input.PoseData;
         var posRotState = poseData.PosRotState;
         var reportedPosition = posRotState.Pos;
-        if ((poseData.MovementType & MovementDataType.PosRotState) != 0 && character.RejectsReportedPosition(reportedPosition))
+        if ((poseData.Flags & MovementPoseFlags.PosRotState) != 0 && character.RejectsReportedPosition(reportedPosition))
         {
             posRotState.Pos = character.Position;
             poseData.PosRotState = posRotState;
@@ -42,10 +42,10 @@ public class MovementRelay
         if (_poseLogCount < MaxPoseLogs)
         {
             _poseLogCount++;
-            _logger.Debug("MovementInput {Entity} movementType={MovementType} hasAim={HasAim} pos={Position} rot={Rotation} aim={Aim} headingPitch={HeadingPitch} headingYaw={HeadingYaw}",
+            _logger.Debug("MovementInput {Entity} flags={PoseFlags} hasAim={HasAim} pos={Position} rot={Rotation} aim={Aim} headingPitch={HeadingPitch} headingYaw={HeadingYaw}",
                 character.EntityId,
-                poseData.MovementType,
-                (poseData.MovementType & MovementDataType.Aim) != 0,
+                poseData.Flags,
+                (poseData.Flags & MovementPoseFlags.Aim) != 0,
                 posRotState.Pos,
                 posRotState.Rot,
                 poseData.Aim,
@@ -55,7 +55,7 @@ public class MovementRelay
 
         character.SetPoseData(poseData, input.ShortTime);
 
-        if ((poseData.MovementType & MovementDataType.Aim) == 0)
+        if ((poseData.Flags & MovementPoseFlags.Aim) == 0)
         {
             character.Heading = new Vector2((float)input.HeadingPitch, (float)input.HeadingYaw);
             character.SetAimDirection(AimFromHeading(character.Heading.X, character.Heading.Y));
@@ -97,7 +97,7 @@ public class MovementRelay
             PoseData = new MovementPoseData
             {
                 ShortTime = input.ShortTime,
-                MovementType = poseMatches ? MovementDataType.Velocity : MovementDataType.PosRotState,
+                Flags = poseMatches ? MovementPoseFlags.None : MovementPoseFlags.PosRotState,
                 WaterLevelAndDesc = poseData.WaterLevelAndDesc,
                 PosRotState = new MovementPosRotState
                             {
@@ -123,7 +123,7 @@ public class MovementRelay
             {
                 Flags = 0x00,
                 ShortTime = relayShortTime,
-                UnkAlwaysPresent = GetInputLateness(relayShortTime, input.ShortTime),
+                Lateness = GetInputLateness(relayShortTime, input.ShortTime),
                 MovementState = (ushort)character.MovementState,
                 Position = character.Position,
                 Rotation = character.Orientation,
@@ -157,7 +157,7 @@ public class MovementRelay
                 PoseData = new MovementPoseData()
                 {
                     ShortTime = client.AssignedShard.CurrentShortTime,
-                    MovementType = MovementDataType.PosRotState,
+                    Flags = MovementPoseFlags.PosRotState,
                     WaterLevelAndDesc = 0,
                     PosRotState = new MovementPosRotState()
                     {
@@ -222,7 +222,7 @@ public class MovementRelay
             {
                 Flags = 0x00,
                 ShortTime = character.MovementShortTime,
-                UnkAlwaysPresent = 0,
+                Lateness = 0,
                 MovementState = (ushort)character.MovementState,
                 Position = character.Position,
                 Rotation = character.Orientation,

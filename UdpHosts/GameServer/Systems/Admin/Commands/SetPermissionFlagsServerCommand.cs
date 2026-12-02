@@ -22,10 +22,10 @@ public class SetPermissionFlagsServerCommand : ServerCommand
             character = commandTarget;
         }
 
-        bool newFloatValue = !character.CurrentPermissions[CharacterPermissionFlags.cheat_float];
-        character.SetPermissionFlag(CharacterPermissionFlags.cheat_float, newFloatValue);
+        bool newFloatValue = !character.CurrentPermissions[CharacterPermissionFlags.hover];
+        character.SetPermissionFlag(CharacterPermissionFlags.hover, newFloatValue);
 
-        SourceFeedback($"Setting CharacterPermissionFlags.cheat_float to {newFloatValue}", context);
+        SourceFeedback($"Setting CharacterPermissionFlags.hover to {newFloatValue}", context);
 
         const uint customRef = 99999991;
         if (newFloatValue)

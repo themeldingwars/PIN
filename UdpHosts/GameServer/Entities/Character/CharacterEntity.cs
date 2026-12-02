@@ -146,7 +146,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
 
     public Dictionary<PermissionFlagsData.CharacterPermissionFlags, bool> BasePermissions { get; } = new Dictionary<PermissionFlagsData.CharacterPermissionFlags, bool>()
     {
-        { PermissionFlagsData.CharacterPermissionFlags.movement, true },
+        { PermissionFlagsData.CharacterPermissionFlags.move, true },
         { PermissionFlagsData.CharacterPermissionFlags.sprint, true },
         { PermissionFlagsData.CharacterPermissionFlags.jump, true },
         { PermissionFlagsData.CharacterPermissionFlags.interact, true },
@@ -155,7 +155,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         { PermissionFlagsData.CharacterPermissionFlags.abilities, true },
         { PermissionFlagsData.CharacterPermissionFlags.flashlight, true },
         { PermissionFlagsData.CharacterPermissionFlags.unk_8, false },
-        { PermissionFlagsData.CharacterPermissionFlags.cheat_jump_midair, false },
+        { PermissionFlagsData.CharacterPermissionFlags.double_jump, false },
         { PermissionFlagsData.CharacterPermissionFlags.glider, false },
         { PermissionFlagsData.CharacterPermissionFlags.unk_11, false },
         { PermissionFlagsData.CharacterPermissionFlags.jetpack, false },
@@ -163,11 +163,11 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         { PermissionFlagsData.CharacterPermissionFlags.unk_14, true },
         { PermissionFlagsData.CharacterPermissionFlags.spectate_input, true },
         { PermissionFlagsData.CharacterPermissionFlags.new_character, false },
-        { PermissionFlagsData.CharacterPermissionFlags.glider_hud, false },
+        { PermissionFlagsData.CharacterPermissionFlags.glider_auto, false },
         { PermissionFlagsData.CharacterPermissionFlags.crouch, true },
-        { PermissionFlagsData.CharacterPermissionFlags.cheat_float, false },
+        { PermissionFlagsData.CharacterPermissionFlags.hover, false },
         { PermissionFlagsData.CharacterPermissionFlags.detect_resources, false },
-        { PermissionFlagsData.CharacterPermissionFlags.unk_21, true },
+        { PermissionFlagsData.CharacterPermissionFlags.generate_supercharge, true },
         { PermissionFlagsData.CharacterPermissionFlags.calldown_abilities, true },
         { PermissionFlagsData.CharacterPermissionFlags.unk_23, true },
         { PermissionFlagsData.CharacterPermissionFlags.emotes, true },
@@ -177,7 +177,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         { PermissionFlagsData.CharacterPermissionFlags.respawn_input, false },
         { PermissionFlagsData.CharacterPermissionFlags.free_repairs, false },
         { PermissionFlagsData.CharacterPermissionFlags.battleframe_abilities, true },
-        { PermissionFlagsData.CharacterPermissionFlags.unk_31, true },
+        { PermissionFlagsData.CharacterPermissionFlags.combat, true },
     };
 
     public Dictionary<PermissionFlagsData.CharacterPermissionFlags, bool> CurrentPermissions { get; }
@@ -598,7 +598,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
             return NpcMovement is { HasCombat: true };
         }
 
-        if (Character_CombatController == null || !CurrentPermissions.GetValueOrDefault(PermissionFlagsData.CharacterPermissionFlags.unk_31))
+        if (Character_CombatController == null || !CurrentPermissions.GetValueOrDefault(PermissionFlagsData.CharacterPermissionFlags.combat))
         {
             return false;
         }
@@ -1595,7 +1595,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
             UpdateMovementEffects();
         }
 
-        if ((poseData.MovementType & MovementDataType.Aim) != 0)
+        if ((poseData.Flags & MovementPoseFlags.Aim) != 0)
         {
             AimDirection = poseData.Aim;
         }
@@ -1644,7 +1644,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
             AimDirection = AimDirection,
             Velocity = Velocity,
             MovementState = 0x1000,
-            MovementType = 0,
+            Flags = 0,
             WaterLevelAndDesc = 0,
             JetpackEnergy = CharacterJetEnergy.EncodedFull,
             AirGroundTimer = 0,
@@ -3033,7 +3033,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
             AimDirection = AimDirection,
             Velocity = Velocity,
             MovementState = 0x1000,
-            MovementType = 0,
+            Flags = 0,
             WaterLevelAndDesc = 0,
             JetpackEnergy = CharacterJetEnergy.EncodedFull,
             AirGroundTimer = 0,

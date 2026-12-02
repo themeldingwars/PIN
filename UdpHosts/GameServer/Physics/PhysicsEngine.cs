@@ -230,7 +230,7 @@ public partial class PhysicsEngine
         ref var pose = ref body.Pose;
         var poseData = new MovementPoseData
         {
-            MovementType = MovementDataType.PosRotState | MovementDataType.Aim,
+            Flags = MovementPoseFlags.PosRotState | MovementPoseFlags.Aim,
             PosRotState = new MovementPosRotState
             {
                 Pos = pose.Position,

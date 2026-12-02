@@ -61,7 +61,7 @@ public class ModifyPermissionCommand : Command, ICommand
 
         if (Params.GliderHud is { } gliderHud)
         {
-            yield return (PermissionFlagsData.CharacterPermissionFlags.glider_hud, gliderHud);
+            yield return (PermissionFlagsData.CharacterPermissionFlags.glider_auto, gliderHud);
         }
 
         /*if (Params.Hover is { } hover)
@@ -76,7 +76,7 @@ public class ModifyPermissionCommand : Command, ICommand
 
         if (Params.GenerateSupercharge is { } generateSupercharge)
         {
-            yield return (PermissionFlagsData.CharacterPermissionFlags.unk_21, generateSupercharge);
+            yield return (PermissionFlagsData.CharacterPermissionFlags.generate_supercharge, generateSupercharge);
         }
     }
 }

@@ -140,7 +140,7 @@ public static class Character_BaseController
     [MessageID(GssCharacterCommand.MovementInput)]
     public static void MovementInput(NetworkClient client, IShard shard, IPlayer player, ulong entityId, GamePacket packet)
     {
-        // ToDo: This currently only handles PosRotState inputs, logic needs to be added for the other MovementDataTypes
+        // ToDo: This currently only handles PosRotState inputs, logic needs to be added for the other MovementPoseFlags
         if (packet.BytesRemaining < 64)
         {
             return;
