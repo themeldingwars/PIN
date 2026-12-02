@@ -25,6 +25,18 @@
       ],
       "minimumReleaseAge": "0 days",
       "schedule": ["at any time"]
+    },
+    {
+      "description": "OpenTelemetry 1.21 needs System.Diagnostics.DiagnosticSource 11, which crashes on .NET 8 and 9, see open-telemetry/opentelemetry-dotnet#8140",
+      "matchDatasources": ["nuget"],
+      "matchPackageNames": ["OpenTelemetry*"],
+      "allowedVersions": "<1.21"
+    },
+    {
+      "description": "The 11.x packages of the dotnet monorepos don't support .NET 8 and 9",
+      "matchDatasources": ["nuget"],
+      "matchPackageNames": ["Microsoft.Extensions.*", "Microsoft.AspNetCore.*", "Microsoft.EntityFrameworkCore*", "System.*"],
+      "allowedVersions": "<11"
     }
   ]
 }
