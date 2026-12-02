@@ -216,7 +216,7 @@ public class SuperChargeSystem
 
     private static bool CanGenerate(CharacterEntity character)
     {
-        return !character.CurrentPermissions.TryGetValue(PermissionFlagsData.CharacterPermissionFlags.unk_21, out var allowed) || allowed;
+        return !character.CurrentPermissions.TryGetValue(PermissionFlagsData.CharacterPermissionFlags.generate_supercharge, out var allowed) || allowed;
     }
 
     private static float GetChargeSpeedScale(CharacterEntity character)
