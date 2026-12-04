@@ -88,6 +88,7 @@ public sealed class NpcBehaviorSystem
     {
         _logged.Remove(entityId);
         _fireRest.Remove(entityId);
+        _burstFire.Remove(entityId);
         _abilityTimers.Remove(entityId);
     }
 
