@@ -99,6 +99,14 @@ public static class LoginService
     }
 
     /// <summary>
+    ///     Keeps logins of the character out while it's on no shard, e.g. between the two shards of a transfer.
+    /// </summary>
+    /// <returns>False when a login of the character holds it already, it must not be released then</returns>
+    internal static bool ReserveCharacter(ulong characterId) => _pendingCharacters.TryAdd(characterId & 0xffffffffffffff00, 0);
+
+    internal static void ReleaseCharacter(ulong characterId) => _pendingCharacters.TryRemove(characterId & 0xffffffffffffff00, out _);
+
+    /// <summary>
     ///     The checks that can be made about the connection itself
     /// </summary>
     private static bool ValidateConnection(NetworkClient client, IPlayer player, ulong characterId, out string refusal)
