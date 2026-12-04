@@ -347,13 +347,30 @@ public static class LoginService
                 return;
             }
 
-            source.MigrateOut(player);
+            try
+            {
+                source.MigrateOut(player);
+            }
+            catch
+            {
+                DropAfterFailedMove(client, release);
+                throw;
+            }
+
             shard.Post(() =>
             {
-                if (client.NetClosedAt == null)
+                try
                 {
-                    shard.TransferIn(player);
-                    shard.EventBus.Enqueue(fetched);
+                    if (client.NetClosedAt == null)
+                    {
+                        shard.TransferIn(player);
+                        shard.EventBus.Enqueue(fetched);
+                    }
+                }
+                catch
+                {
+                    DropAfterFailedMove(client, release);
+                    throw;
                 }
 
                 release();
@@ -361,6 +378,14 @@ public static class LoginService
         });
 
         return true;
+    }
+
+    // The client may be on no shard now, nothing would tick it or time it out, and the character would stay locked
+    private static void DropAfterFailedMove(NetworkClient client, Action release)
+    {
+        client.Player.CharacterId = 0;
+        release();
+        client.Close("its move to the character's shard failed");
     }
 
     /// <summary>
