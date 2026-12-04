@@ -29,6 +29,7 @@ public sealed class CarryableService
         _shard = shard;
         eventBus.Subscribe<CharacterDiedEvent>(e => Drop(e.Target));
         eventBus.Subscribe<CharacterEnteredBleedoutEvent>(e => Drop(e.Target));
+        eventBus.Subscribe<LoadoutSwitchedEvent>(e => Drop(e.Character));
     }
 
     public CarryableEntity CarriedBy(CharacterEntity character)

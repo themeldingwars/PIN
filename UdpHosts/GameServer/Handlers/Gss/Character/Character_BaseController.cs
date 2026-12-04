@@ -16,6 +16,7 @@ using GameServer.Protocol;
 using GameServer.StaticDB;
 using GameServer.StaticDB.Records.customdata;
 using GameServer.Systems.Encounters;
+using GameServer.Systems.SystemEvents;
 using Serilog;
 using static AeroMessages.GSS.Character.Command.NonDevDebugCommand;
 using LoadoutVisualType = AeroMessages.GSS.Character.LoadoutConfig_Visual.LoadoutVisualType;
@@ -501,6 +502,7 @@ public static class Character_BaseController
             {
                 player.CharacterEntity.ResetCombatState($"switched to loadout {query.LoadoutId}");
                 SendFrameSwitch(client, shard, player, loadout.ChassisID);
+                shard.EventBus.Publish(new LoadoutSwitchedEvent(player.CharacterEntity, query.LoadoutId, loadout.ChassisID));
             }
 
             player.CharacterEntity.LogSpeedSnapshot($"after switching to loadout {query.LoadoutId}");
