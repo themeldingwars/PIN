@@ -97,7 +97,7 @@ public class MovementRelay
             PoseData = new MovementPoseData
             {
                 ShortTime = input.ShortTime,
-                Flags = poseMatches ? MovementPoseFlags.None : MovementPoseFlags.PosRotState,
+                Flags = (poseMatches ? MovementPoseFlags.None : MovementPoseFlags.PosRotState) | (poseData.Flags & MovementPoseFlags.DoubleJumpUsed),
                 WaterLevelAndDesc = poseData.WaterLevelAndDesc,
                 PosRotState = new MovementPosRotState
                             {
