@@ -11,7 +11,7 @@ public class CreateItemServerCommand : ServerCommand
 {
     public override void Execute(string[] parameters, ServerCommandContext context)
     {
-        if (context.SourcePlayer == null && context.SourcePlayer.Inventory == null)
+        if (context.SourcePlayer?.Inventory == null)
         {
             SourceFeedback("Need a player inventory", context);
             return;

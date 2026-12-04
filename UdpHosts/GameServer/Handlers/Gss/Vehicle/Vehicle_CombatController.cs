@@ -19,9 +19,11 @@ public static class Vehicle_CombatController
     {
         var activateAbility = packet.Unpack<ActivateAbility>();
 
-        var vehicle = shard.Entities[entityId & 0xffffffffffffff00] as VehicleEntity;
-
-        var abilityId = vehicle.Abilities[(byte)activateAbility.AbilitySlotIndex];
+        if (Vehicle_BaseController.ControlledVehicle(shard, player, entityId) is not { } vehicle
+            || !vehicle.Abilities.TryGetValue((byte)activateAbility.AbilitySlotIndex, out var abilityId))
+        {
+            return;
+        }
 
         var character = player.CharacterEntity;
 

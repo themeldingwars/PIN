@@ -10,8 +10,6 @@ namespace GameServer.Entities.Outpost;
 
 public sealed class OutpostEntity : BaseEntity
 {
-    private static readonly Random _rng = new();
-
     public OutpostEntity(IShard shard, ulong eid, StaticDB.Records.customdata.Outpost record)
         : base(shard, eid)
     {
@@ -27,7 +25,7 @@ public sealed class OutpostEntity : BaseEntity
     public ulong EncounterId { get; set; }
     public ScopeBubbleInfoData ScopeBubbleInfo { get; set; }
 
-    public SpawnPoint RandomSpawnPoint => SpawnPoints[_rng.Next(SpawnPoints.Count)];
+    public SpawnPoint RandomSpawnPoint => SpawnPoints[Random.Shared.Next(SpawnPoints.Count)];
     public bool IsCapturedByHostiles => HardcodedCharacterData.HostileFactionIds.Contains(Outpost_ObserverView.FactionIdProp);
     private List<SpawnPoint> SpawnPoints { get; set; } = [];
 

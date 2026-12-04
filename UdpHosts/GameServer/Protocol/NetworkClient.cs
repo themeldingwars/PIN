@@ -91,7 +91,7 @@ public class NetworkClient : INetworkClient
         {
             var header = GamePacketHeader.Read(data.Span.Slice(index, GamePacketHeader.Size));
 
-            if (header.Length == 0 || data.Length < header.Length + index)
+            if (header.Length < GamePacketHeader.Size || data.Length < header.Length + index)
             {
                 break;
             }
@@ -217,33 +217,22 @@ public class NetworkClient : INetworkClient
         SendDatagram(packet);
     }
 
-    public void SendAck(ChannelType forChannel, ushort forSequenceNumber, DateTime? received = null)
+    public void SendAck(ChannelType forChannel, ushort nextSequenceNumber, byte[] selectiveAcks)
     {
-        if (forChannel != ChannelType.Matrix && forChannel != ChannelType.ReliableGss)
-        {
-            return;
-        }
-
         if (Logger.IsEnabled(LogEventLevel.Verbose))
         {
-            if (received != null)
-            {
-                Logger.Verbose("<-- {Channel} Ack for {SeqNum} on {ForChannel} after {ElapsedTime}ms.", ChannelType.Control, forSequenceNumber, forChannel, (DateTime.UtcNow - received.Value).TotalMilliseconds);
-            }
-            else
-            {
-                Logger.Verbose("<-- {Channel} Ack for {SeqNum} on {ForChannel}.", ChannelType.Control, forSequenceNumber, forChannel);
-            }
+            Logger.Verbose("<-- {Channel} Ack up to {SeqNum} and {Selective} past the gap on {ForChannel}.", ChannelType.Control, (ushort)(nextSequenceNumber - 1), selectiveAcks.Length / 2, forChannel);
         }
 
-        var nextSeqNum = unchecked((ushort)(forSequenceNumber + 1));
+        // AckForNum is cumulative, the client forgets every frame up to it
+        var lastInOrder = unchecked((ushort)(nextSequenceNumber - 1));
         if (forChannel == ChannelType.Matrix)
         {
-            NetChannels[ChannelType.Control].SendMessage(new MatrixAck { NextSeqNum = nextSeqNum, AckForNum = forSequenceNumber });
+            NetChannels[ChannelType.Control].SendMessage(new MatrixAck { NextSeqNum = nextSequenceNumber, AckForNum = lastInOrder, AdditionalAcks = selectiveAcks });
         }
         else
         {
-            NetChannels[ChannelType.Control].SendMessage(new GSSAck { NextSeqNum = nextSeqNum, AckForNum = forSequenceNumber });
+            NetChannels[ChannelType.Control].SendMessage(new GSSAck { NextSeqNum = nextSequenceNumber, AckForNum = lastInOrder, AdditionalAcks = selectiveAcks });
         }
     }
 
@@ -307,6 +296,12 @@ public class NetworkClient : INetworkClient
 
                 break;
             case ControlPacketType.TimeSyncRequest:
+                if (packet.BytesRemaining < sizeof(ulong))
+                {
+                    Logger.Warning("---> Truncated TimeSyncRequest: {PacketBytes} bytes", packet.TotalBytes);
+                    break;
+                }
+
                 var timeSyncRequestPackage = packet.Unpack<TimeSyncRequest>();
                 NetChannels[ChannelType.Control].SendMessage(new TimeSyncResponse()
                 {
@@ -408,7 +403,7 @@ public class NetworkClient : INetworkClient
             }
             else
             {
-                endIndex = FindSplitIndex(input, endIndex);
+                endIndex = FindSplitIndex(input, index, endIndex);
             }
 
             result.Add($"\n\n{input.Substring(index, endIndex - index).Trim()}");
@@ -418,10 +413,11 @@ public class NetworkClient : INetworkClient
         return result;
     }
 
-    private int FindSplitIndex(string input, int endIndex)
+    private int FindSplitIndex(string input, int startIndex, int endIndex)
     {
+        // A newline before the start of this chunk would split at the same place again, forever
         int splitIndex = endIndex;
-        while (splitIndex > endIndex - 745 && splitIndex > 0)
+        while (splitIndex > startIndex)
         {
             if (input[splitIndex] == '\n')
             {

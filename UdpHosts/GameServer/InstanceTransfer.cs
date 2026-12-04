@@ -83,24 +83,51 @@ public static class InstanceTransfer
         }
 
         player.PendingTransfer = null;
+        var characterId = player.CharacterId;
+        var reserved = LoginService.ReserveCharacter(characterId);
         player.AssignedShard.MigrateOut(player);
         player.CharacterEntity = null;
-        pending.Target.TransferIn(player);
 
+        // This runs in the middle of the source shard's network tick, the target shard has to take the client on its own thread
+        var target = pending.Target;
         var accountId = (long)player.PlayerId;
         var characterGuid = player.CharacterId + (byte)GuidService.AdditionalTypes.Character;
-        _ = Task.Run(async () =>
+        target.Post(() =>
         {
             try
             {
-                var data = await LoginService.RetrieveCharacterAsync(characterGuid);
-                pending.Target.EventBus.Enqueue(new CharacterDataFetchedEvent(player, data, accountId, pending.Position));
+                if (player.NetClosedAt == null)
+                {
+                    target.TransferIn(player);
+                }
             }
-            catch (Exception e)
+            finally
             {
-                _logger.Error(e, "Couldn't move {CharacterId:X} to zone {ZoneId}", player.CharacterId, pending.Target.ZoneId);
-                player.Close("instance transfer failed");
+                // From here on the login checks find the client on the target shard
+                if (reserved)
+                {
+                    LoginService.ReleaseCharacter(characterId);
+                }
             }
+
+            if (player.NetClosedAt != null)
+            {
+                return;
+            }
+
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    var data = await LoginService.RetrieveCharacterAsync(characterGuid);
+                    target.EventBus.Enqueue(new CharacterDataFetchedEvent(player, data, accountId, pending.Position));
+                }
+                catch (Exception e)
+                {
+                    _logger.Error(e, "Couldn't move {CharacterId:X} to zone {ZoneId}", player.CharacterId, target.ZoneId);
+                    target.Post(() => player.Close("instance transfer failed"));
+                }
+            });
         });
 
         return true;

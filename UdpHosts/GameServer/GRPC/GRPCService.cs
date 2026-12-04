@@ -35,7 +35,7 @@ public static class GRPCService
 
     public static bool IsAvailable()
     {
-        return _channel.State == ConnectivityState.Ready;
+        return _channel?.State == ConnectivityState.Ready;
     }
 
     public static Task ConnectAsync(CancellationToken ct) => _channel.ConnectAsync(ct);

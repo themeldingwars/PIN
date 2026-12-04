@@ -42,6 +42,11 @@ public static class LoginService
     /// </summary>
     private static readonly ConcurrentDictionary<uint, byte> _pending = [];
 
+    /// <summary>
+    ///     Characters with a login that has been accepted and has not finished yet, by character guid
+    /// </summary>
+    private static readonly ConcurrentDictionary<ulong, byte> _pendingCharacters = [];
+
     private static IShardManager _shards;
 
     public static void Init(IShardManager shards)
@@ -86,6 +91,21 @@ public static class LoginService
         };
     }
 
+    // The connection may stay open until the client answers, its character id mustn't block a retry on a new one
+    internal static void RefuseLogin(NetworkClient client)
+    {
+        client.Player.CharacterId = 0;
+        CloseLogin(client);
+    }
+
+    /// <summary>
+    ///     Keeps logins of the character out while it's on no shard, e.g. between the two shards of a transfer.
+    /// </summary>
+    /// <returns>False when a login of the character holds it already, it must not be released then</returns>
+    internal static bool ReserveCharacter(ulong characterId) => _pendingCharacters.TryAdd(characterId & 0xffffffffffffff00, 0);
+
+    internal static void ReleaseCharacter(ulong characterId) => _pendingCharacters.TryRemove(characterId & 0xffffffffffffff00, out _);
+
     /// <summary>
     ///     The checks that can be made about the connection itself
     /// </summary>
@@ -105,10 +125,20 @@ public static class LoginService
 
         var guid = characterId & 0xffffffffffffff00;
 
-        if (_shards.Shards.Any(shard => shard.Entities.ContainsKey(guid)))
+        if (!_pendingCharacters.TryAdd(guid, 0))
         {
             _pending.TryRemove(client.SocketId, out _);
-            refusal = "the character is already zoned in";
+            refusal = "the character is already logging in";
+            return false;
+        }
+
+        // The entity only exists from EnterZoneAck on, a connection that's still loading only has the character id
+        if (_shards.Shards.Any(shard => shard.Entities.ContainsKey(guid)
+                                        || shard.Clients.Values.Any(other => other != client && other.NetClosedAt == null && other.CharacterId == guid)))
+        {
+            _pending.TryRemove(client.SocketId, out _);
+            _pendingCharacters.TryRemove(guid, out _);
+            refusal = "the character is already in the world or loading on another connection";
             return false;
         }
 
@@ -123,13 +153,14 @@ public static class LoginService
     /// </summary>
     private static async Task LoginAsync(NetworkClient client, ulong characterId, byte[] ticket)
     {
+        var moving = false;
         try
         {
             var (refusal, accountId) = await AuthorizeAsync(ticket, characterId);
             if (refusal != null)
             {
                 _logger.Warning("Closing the login of character {CharacterId:X16} on socket {SocketId}: {Refusal}", characterId, client.SocketId, refusal);
-                CloseLogin(client);
+                RefuseLogin(client);
                 return;
             }
 
@@ -143,7 +174,7 @@ public static class LoginService
                     "Rejecting login of character {CharacterId:X16}: RIN did not return usable character data and {Setting} is off",
                     characterId,
                     nameof(GameServerSettings.AllowHardcodedCharacterData));
-                CloseLogin(client);
+                RefuseLogin(client);
                 return;
             }
 
@@ -152,14 +183,23 @@ public static class LoginService
                 _logger.Warning("Continuing the login of character {CharacterId:X16} with hardcoded character data", characterId);
             }
 
-            MoveToCharacterShard(client, data, characterId);
-
-            client.AssignedShard.EventBus.Enqueue(new CharacterDataFetchedEvent(client, data, accountId));
+            moving = MoveToCharacterShard(client, data, characterId, new CharacterDataFetchedEvent(client, data, accountId), ReleaseCharacter);
+        }
+        catch (Exception e)
+        {
+            _logger.Error(e, "Login of character {CharacterId:X16} on socket {SocketId} failed", characterId, client.SocketId);
+            RefuseLogin(client);
         }
         finally
         {
             _pending.TryRemove(client.SocketId, out _);
+            if (!moving)
+            {
+                ReleaseCharacter();
+            }
         }
+
+        void ReleaseCharacter() => _pendingCharacters.TryRemove(characterId & 0xffffffffffffff00, out _);
     }
 
     /// <summary>
@@ -291,20 +331,69 @@ public static class LoginService
     ///     Move the connection to the shard of the zone the character belongs in, before anything gets created
     ///     on it. The connection keeps its channels, so it never has to reconnect.
     /// </summary>
-    private static void MoveToCharacterShard(NetworkClient client, CharacterData data, ulong characterId)
+    /// <returns>True when the move was posted, it then calls <paramref name="release" /> once the client is on the new shard or gone</returns>
+    private static bool MoveToCharacterShard(NetworkClient client, CharacterData data, ulong characterId, CharacterDataFetchedEvent fetched, Action release)
     {
         var zone = PickZone(characterId, data);
         var shard = _shards.GetOrCreateShard(zone.ID);
+        var source = client.AssignedShard;
 
-        if (shard == client.AssignedShard)
+        if (shard == source)
         {
-            return;
+            source.EventBus.Enqueue(fetched);
+            return false;
         }
 
         var player = (INetworkPlayer)client.Player;
 
-        client.AssignedShard.MigrateOut(player);
-        shard.TransferIn(player);
+        // Each shard thread changes its own clients, and the client is on neither shard in between, so they never tick it both
+        source.Post(() =>
+        {
+            if (client.NetClosedAt != null)
+            {
+                release();
+                return;
+            }
+
+            try
+            {
+                source.MigrateOut(player);
+            }
+            catch
+            {
+                DropAfterFailedMove(client, release);
+                throw;
+            }
+
+            shard.Post(() =>
+            {
+                try
+                {
+                    if (client.NetClosedAt == null)
+                    {
+                        shard.TransferIn(player);
+                        shard.EventBus.Enqueue(fetched);
+                    }
+                }
+                catch
+                {
+                    DropAfterFailedMove(client, release);
+                    throw;
+                }
+
+                release();
+            });
+        });
+
+        return true;
+    }
+
+    // The client may be on no shard now, nothing would tick it or time it out, and the character would stay locked
+    private static void DropAfterFailedMove(NetworkClient client, Action release)
+    {
+        client.Player.CharacterId = 0;
+        release();
+        client.Close("its move to the character's shard failed");
     }
 
     /// <summary>
