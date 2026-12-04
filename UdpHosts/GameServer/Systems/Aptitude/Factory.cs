@@ -162,8 +162,8 @@ public class Factory
                 return new RequireCStateCommand(SDBInterface.GetRequireCStateCommandDef(commandId));
             case CommandType.RequireSprintModifier:
                 return new RequireSprintModifierCommand(SDBInterface.GetRequireSprintModifierCommandDef(commandId));
-            // case CommandType.RopePull:
-            //     return new RopePullCommand(SDBInterface.GetRopePullCommandDef(commandId));
+            case CommandType.RopePull:
+                return new RopePullCommand(SDBInterface.GetRopePullCommandDef(commandId));
             // case CommandType.SetTargetOffset:
             //     return new SetTargetOffsetCommand(SDBInterface.GetSetTargetOffsetCommandDef(commandId));
             case CommandType.RequireEnergy:
