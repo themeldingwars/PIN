@@ -20,6 +20,7 @@ public class ProjectileSim
     private const float ThinRadius = 0.1f;
     private const uint _reportedHitRetentionMs = 3000;
     private const uint _maxCatchUpMs = 1000;
+    private const uint _poseIntervalViewDelayMs = 40;
 
     private readonly Shard _shard;
     private readonly Serilog.ILogger _logger;
@@ -71,6 +72,7 @@ public class ProjectileSim
             CurrentPosition = origin,
             PreviousPosition = origin,
             StartTime = startTime,
+            StepTime = startTime,
             FireTime = fireTime ?? startTime,
             LifetimeMs = lifetimeMs,
             Range = range,
@@ -182,7 +184,18 @@ public class ProjectileSim
                 continue;
             }
 
-            var hit = _shard.Physics.SegmentRayCast(projectile.PreviousPosition, projectile.CurrentPosition, projectile.EntityId, ignoreSecondEntityId: projectile.IgnoreEntityId);
+            var segmentTime = projectile.StepTime;
+            projectile.StepTime = (uint)currentTime;
+            var playerShooter = PlayerShooter(projectile);
+            var hit = segmentTime < (uint)currentTime && playerShooter != null
+                ? _shard.Physics.SegmentRayCastAt(projectile.PreviousPosition, projectile.CurrentPosition, projectile.EntityId, segmentTime - RemoteViewDelayMs(playerShooter), projectile.IgnoreEntityId)
+                : _shard.Physics.SegmentRayCast(projectile.PreviousPosition, projectile.CurrentPosition, projectile.EntityId, ignoreSecondEntityId: projectile.IgnoreEntityId);
+
+            if (playerShooter != null && (!hit.Hit || hit.HitEntityId == 0) && PeekReportedMaterial(projectile) is var reported && reported != 0
+                && _shard.Physics.TryReportedPoseHit(projectile.PreviousPosition, projectile.CurrentPosition, projectile.EntityId, segmentTime - RemoteViewDelayMs(playerShooter), reported, hit.Hit ? hit.T : float.MaxValue, out var reportedHit))
+            {
+                hit = reportedHit;
+            }
 
             if (hit.Hit)
             {
@@ -313,6 +326,11 @@ public class ProjectileSim
         return proj.Direction.LengthSquared() > 1e-8f ? Vector3.Normalize(proj.Direction) : -Vector3.UnitZ;
     }
 
+    private uint PeekReportedMaterial(ActiveProjectile projectile)
+    {
+        return _reportedHits.TryGetValue((projectile.EntityId, (ushort)projectile.TraceId, (ushort)projectile.FireTime), out var report) ? report.Material : 0;
+    }
+
     private uint TakeReportedMaterial(ActiveProjectile projectile)
     {
         return _reportedHits.TryRemove((projectile.EntityId, (ushort)projectile.TraceId, (ushort)projectile.FireTime), out var report) ? report.Material : 0;
@@ -327,6 +345,16 @@ public class ProjectileSim
                 _reportedHits.TryRemove(key, out _);
             }
         }
+    }
+
+    private static uint RemoteViewDelayMs(CharacterEntity shooter)
+    {
+        return shooter.ProcessDelay.DelayMs + _poseIntervalViewDelayMs;
+    }
+
+    private CharacterEntity PlayerShooter(ActiveProjectile projectile)
+    {
+        return _shard.Entities.TryGetValue(projectile.EntityId, out var entity) && entity is CharacterEntity { IsPlayerControlled: true } shooter ? shooter : null;
     }
 
     private uint GetStartTime(uint? fireTime)

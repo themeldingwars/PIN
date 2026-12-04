@@ -216,6 +216,8 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
 
     public GibVisuals GibVisualsInfo { get; set; }
     public ProcessDelayData ProcessDelay { get; set; }
+
+    public uint InterpolationDelayMs { get; set; } = 125;
     public EmoteData Emote { get; set; }
     public DockedParamsData DockedParams { get; set; }
     public AssetOverridesField AssetOverrides { get; set; }
@@ -350,6 +352,16 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         }
 
         IsNpc = true;
+        ProcessDelay = new ProcessDelayData { ChangeTime = 0, DelayMs = 0 };
+        if (Character_BaseController != null)
+        {
+            Character_BaseController.ProcessDelayProp = ProcessDelay;
+        }
+
+        if (Character_ObserverView != null)
+        {
+            Character_ObserverView.ProcessDelayProp = ProcessDelay;
+        }
         ApplyProgressionLevels(level, DefaultEliteLevel);
         _monsterTypeId = typeId;
         HoverHeight = Systems.Ai.NpcHover.HeightFor(typeId);
@@ -3108,7 +3120,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         SetMaxShields(0, true);
         SetMaxHealth(19192, true);
         GibVisualsInfo = new GibVisuals { Id = 0, Time = Shard.CurrentTime };
-        ProcessDelay = new ProcessDelayData { ChangeTime = 30721, DelayMs = 236 };
+        ProcessDelay = new ProcessDelayData { ChangeTime = 0, DelayMs = 0 };
         Emote = new EmoteData { Id = 0, Time = 0 };
         DockedParams = new DockedParamsData { Unk1 = new EntityId { Backing = 0 }, Unk2 = Vector3.Zero, Unk3 = 0 };
         AssetOverrides = new AssetOverridesField { Ids = [] };

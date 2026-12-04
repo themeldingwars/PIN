@@ -54,6 +54,12 @@ public class MovementRelay
                 (float)input.HeadingYaw);
         }
 
+        if (input.InterpolationDelay > 0 && character.InterpolationDelayMs != input.InterpolationDelay * 5u)
+        {
+            _logger.Information("{Character} interpolation delay {Old} -> {New} ms", character, character.InterpolationDelayMs, input.InterpolationDelay * 5u);
+            character.InterpolationDelayMs = input.InterpolationDelay * 5u;
+        }
+
         character.SetPoseData(poseData, input.ShortTime);
 
         if ((poseData.Flags & MovementPoseFlags.Aim) == 0)

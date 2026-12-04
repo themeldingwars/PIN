@@ -13,4 +13,6 @@ public struct SegmentRaycastHit
     public int ChildIndex;
     public int SurfaceChildIndex;
     public CollidableReference Collidable;
+    public bool HasTestedBodyPose;
+    public BepuPhysics.RigidPose TestedBodyPose;
 }

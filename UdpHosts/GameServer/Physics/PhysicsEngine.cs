@@ -620,6 +620,243 @@ public partial class PhysicsEngine
         _pendingPhysicsCommands.Enqueue(new PhysicsCommand(PhysicsOp.Remove, entity));
     }
 
+    private const float _rewindLogRadius = 10f;
+
+    private readonly Dictionary<uint, (Vector3 Origin, float Radius, float HalfHeight)?> _catchAllCylinders = [];
+
+    public bool TryReportedPoseHit(Vector3 from, Vector3 to, ulong ignoreEntityId, uint time, uint reportedMaterial, float maxT, out SegmentRaycastHit hit)
+    {
+        AssertSimulationThread();
+        hit = default;
+
+        var length = Vector3.Distance(from, to);
+        if (length < 0.01f)
+        {
+            return false;
+        }
+
+        var direction = (to - from) / length;
+        var bestT = MathF.Min(maxT, length);
+        foreach (var (entityId, handle) in _entityIdToBody)
+        {
+            if (entityId == ignoreEntityId || !_movement.TryGetCharacter(entityId, out var character) || !character.IsAlive || character.Collision == null)
+            {
+                continue;
+            }
+
+            if (CatchAllCylinder(character) is not { } cylinder)
+            {
+                continue;
+            }
+
+            if (!character.TryGetInterpolatedPose(time, null, out var position, out var orientation, out _))
+            {
+                position = character.Position;
+                orientation = character.Orientation;
+            }
+
+            var scale = character.Collision.Scale > 0f ? character.Collision.Scale : 1f;
+            var center = position + (cylinder.Origin * scale);
+            if (!RayVerticalCylinder(from, direction, center, cylinder.Radius * scale, cylinder.HalfHeight * scale, out var t) || t >= bestT)
+            {
+                continue;
+            }
+
+            var body = Simulation.Bodies[handle];
+            var collidable = body.CollidableReference;
+            if (!TryPickReportedChild(body.Collidable.Shape, reportedMaterial, out var childIndex))
+            {
+                continue;
+            }
+
+            bestT = t;
+            hit = new SegmentRaycastHit
+            {
+                Hit = true,
+                T = t,
+                HitPosition = from + (direction * t),
+                Normal = -direction,
+                HitEntityId = entityId,
+                ChildIndex = childIndex,
+                SurfaceChildIndex = childIndex,
+                Collidable = collidable,
+                HasTestedBodyPose = true,
+                TestedBodyPose = new RigidPose(position, ToBodyOrientation(orientation)),
+            };
+        }
+
+        if (hit.Hit)
+        {
+            _logger.Debug("Reported hit material {Material} accepted on {Entity} through its CatchAll at {Position}", reportedMaterial, hit.HitEntityId, hit.HitPosition);
+        }
+
+        return hit.Hit;
+    }
+
+    private (Vector3 Origin, float Radius, float HalfHeight)? CatchAllCylinder(CharacterEntity character)
+    {
+        var collisionId = GetCharacterPoseAsset(character).AssetId;
+        if (_catchAllCylinders.TryGetValue(collisionId, out var cached))
+        {
+            return cached;
+        }
+
+        (Vector3, float, float)? cylinder = null;
+        if (PoseLoader.TryLoad(collisionId.ToString("D8"), out var poseDef) && poseDef != null
+            && poseDef.Shapes.TryGetValue("CatchAll", out var shapeDef) && shapeDef is PoseLoader.PoseData.CylinderShapeDef catchAll)
+        {
+            cylinder = (catchAll.Origin, catchAll.Radius, catchAll.Height / 2f);
+        }
+
+        _catchAllCylinders[collisionId] = cylinder;
+        return cylinder;
+    }
+
+    private static bool RayVerticalCylinder(Vector3 origin, Vector3 direction, Vector3 center, float radius, float halfHeight, out float t)
+    {
+        t = 0f;
+        var o = origin - center;
+        var a = (direction.X * direction.X) + (direction.Y * direction.Y);
+        var b = 2f * ((o.X * direction.X) + (o.Y * direction.Y));
+        var c = (o.X * o.X) + (o.Y * o.Y) - (radius * radius);
+        var enter = float.NegativeInfinity;
+        var exit = float.PositiveInfinity;
+        if (a > 1e-8f)
+        {
+            var disc = (b * b) - (4f * a * c);
+            if (disc < 0f)
+            {
+                return false;
+            }
+
+            var root = MathF.Sqrt(disc);
+            enter = (-b - root) / (2f * a);
+            exit = (-b + root) / (2f * a);
+        }
+        else if (c > 0f)
+        {
+            return false;
+        }
+
+        if (MathF.Abs(direction.Z) > 1e-8f)
+        {
+            var t0 = (-halfHeight - o.Z) / direction.Z;
+            var t1 = (halfHeight - o.Z) / direction.Z;
+            enter = MathF.Max(enter, MathF.Min(t0, t1));
+            exit = MathF.Min(exit, MathF.Max(t0, t1));
+        }
+        else if (MathF.Abs(o.Z) > halfHeight)
+        {
+            return false;
+        }
+
+        if (exit < enter || exit < 0f)
+        {
+            return false;
+        }
+
+        t = MathF.Max(enter, 0f);
+        return true;
+    }
+
+    private bool TryPickReportedChild(TypedIndex shape, uint reportedMaterial, out int childIndex)
+    {
+        childIndex = -1;
+        if (!_poseCompoundData.TryGetValue(shape, out var poseData))
+        {
+            return false;
+        }
+
+        var wantCrit = SDBInterface.GetPhysicsMaterial(reportedMaterial)?.IsCritHit == 1;
+        foreach (var (index, data) in poseData)
+        {
+            if (data.Material == reportedMaterial)
+            {
+                childIndex = index;
+                return true;
+            }
+
+            var crit = data.ShapeFlags.Headshot || SDBInterface.GetPhysicsMaterial((uint)data.Material)?.IsCritHit == 1;
+            if (crit == wantCrit && childIndex < 0)
+            {
+                childIndex = index;
+            }
+        }
+
+        if (childIndex < 0 && poseData.Count > 0)
+        {
+            childIndex = System.Linq.Enumerable.Min(poseData.Keys);
+        }
+
+        return childIndex >= 0;
+    }
+
+
+    private static float DistanceToSegment(Vector3 point, Vector3 from, Vector3 to)
+    {
+        var segment = to - from;
+        var lengthSquared = segment.LengthSquared();
+        var t = lengthSquared > 0f ? Math.Clamp(Vector3.Dot(point - from, segment) / lengthSquared, 0f, 1f) : 0f;
+        return Vector3.Distance(point, from + (segment * t));
+    }
+
+    public SegmentRaycastHit SegmentRayCastAt(Vector3 from, Vector3 to, ulong ignoreEntityId, uint time, ulong ignoreSecondEntityId = 0)
+    {
+        AssertSimulationThread();
+
+        var rewound = new List<(BodyHandle Handle, RigidPose Pose)>();
+        foreach (var (entityId, handle) in _entityIdToBody)
+        {
+            if (entityId == ignoreEntityId || !_movement.TryGetCharacter(entityId, out var character))
+            {
+                continue;
+            }
+
+            if (!character.TryGetInterpolatedPose(time, null, out var position, out var orientation, out _))
+            {
+                continue;
+            }
+
+            var body = Simulation.Bodies[handle];
+            var bodyOrientation = ToBodyOrientation(orientation);
+            if (Vector3.DistanceSquared(position, body.Pose.Position) < 0.0001f && body.Pose.Orientation == bodyOrientation)
+            {
+                continue;
+            }
+
+            if (DistanceToSegment(position, from, to) < _rewindLogRadius)
+            {
+                _logger.Debug("Rewind {Entity} to {Time} (now {Now}): {Rewound} instead of {Current}, {Delta:0.00} m", entityId, (ushort)time, _movement.GetShortTime(), position, body.Pose.Position, Vector3.Distance(position, body.Pose.Position));
+            }
+
+            rewound.Add((handle, body.Pose));
+            body.Pose.Position = position;
+            body.Pose.Orientation = bodyOrientation;
+            body.UpdateBounds();
+        }
+
+        try
+        {
+            var hit = SegmentRayCast(from, to, ignoreEntityId, false, ignoreSecondEntityId);
+            if (hit.Hit && hit.Collidable.Mobility != CollidableMobility.Static)
+            {
+                hit.TestedBodyPose = Simulation.Bodies[hit.Collidable.BodyHandle].Pose;
+                hit.HasTestedBodyPose = true;
+            }
+
+            return hit;
+        }
+        finally
+        {
+            foreach (var (handle, pose) in rewound)
+            {
+                var body = Simulation.Bodies[handle];
+                body.Pose = pose;
+                body.UpdateBounds();
+            }
+        }
+    }
+
     public SegmentRaycastHit SegmentRayCast(Vector3 from, Vector3 to, ulong ignoreEntityId, bool ignoreNpcs = false, ulong ignoreSecondEntityId = 0)
     {
         AssertSimulationThread();
@@ -1293,9 +1530,8 @@ public partial class PhysicsEngine
             return false;
         }
 
-        var bodyPosition = Simulation.Bodies[collidable.BodyHandle].Pose.Position;
-        bodyPosition.Z -= 0.9f;
-        DebugProjectileHitCallbacks?.SendDebugProjectilePoseHit(source, trace, hitPosition, bodyPosition);
+        var testedPose = hit.HasTestedBodyPose ? hit.TestedBodyPose : Simulation.Bodies[collidable.BodyHandle].Pose;
+        DebugProjectileHitCallbacks?.SendDebugProjectilePoseHit(source, trace, hitPosition, hitEntityId, testedPose.Position, Quaternion.Inverse(testedPose.Orientation));
 
         if (hitEntityId == 0)
         {
