@@ -8,4 +8,5 @@ public sealed class StandardLootRules : ILootRules
     public float CollectRange { get; init; } = 15f;
     public bool RequirePlayerKill { get; init; } = true;
     public int RequiredLevelWindow { get; init; }
+    public int RequiredLevelBelow { get; init; } = 1;
 }

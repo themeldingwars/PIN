@@ -21,6 +21,8 @@ public sealed class LootRollContext
     /// </summary>
     public int RequiredLevelWindow { get; init; } = 0;
 
+    public int RequiredLevelBelow { get; init; } = -1;
+
     /// <summary>
     /// Leaves out items the SDB marks as retired (RootItem.approval_state 4) before anything is picked. The 1962 surface
     /// deposits' tables pick between a retired ore and crystite, and the replays only ever show the crystite.

@@ -99,7 +99,7 @@ public class LootService
     /// <param name="excludeRetired">Leaves retired items out of the rolls, see <see cref="LootRollContext.ExcludeRetired" />.</param>
     public void DropLoot(uint lootTableId, uint secondLootTableId, int level, Vector3 origin, IEntity owner = null, bool excludeRetired = false)
     {
-        var context = new LootRollContext { Level = level, RequiredLevelWindow = _rules.RequiredLevelWindow, ExcludeRetired = excludeRetired };
+        var context = new LootRollContext { Level = level, RequiredLevelWindow = _rules.RequiredLevelWindow, RequiredLevelBelow = _rules.RequiredLevelBelow, ExcludeRetired = excludeRetired };
         var results = new List<LootRollResult>();
 
         if (lootTableId != 0)
@@ -132,7 +132,7 @@ public class LootService
     /// <returns>True when the loot was collected successfully; false otherwise.</returns>
     public List<LootRollResult> GrantLoot(INetworkClient client, IPlayer player, uint lootTableId, int level)
     {
-        var context = new LootRollContext { Level = level, RequiredLevelWindow = _rules.RequiredLevelWindow };
+        var context = new LootRollContext { Level = level, RequiredLevelWindow = _rules.RequiredLevelWindow, RequiredLevelBelow = _rules.RequiredLevelBelow };
         var results = LootRoller.Roll(lootTableId, context, _rng);
         foreach (var result in results)
         {
@@ -428,7 +428,8 @@ public class LootService
             return;
         }
 
-        DropLoot(monster.LootTableId, monster.LootTable2Id, character.Level, character.Position, killer);
+        var level = (int)Math.Min(character.Level, _shard.Progression?.MaxFrameLevel ?? byte.MaxValue);
+        DropLoot(monster.LootTableId, monster.LootTable2Id, level, character.Position, killer);
     }
 
     private void OnDeployableDestroyed(DeployableDestroyedEvent evt)

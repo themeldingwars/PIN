@@ -21,4 +21,6 @@ public interface ILootRules
     // How far above the level of the dead entity a dropped item's RootItem.required_level may be.
     // Negative turns the filter off and lets the shared equipment tables hand out gear of any level.
     int RequiredLevelWindow { get; }
+
+    int RequiredLevelBelow { get; }
 }

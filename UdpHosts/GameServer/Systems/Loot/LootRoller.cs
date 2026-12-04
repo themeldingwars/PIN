@@ -175,6 +175,11 @@ public static class LootRoller
 
     private static bool PassesRequiredLevel(RootItem item, LootRollContext context)
     {
+        if (context.RequiredLevelBelow >= 0 && item.RequiredLevel > 1 && item.RequiredLevel < context.Level - context.RequiredLevelBelow)
+        {
+            return false;
+        }
+
         if (context.RequiredLevelWindow < 0)
         {
             return true;
