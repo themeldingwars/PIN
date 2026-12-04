@@ -46,8 +46,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     public const byte MaxTinyCount = 32;
     public const byte DefaultLevel = 1;
     public const uint DefaultEliteLevel = 0;
-    public const uint TeleportPositionLockMs = 1000;
-    public const uint RespawnPositionLockMs = 1000;
+    public const uint TeleportLeadMs = 400;
     private const int _maxMovementSamples = 32; // ~1.6s at 20 samples/s
     private const int _maxAimSamples = 8; // aim samples only arrive while firing, so a short history is enough
     private const int _maxExtrapolationMs = 100; // How far to predict beyond the newest sample
@@ -61,6 +60,8 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     private const float _defaultEnergyRechargeDelayMs = 500f;
     private const uint HealthRegenIntervalMs = 1000;
     private const float MaxReportedPositionJump = 25f;
+    private const uint TeleportGraceMs = 2000;
+    private const float TeleportArrivalRadius = 2f;
     private readonly MapMarkerState[] _mapMarkers = new MapMarkerState[MaxMapMarkerCount];
     private readonly MovementSample[] _movementSamples = new MovementSample[_maxMovementSamples];
     private readonly AimSample[] _aimSamples = new AimSample[_maxAimSamples];
@@ -72,7 +73,8 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     private readonly HashSet<uint> _monsterDefaultAbilities = new();
     private readonly Dictionary<uint, AbilityInput> _abilityInputs = [];
     private readonly Dictionary<PermissionFlagsData.CharacterPermissionFlags, Dictionary<(Context Source, uint CommandId), bool>> _permissionLayers = [];
-    private uint? _positionLockedUntil;
+    private PendingTeleport? _teleport;
+    private Context _teleportHold;
     private uint? _nextHealthRegenAt;
     private float _healthRegenRemainder;
     private int _movementSampleCount;
@@ -579,16 +581,51 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
             string.Join(", ", skipped));
     }
 
-    public void LockPosition(uint durationMs)
+    public uint BeginTeleport(Vector3 destination, bool holdMovement)
     {
-        _positionLockedUntil = unchecked(Shard.CurrentTime + durationMs);
+        EndTeleport();
+
+        var effectiveTime = unchecked(Shard.CurrentTime + TeleportLeadMs);
+        _teleport = new PendingTeleport(destination, effectiveTime, holdMovement);
+
+        if (holdMovement)
+        {
+            _teleportHold ??= new Context(Shard, this);
+            AddPermissionLayer(PermissionFlagsData.CharacterPermissionFlags.move, _teleportHold, 0, false);
+        }
+
+        return effectiveTime;
     }
 
-    public bool RejectsReportedPosition(Vector3 reported)
+    public bool IsBeforeTeleport(ushort inputShortTime)
     {
-        if (_positionLockedUntil is { } until && unchecked((int)(Shard.CurrentTime - until)) < 0)
+        return _teleport is { } teleport && unchecked((short)(inputShortTime - (ushort)teleport.EffectiveTime)) < 0;
+    }
+
+    public bool RejectsReportedPosition(Vector3 reported, ushort inputShortTime)
+    {
+        if (_teleport is { } teleport)
         {
-            return true;
+            if (unchecked((int)(Shard.CurrentTime - (teleport.EffectiveTime + TeleportGraceMs))) > 0)
+            {
+                Logger.Debug("{Entity} did not report arriving at {Destination} within {Grace}ms of the teleport, it reported {Reported}", this, teleport.Destination, TeleportGraceMs, reported);
+                EndTeleport();
+            }
+            else
+            {
+                if (IsBeforeTeleport(inputShortTime))
+                {
+                    return true;
+                }
+
+                if (Vector3.DistanceSquared(reported, teleport.Destination) > TeleportArrivalRadius * TeleportArrivalRadius)
+                {
+                    return true;
+                }
+
+                EndTeleport();
+                return false;
+            }
         }
 
         return Vector3.DistanceSquared(reported, Position) > MaxReportedPositionJump * MaxReportedPositionJump;
@@ -2761,6 +2798,16 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         {
             result[range.AttributeId] = result.GetValueOrDefault(range.AttributeId) + range.Base;
         }
+    }
+
+    private void EndTeleport()
+    {
+        if (_teleport is { HoldMovement: true } && _teleportHold != null)
+        {
+            RemovePermissionLayer(PermissionFlagsData.CharacterPermissionFlags.move, _teleportHold, 0);
+        }
+
+        _teleport = null;
     }
 
     private bool ResolvePermission(PermissionFlagsData.CharacterPermissionFlags flag)

@@ -31,7 +31,7 @@ public class TeleportServerCommand : ServerCommand
             Vector3 destination = new Vector3(x, y, z);
 
             character.SetPosition(destination);
-            character.LockPosition(Entities.Character.CharacterEntity.TeleportPositionLockMs);
+            var effectiveTime = character.BeginTeleport(destination, false);
             var forcedMove = new ForcedMovement
             {
                 Data = new ForcedMovementData
@@ -39,7 +39,7 @@ public class TeleportServerCommand : ServerCommand
                     Type = 1,
                     CommandId = 0,
                     HaveRelativeTo = 0,
-                    Params1 = new ForcedMovementType1Params { Position = destination, Direction = character.AimDirection, Velocity = Vector3.Zero, Time = character.Shard.CurrentTime + 1 }
+                    Params1 = new ForcedMovementType1Params { Position = destination, Direction = character.AimDirection, Velocity = Vector3.Zero, Time = effectiveTime }
                 },
                 ShortTime = character.Shard.CurrentShortTime
             };

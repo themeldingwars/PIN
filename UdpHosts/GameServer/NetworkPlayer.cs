@@ -102,7 +102,7 @@ public class NetworkPlayer : NetworkClient, INetworkPlayer
         }
 
         CharacterEntity.PositionAtSpawnPoint(spawnPoint);
-        CharacterEntity.LockPosition(Entities.Character.CharacterEntity.RespawnPositionLockMs);
+        var effectiveTime = CharacterEntity.BeginTeleport(spawnPoint.Position, true);
         CharacterEntity.SetSpawnTime(AssignedShard.CurrentTime);
         var forcedMove = new ForcedMovement
         {
@@ -111,7 +111,7 @@ public class NetworkPlayer : NetworkClient, INetworkPlayer
                 Type = 1,
                 CommandId = 0,
                 HaveRelativeTo = 0,
-                Params1 = new ForcedMovementType1Params { Position = spawnPoint.Position, Direction = CharacterEntity.AimDirection, Velocity = Vector3.Zero, Time = AssignedShard.CurrentTime + 1 }
+                Params1 = new ForcedMovementType1Params { Position = spawnPoint.Position, Direction = CharacterEntity.AimDirection, Velocity = Vector3.Zero, Time = effectiveTime }
             },
             ShortTime = AssignedShard.CurrentShortTime
         };

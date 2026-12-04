@@ -32,7 +32,8 @@ public class MovementRelay
         var poseData = input.PoseData;
         var posRotState = poseData.PosRotState;
         var reportedPosition = posRotState.Pos;
-        if ((poseData.Flags & MovementPoseFlags.PosRotState) != 0 && character.RejectsReportedPosition(reportedPosition))
+        var beforeTeleport = character.IsBeforeTeleport(input.ShortTime);
+        if ((poseData.Flags & MovementPoseFlags.PosRotState) != 0 && character.RejectsReportedPosition(reportedPosition, input.ShortTime))
         {
             posRotState.Pos = character.Position;
             poseData.PosRotState = posRotState;
@@ -97,7 +98,7 @@ public class MovementRelay
             PoseData = new MovementPoseData
             {
                 ShortTime = input.ShortTime,
-                Flags = (poseMatches ? MovementPoseFlags.None : MovementPoseFlags.PosRotState) | (poseData.Flags & MovementPoseFlags.DoubleJumpUsed),
+                Flags = (poseMatches ? MovementPoseFlags.None : MovementPoseFlags.PosRotState) | (beforeTeleport ? MovementPoseFlags.PosRotState | MovementPoseFlags.Aim : 0) | (poseData.Flags & MovementPoseFlags.DoubleJumpUsed),
                 WaterLevelAndDesc = poseData.WaterLevelAndDesc,
                 PosRotState = new MovementPosRotState
                             {
@@ -106,6 +107,7 @@ public class MovementRelay
                                 MovementState = movementStateValue
                             },
                 Velocity = character.Velocity,
+                Aim = character.AimDirection,
                 JetpackEnergy = jetpackEnergy,
                 GroundTimePositiveAirTimeNegative = poseData.GroundTimePositiveAirTimeNegative, // Somehow affects gravity
                 TimeSinceLastJump = poseData.TimeSinceLastJump,

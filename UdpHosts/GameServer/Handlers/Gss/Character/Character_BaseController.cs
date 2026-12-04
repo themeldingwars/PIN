@@ -372,6 +372,7 @@ public static class Character_BaseController
 
         // Instantly transport character to target location
         character.PositionAtSpawnPoint(spawnPoint);
+        var effectiveTime = character.BeginTeleport(spawnPoint.Position, false);
         var forcedMove = new ForcedMovement
         {
             Data = new ForcedMovementData
@@ -379,7 +380,7 @@ public static class Character_BaseController
                 Type = 1,
                 CommandId = 0,
                 HaveRelativeTo = 0,
-                Params1 = new ForcedMovementType1Params { Position = spawnPoint.Position, Direction = character.AimDirection, Velocity = Vector3.Zero, Time = character.Shard.CurrentTime + 1 }
+                Params1 = new ForcedMovementType1Params { Position = spawnPoint.Position, Direction = character.AimDirection, Velocity = Vector3.Zero, Time = effectiveTime }
             },
             ShortTime = character.Shard.CurrentShortTime
         };
