@@ -70,7 +70,7 @@ public sealed partial class CharacterEntity
             return;
         }
 
-        Logger.Debug("AbilityActivated {AbilityId} at {Time} for {Entity}", abilityId, time, this);
+        Logger.Debug("[Cooldown] AbilityActivated {AbilityId} at {Time} for {Entity}, sent {State}", abilityId, time, this, Cooldowns.Describe(Shard.CurrentTime));
         Player.NetChannels[ChannelType.ReliableGss].SendMessage(
             new AbilityActivated
             {
@@ -88,7 +88,7 @@ public sealed partial class CharacterEntity
             return;
         }
 
-        Logger.Debug("AbilityFailed {AbilityId} ({ErrorCode}) for {Entity}", abilityId, errorCode, this);
+        Logger.Debug("[Cooldown] AbilityFailed {AbilityId} ({ErrorCode}) for {Entity}, sent {State}", abilityId, errorCode, this, Cooldowns.Describe(Shard.CurrentTime));
         Player.NetChannels[ChannelType.ReliableGss].SendMessage(
             new AbilityFailed
             {
@@ -106,6 +106,7 @@ public sealed partial class CharacterEntity
             return;
         }
 
+        Logger.Debug("[Cooldown] AbilityCooldowns for {Entity}, sent {State}", this, Cooldowns.Describe(Shard.CurrentTime));
         Player.NetChannels[ChannelType.ReliableGss].SendMessage(new AbilityCooldowns { Data = Cooldowns.Snapshot(Shard.CurrentTime) }, EntityId);
     }
 }

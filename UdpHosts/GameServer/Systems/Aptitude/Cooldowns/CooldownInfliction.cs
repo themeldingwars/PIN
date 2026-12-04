@@ -2,11 +2,14 @@ using System;
 using GameServer.Entities;
 using GameServer.Entities.Character;
 using GameServer.Enums;
+using Serilog;
 
 namespace GameServer.Systems.Aptitude.Cooldowns;
 
 public static class CooldownInfliction
 {
+    private static readonly ILogger _logger = Log.ForContext(typeof(CooldownInfliction));
+
     public readonly record struct Spec(
         uint LocalCooldown,
         uint LocalPrecool,
@@ -22,7 +25,7 @@ public static class CooldownInfliction
 
     public static BaseAptitudeEntity Owner(Context context) => (context.Self ?? context.Initiator) as BaseAptitudeEntity;
 
-    public static void Inflict(Context context, in Spec spec)
+    public static void Inflict(Context context, in Spec spec, string source)
     {
         if (Owner(context) is not { } owner)
         {
@@ -59,6 +62,26 @@ public static class CooldownInfliction
         {
             var ready = Math.Max(owner.Cooldowns.LocalReady(abilityId), spec.Category != 0 ? owner.Cooldowns.CategoryReady(spec.Category) : 0);
             slotted.SetAbilitySlotCooldownEnd(mainSlot, ready);
+        }
+
+        if (owner is CharacterEntity { IsPlayerControlled: true })
+        {
+            _logger.Debug(
+                "[Cooldown] {Entity} {Source} ability {AbilityId} slot {Slot}: local {Local}ms precool {LocalPrecool}, category {Category} {CategoryMs}ms precool {CategoryPrecool}, global {Global}ms, flags {Flags}, scale {Scale}, charges left {Charges}; now {State}",
+                owner,
+                source,
+                abilityId,
+                mainSlot,
+                local,
+                localPrecool,
+                spec.Category,
+                category,
+                categoryPrecool,
+                spec.GlobalCooldown,
+                flags,
+                scale,
+                owner.Cooldowns.Charges(abilityId, now, localPrecool),
+                owner.Cooldowns.Describe(now));
         }
     }
 

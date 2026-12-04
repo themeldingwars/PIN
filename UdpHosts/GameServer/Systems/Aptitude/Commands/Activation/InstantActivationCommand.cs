@@ -17,18 +17,21 @@ public class InstantActivationCommand : Command, ICommand
     public override void Execute(Context context, ref CommandResult result)
     {
         context.InitTime ??= context.CurrentTime;
-        CooldownInfliction.Inflict(context, new CooldownInfliction.Spec(
-            Params.LocalCooldown,
-            Params.LocalCooldownPrecoolCount,
-            Params.CategoryCooldown,
-            Params.CategoryCooldownPrecoolCount,
-            Params.Category,
-            Params.GlobalCooldown,
-            Params.DurationRegop,
-            Params.PrecoolRegop,
-            Params.CategoryPrecoolRegop,
-            Params.PreventReset == 1,
-            false));
+        CooldownInfliction.Inflict(
+            context,
+            new CooldownInfliction.Spec(
+                Params.LocalCooldown,
+                Params.LocalCooldownPrecoolCount,
+                Params.CategoryCooldown,
+                Params.CategoryCooldownPrecoolCount,
+                Params.Category,
+                Params.GlobalCooldown,
+                Params.DurationRegop,
+                Params.PrecoolRegop,
+                Params.CategoryPrecoolRegop,
+                Params.PreventReset == 1,
+                false),
+            $"instantActivation {Params.Id}");
 
         context.Activated = true;
         if (CooldownInfliction.Owner(context) is CharacterEntity { IsPlayerControlled: true } character)

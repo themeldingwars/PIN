@@ -155,6 +155,22 @@ public sealed class CooldownSet
         }
     }
 
+    public string Describe(uint now)
+    {
+        lock (_lock)
+        {
+            var parts = _local.Where(pair => !pair.Value.IsSpent(now)).Select(pair => Format("L", pair.Key, pair.Value, now))
+                .Concat(_category.Where(pair => !pair.Value.IsSpent(now)).Select(pair => Format("C", pair.Key, pair.Value, now)))
+                .ToList();
+            if (_global.IsRunning(now))
+            {
+                parts.Add($"G {Remaining(_global.Ready, now)}/{_global.Duration}ms");
+            }
+
+            return parts.Count == 0 ? "none" : string.Join(", ", parts);
+        }
+    }
+
     public uint LocalReady(uint abilityId)
     {
         lock (_lock)
@@ -196,6 +212,14 @@ public sealed class CooldownSet
             Window = Math.Max(existing?.Window ?? 0, window),
         };
     }
+
+    private static string Format(string kind, uint id, CooldownEntry entry, uint now)
+    {
+        var text = $"{kind}{id} {Remaining(entry.Ready, now)}/{entry.Duration}ms f{entry.Flags}";
+        return entry.Window != 0 ? $"{text} w{entry.Window}" : text;
+    }
+
+    private static int Remaining(uint ready, uint now) => Math.Max(0, unchecked((int)(ready - now)));
 
     private static ActiveCooldown ToMessage(uint id, CooldownEntry entry)
     {
