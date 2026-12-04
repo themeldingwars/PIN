@@ -138,7 +138,7 @@ public static class LoginService
         {
             _pending.TryRemove(client.SocketId, out _);
             _pendingCharacters.TryRemove(guid, out _);
-            refusal = "the character is already zoned in";
+            refusal = "the character is already in the world or loading on another connection";
             return false;
         }
 
