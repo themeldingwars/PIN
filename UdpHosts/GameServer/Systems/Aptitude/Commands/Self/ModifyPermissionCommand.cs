@@ -64,10 +64,10 @@ public class ModifyPermissionCommand : Command, ICommand
             yield return (PermissionFlagsData.CharacterPermissionFlags.glider_auto, gliderHud);
         }
 
-        /*if (Params.Hover is { } hover)
+        if (Params.Hover is { } hover)
         {
-            yield return (PermissionFlagsData.CharacterPermissionFlags.unk, hover);
-        }*/
+            yield return (PermissionFlagsData.CharacterPermissionFlags.hover, hover);
+        }
 
         if (Params.Jetpack is { } jetpack)
         {

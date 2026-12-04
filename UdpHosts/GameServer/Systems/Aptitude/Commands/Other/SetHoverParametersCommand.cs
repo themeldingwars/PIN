@@ -19,10 +19,7 @@ public class SetHoverParametersCommand : Command, ICommand
 
         if (target is CharacterEntity character)
         {
-            // if (Params.Value != null)
-            // {
-            //     character.SetHoverProfileId(Params.Value);
-            // }
+            character.SetHoverProfileId(Params?.Value ?? 0);
         }
 
         result.SetPass();
