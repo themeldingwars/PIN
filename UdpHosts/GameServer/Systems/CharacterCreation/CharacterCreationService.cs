@@ -1,3 +1,4 @@
+using System;
 using AeroMessages.GSS.Character;
 using AeroMessages.Matrix;
 using GameServer.Data;
@@ -29,6 +30,21 @@ public class CharacterCreationService
     }
 
     private void OnCharacterDataFetched(CharacterDataFetchedEvent evt)
+    {
+        try
+        {
+            CreateCharacter(evt);
+        }
+        catch (Exception e)
+        {
+            // The client would wait on the loading screen for good, and its character id would block every new login
+            _logger.Error(e, "Couldn't create the character of socket {SocketId}", evt.Client.SocketId);
+            evt.Client.Player.CharacterEntity = null;
+            LoginService.RefuseLogin(evt.Client);
+        }
+    }
+
+    private void CreateCharacter(CharacterDataFetchedEvent evt)
     {
         var client = evt.Client;
         var player = client.Player;
