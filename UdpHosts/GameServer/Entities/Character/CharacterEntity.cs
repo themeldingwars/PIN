@@ -74,6 +74,8 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     private readonly Dictionary<uint, Context> _activatedDefaultAbilities = new();
     private readonly List<Context> _weaponModuleAbilities = new();
     private readonly List<uint> _ammoRiders = new();
+    private string _appliedEquipment;
+    private HashSet<uint> _appliedFrameAbilities = new();
     private readonly HashSet<uint> _monsterDefaultAbilities = new();
     private readonly Dictionary<uint, AbilityInput> _abilityInputs = [];
     private readonly Dictionary<PermissionFlagsData.CharacterPermissionFlags, Dictionary<(Context Source, uint CommandId), bool>> _permissionLayers = [];
@@ -608,16 +610,34 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
 
     public IReadOnlyList<uint> AmmoRiders => _ammoRiders;
 
-    private void RemoveBattleframeDeployables(CharacterLoadout previous)
+    private static HashSet<uint> FrameAbilities(CharacterLoadout loadout)
     {
         var abilities = new HashSet<uint>();
         foreach (var slot in new[] { AbilitySlotType.Ability1, AbilitySlotType.Ability2, AbilitySlotType.Ability3, AbilitySlotType.AbilityHKM })
         {
-            var itemId = previous.GetAbilityModuleIdBySlotIndex((byte)slot);
+            var itemId = loadout.GetAbilityModuleIdBySlotIndex((byte)slot);
             if (itemId != 0 && SDBInterface.GetAbilityModule(itemId)?.AbilityChainId is { } abilityId and not 0)
             {
                 abilities.Add(abilityId);
             }
+        }
+
+        return abilities;
+    }
+
+    private static string EquipmentSignature(CharacterLoadout loadout)
+    {
+        var items = string.Join(",", loadout.SlottedItems.OrderBy(pair => pair.Key).Select(pair => $"{(byte)pair.Key}={pair.Value}"));
+        var modules = string.Join(",", loadout.SlotModules.OrderBy(pair => pair.Key).Select(pair => $"{(byte)pair.Key}=[{string.Join(" ", pair.Value)}]"));
+        return $"{loadout.ChassisID}|{loadout.BackpackID}|{items}|{modules}|{string.Join(" ", loadout.Perks)}";
+    }
+
+    private void RemoveAbilityDeployables(IEnumerable<uint> abilityIds, string reason)
+    {
+        var abilities = abilityIds.ToHashSet();
+        if (abilities.Count == 0 || Shard?.Entities == null)
+        {
+            return;
         }
 
         var owned = Shard.Entities.Values
@@ -627,7 +647,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
 
         foreach (var deployable in owned)
         {
-            Logger.Debug("{Entity} switched battleframe from {ChassisId}, removing {Deployable} from ability {AbilityId}", this, previous.ChassisID, deployable, deployable.AbilitySrcId);
+            Logger.Debug("{Entity} {Reason}, removing {Deployable} from ability {AbilityId}", this, reason, deployable, deployable.AbilitySrcId);
             Shard.EntityMan.Remove(deployable);
         }
     }
@@ -1019,10 +1039,17 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     public void ApplyLoadout(CharacterLoadout loadout)
     {
         uint previousChassisId = CurrentLoadout?.ChassisID ?? 0u;
-        if (CurrentLoadout != null && previousChassisId != 0 && previousChassisId != loadout.ChassisID)
+        var frameAbilities = FrameAbilities(loadout);
+        if (previousChassisId != 0 && previousChassisId != loadout.ChassisID)
         {
-            RemoveBattleframeDeployables(CurrentLoadout);
+            RemoveAbilityDeployables(_appliedFrameAbilities, $"switched battleframe from {previousChassisId}");
         }
+        else
+        {
+            RemoveAbilityDeployables(_appliedFrameAbilities.Except(frameAbilities), "unslotted the ability");
+        }
+
+        _appliedFrameAbilities = frameAbilities;
 
         Shard.Admin.ApplyEquipmentOverrides(Player, loadout);
         if (!IsNpc)
@@ -1266,6 +1293,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
             DamageResponse = battleframeRecord.DamageResponse;
         }
 
+        var equipment = EquipmentSignature(loadout);
         if (previousChassisId != 0 && previousChassisId != loadout.ChassisID)
         {
             if (IsPlayerControlled)
@@ -1278,6 +1306,14 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
                 ActivateDefaultAbilities(includeMonster: false, includeBattleframe: true);
             }
         }
+        else if (previousChassisId != 0 && _appliedEquipment != null && _appliedEquipment != equipment)
+        {
+            Logger.Debug("{Entity} equipment changed on chassis {ChassisId}, re-running default and weapon module abilities", this, loadout.ChassisID);
+            ResetDefaultAbilities(includeMonster: false);
+            ActivateDefaultAbilities(includeMonster: false, includeBattleframe: true);
+        }
+
+        _appliedEquipment = equipment;
 
         RefreshEnergyParams();
 
