@@ -9,7 +9,8 @@ namespace Shared.Collision.Cache;
 
 public static class ChunkCache
 {
-    private const int _formatVersion = 2;
+    public const int FormatVersion = 2;
+
     private static readonly byte[] _magic = "PCCK"u8.ToArray();
     private static readonly ILogger _logger = Log.ForContext(typeof(ChunkCache));
 
@@ -28,7 +29,7 @@ public static class ChunkCache
         using var writer = new BinaryWriter(fs);
 
         writer.Write(_magic);
-        writer.Write(_formatVersion);
+        writer.Write(FormatVersion);
 
         // Convex hulls are stored as SIMD bundles, so the cache only fits machines with the same vector width
         writer.Write(Vector<float>.Count);
@@ -79,9 +80,9 @@ public static class ChunkCache
             }
 
             var version = reader.ReadInt32();
-            if (version != _formatVersion)
+            if (version != FormatVersion)
             {
-                _logger.Information("ChunkCache: Version mismatch (expected {_formatVersion}, got {version}).", _formatVersion, version);
+                _logger.Information("ChunkCache: Version mismatch (expected {FormatVersion}, got {version}).", FormatVersion, version);
                 return false;
             }
 
