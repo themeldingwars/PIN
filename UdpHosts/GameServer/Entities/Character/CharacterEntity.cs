@@ -47,6 +47,8 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     public const byte DefaultLevel = 1;
     public const uint DefaultEliteLevel = 0;
     public const uint TeleportLeadMs = 400;
+    public const byte VendorTerminalType = 7;
+    private const ulong ReopenTerminalDelayMs = 100;
     private const int _maxMovementSamples = 32; // ~1.6s at 20 samples/s
     private const int _maxAimSamples = 8; // aim samples only arrive while firing, so a short history is enough
     private const int _maxExtrapolationMs = 100; // How far to predict beyond the newest sample
@@ -1811,6 +1813,24 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         }
     }
 
+    public void OpenVendor(uint vendorId, ulong terminalEntityId)
+    {
+        var terminal = new AuthorizedTerminalData { TerminalType = VendorTerminalType, TerminalId = vendorId, TerminalEntityId = terminalEntityId };
+        if (!AuthorizedTerminal.Equals(terminal))
+        {
+            SetAuthorizedTerminal(terminal);
+            return;
+        }
+
+        SetAuthorizedTerminal(new AuthorizedTerminalData());
+        Shard.Post(() => SetAuthorizedTerminal(terminal), ReopenTerminalDelayMs);
+    }
+
+    public void SetDisplayName(string name)
+    {
+        SetStaticInfo(StaticInfo with { DisplayName = name, NameLocalizationId = 0 });
+    }
+
     public void OpenLeaderboard(uint leaderboardId)
     {
         SetAuthorizedTerminal(new AuthorizedTerminalData { TerminalId = leaderboardId, TerminalType = 14, TerminalEntityId = 0 });
@@ -2647,6 +2667,16 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     public void SetTinyObject(uint index, TinyObjectData data)
     {
         SetIndexOfArrayProperty(Character_TinyObjectView, "TinyObjects", index, data);
+    }
+
+    public override bool IsInteractable()
+    {
+        return Interaction != null && Interaction.Type != 0 && IsAlive;
+    }
+
+    public override bool CanBeInteractedBy(IEntity other)
+    {
+        return IsInteractable();
     }
 
     public void SetInteractionTarget(IEntity target)

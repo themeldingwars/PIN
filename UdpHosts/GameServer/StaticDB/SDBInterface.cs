@@ -688,6 +688,7 @@ public class SDBInterface
 
     // dbitems
     public static RootItem GetRootItem(uint id) => _rootItem.GetValueOrDefault(id);
+    public static IEnumerable<RootItem> GetAllRootItems() => _rootItem.Values;
     public static AbilityModule GetAbilityModule(uint id) => _abilityModule.GetValueOrDefault(id);
     public static Battleframe GetBattleframe(uint id) => _battleframe.GetValueOrDefault(id);
     public static ItemModule GetItemModule(uint id) => _itemModule.GetValueOrDefault(id);

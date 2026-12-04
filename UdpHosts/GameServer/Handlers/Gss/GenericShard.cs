@@ -121,6 +121,16 @@ public static class GenericShard
     [MessageID(GssMessage.VendorProductRequest)]
     public static void VendorProductRequest(NetworkClient client, IShard shard, IPlayer player, ulong entityId, GamePacket packet)
     {
+        var request = packet.Unpack<VendorProductRequest>();
+        var response = Systems.Vendors.VendorCatalog.BuildResponse(request.TerminalId);
+        if (response == null)
+        {
+            _logger.Information("VendorProductRequest for vendor {VendorId}, which PIN has no products for", request.TerminalId);
+            return;
+        }
+
+        _logger.Information("VendorProductRequest for vendor {VendorId}: sending {Count} products", request.TerminalId, response.Products.Length);
+        client.NetChannels[ChannelType.ReliableGss].SendMessage(response, shard.InstanceId);
     }
 
     private static void HandleProximity(IShard shard, EntityId source, uint commandId, EntityId[] targets, uint time, bool local)

@@ -70,6 +70,11 @@ public class EndInteractionCommand : ICommand
             character.OpenLeaderboard(interactionEntity.Interaction.LeaderboardId);
         }
 
+        if (interactionEntity.Interaction.VendorId != 0 && character.IsPlayerControlled)
+        {
+            character.OpenVendor(interactionEntity.Interaction.VendorId, interactionEntity.AeroEntityId.Backing);
+        }
+
         var abilityId = interactionEntity.Interaction.CompletedAbilityId;
         if (abilityId != 0)
         {

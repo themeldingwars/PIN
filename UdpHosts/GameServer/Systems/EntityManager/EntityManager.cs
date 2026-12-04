@@ -453,6 +453,26 @@ public class EntityManager
             bool patrolTest = false;
             bool wanderTest = false;
             bool jukeTest = true;
+            bool vendorTest = true;
+
+            if (vendorTest)
+            {
+                uint[] experts = [3000, 3009, 3002, 3007, 3003, 3010, 3004, 3012, 3005, 3011];
+                for (var i = 0; i < experts.Length; i++)
+                {
+                    var vendorId = SDBInterface.GetMonster(experts[i])?.VendorId ?? 0;
+                    var vendor = SpawnCharacter(experts[i], new Vector3(-13.5f + (i * 3f), -20f, 0f), orientation: Quaternion.Identity);
+                    vendor.Interaction = new InteractionComponent { Type = InteractionType.Vendor, VendorId = vendorId };
+                    if (Vendors.VendorCatalog.TryGetTitle(vendorId, out var vendorTitle))
+                    {
+                        vendor.SetDisplayName(vendorTitle);
+                    }
+                    if (vendor.NpcMovement is { } vendorMovement)
+                    {
+                        vendorMovement.Passive = true;
+                    }
+                }
+            }
 
             if (jukeTest)
             {

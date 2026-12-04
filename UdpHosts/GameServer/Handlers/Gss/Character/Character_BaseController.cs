@@ -6,6 +6,7 @@ using AeroMessages.GSS;
 using AeroMessages.GSS.Character;
 using AeroMessages.GSS.Character.Command;
 using AeroMessages.GSS.Character.Event;
+using AeroMessages.GSS.Generic;
 using GameServer.Data;
 using GameServer.Entities;
 using GameServer.Entities.Carryable;
@@ -48,6 +49,36 @@ public static class Character_BaseController
     public static void RevertAllEliteLevelsUpgrades(NetworkClient client, IShard shard, IPlayer player, ulong entityId, GamePacket packet)
     {
         shard.Progression.Elite.Revert((INetworkPlayer)client);
+    }
+
+    [MessageID(GssCharacterCommand.VendorPurchaseRequest)]
+    public static void VendorPurchaseRequest(NetworkClient client, IShard shard, IPlayer player, ulong entityId, GamePacket packet)
+    {
+        var request = packet.Unpack<VendorPurchaseRequest>();
+        var code = string.Empty;
+        uint vendorId = 0;
+        if (!Systems.Vendors.VendorCatalog.TryGetOffer(request.ProductID, out var offer) || offer.PriceGuid != request.PriceID)
+        {
+            code = "ERR_INVALID_PRODUCT";
+        }
+        else
+        {
+            vendorId = offer.VendorId;
+            if (!player.Inventory.ConsumeResource(offer.CurrencySdbId, offer.Amount))
+            {
+                code = "ERR_INSUFFICIENT_FUNDS";
+            }
+            else if (player.Inventory.CreateItem(offer.ItemSdbId) == 0)
+            {
+                player.Inventory.AddResource(offer.CurrencySdbId, offer.Amount);
+                code = "ERR_UNKNOWN";
+            }
+        }
+
+        _logger.Information("VendorPurchaseRequest from {CharacterId:X}: product {ProductId} price {PriceId} -> item {ItemSdbId} {Result}", player.CharacterId, request.ProductID, request.PriceID, offer.ItemSdbId, code.Length == 0 ? "bought" : code);
+        client.NetChannels[ChannelType.ReliableGss].SendMessage(
+            new VendorPurchaseResponse { Success = (byte)(code.Length == 0 ? 1 : 0), ProductId = request.ProductID, PriceId = request.PriceID, VendorId = vendorId, Code = code },
+            shard.InstanceId);
     }
 
     [MessageID(GssCharacterCommand.RequestSelfRevive)]
