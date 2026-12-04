@@ -73,6 +73,11 @@ public class CharacterLifecycleService
         TransitionToBleedout(character);
     }
 
+    public void OnDeathImmunityEnded(CharacterEntity character)
+    {
+        CheckHealthAtZero(character);
+    }
+
     public void ForceDeath(CharacterEntity character)
     {
         character.SetCurrentHealth(0);
@@ -145,6 +150,16 @@ public class CharacterLifecycleService
             return;
         }
 
+        CheckHealthAtZero(character, evt.Source);
+    }
+
+    private void CheckHealthAtZero(CharacterEntity character, IEntity source = null)
+    {
+        if (character.HasCombatFlag(CombatFlag.ImmuneDeath))
+        {
+            return;
+        }
+
         if (character.CurrentHealth <= 0)
         {
             if (_rules.BleedoutEnabled && _rules.CanBleedout(character))
@@ -153,7 +168,7 @@ public class CharacterLifecycleService
             }
             else
             {
-                TransitionToDead(character, evt.Source);
+                TransitionToDead(character, source);
             }
         }
     }

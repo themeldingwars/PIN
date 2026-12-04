@@ -373,7 +373,8 @@ public sealed class NpcBehaviorSystem
         var range = WeaponRange(npc);
 
         // The LOS raycast is done once per tick by the caller and passed in (also consumed by the movement system).
-        var inRange = (range >= _rangedWeaponMinRange || (combat.Style == BehaviorStyle.Ranged && range > 0f)) && dist <= range && los;
+        var inRange = (range >= _rangedWeaponMinRange || (combat.Style == BehaviorStyle.Ranged && range > 0f)) && dist <= range && los
+            && !npc.HasCombatFlag(CombatFlag.RestrictWeapon);
         var details = npc.GetActiveWeaponDetails();
         if (!combat.Cadence.SinglePress)
         {
@@ -484,7 +485,7 @@ public sealed class NpcBehaviorSystem
     // cooldown is spent whether or not the chance roll succeeds, so a failed roll just skips this cycle.
     private void RunAbilityTimers(CharacterEntity npc, ResolvedBehavior combat, CharacterEntity target, float combatDist, float dist, float dt, bool los)
     {
-        if (combat.Abilities.Count == 0)
+        if (combat.Abilities.Count == 0 || npc.HasCombatFlag(CombatFlag.RestrictAbilities))
         {
             return;
         }

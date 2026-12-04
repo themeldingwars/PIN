@@ -299,6 +299,13 @@ public static class Character_CombatController
         var character = player.CharacterEntity;
         uint abilityId = ResolveAbilityIdBySlot(character, abilitySlot);
 
+        if (abilityId != 0 && abilitySlot <= 3 && character.HasCombatFlag(CombatFlag.RestrictAbilities))
+        {
+            _logger.Debug("[ActivateAbility] slot={Slot} ability={AbilityId} refused, abilities are restricted", abilitySlot, abilityId);
+            character.SendAbilityFailed(abilityId, 0);
+            return;
+        }
+
         if (abilityId != 0)
         {
             if (abilitySlot <= 2)

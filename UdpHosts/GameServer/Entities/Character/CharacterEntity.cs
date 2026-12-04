@@ -720,6 +720,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
 
         ResetDefaultAbilities(includeMonster: false);
         Shard.Abilities.RemoveAllActiveEffects(this);
+        ClearCombatFlags();
         _abilityInputs.Clear();
         Shard.WeaponSim.ResetAmmoState(this);
 
@@ -1924,8 +1925,15 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
 
     public void SetCombatFlags(CombatFlagsData value)
     {
-        Character_CombatController.CombatFlagsProp = value;
-        Character_CombatView.CombatFlagsProp = value;
+        if (Character_CombatController != null)
+        {
+            Character_CombatController.CombatFlagsProp = value;
+        }
+
+        if (Character_CombatView != null)
+        {
+            Character_CombatView.CombatFlagsProp = value;
+        }
     }
 
     public bool EquipItemByGUID(int loadoutId, LoadoutSlotType slot, ulong guid, uint configId)

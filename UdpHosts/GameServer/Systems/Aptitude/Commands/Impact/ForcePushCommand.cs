@@ -57,7 +57,7 @@ public class ForcePushCommand : Command, ICommand
 
         foreach (IAptitudeTarget target in context.Targets)
         {
-            if (target is not CharacterEntity character)
+            if (target is not CharacterEntity character || character.HasCombatFlag(CombatFlag.ImmunePhysics))
             {
                 continue;
             }

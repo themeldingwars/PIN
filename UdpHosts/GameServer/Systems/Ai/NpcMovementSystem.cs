@@ -205,6 +205,17 @@ public sealed class NpcMovementSystem
                 comp.Walk = false;
             }
 
+            if (npc.HasCombatFlag(CombatFlag.RestrictSprint))
+            {
+                comp.Walk = true;
+            }
+
+            if (comp.IsMoving && npc.HasCombatFlag(CombatFlag.RestrictMovement | CombatFlag.KnockDown))
+            {
+                npc.Velocity = Vector3.Zero;
+                StopNpc(npc, comp);
+            }
+
             SyncCrowdAgent(npc, comp);
 
             if (comp.IsMoving)
