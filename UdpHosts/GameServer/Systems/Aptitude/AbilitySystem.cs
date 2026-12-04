@@ -181,6 +181,21 @@ public class AbilitySystem
         };
     }
 
+    public static float ConsumingRegistryOp(Context context, float value, Operand op)
+    {
+        var result = RegistryOp(context.Register, value, op);
+        ConsumeRegister(context, op);
+        return result;
+    }
+
+    public static void ConsumeRegister(Context context, Operand op)
+    {
+        if (op is Operand.ADD_ALT or Operand.MULTIPLY_ALT && context.RegisterStack.TryPop(out var popped))
+        {
+            context.Register = popped;
+        }
+    }
+
     public static float RegistryOp(float first, float second, Operand op)
     {
         if (float.IsNaN(first))

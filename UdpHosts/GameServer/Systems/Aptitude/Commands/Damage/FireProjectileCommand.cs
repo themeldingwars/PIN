@@ -30,9 +30,8 @@ public class FireProjectileCommand : Command, ICommand
             return;
         }
 
-        // TODO: Special handling of the register here
-        float damage = AbilitySystem.RegistryOp(context.Register, Params.Damage, (Operand)Params.DamageRegop);
-        float range = AbilitySystem.RegistryOp(context.Register, Params.Range, (Operand)Params.RangeRegop);
+        float damage = AbilitySystem.ConsumingRegistryOp(context, Params.Damage, (Operand)Params.DamageRegop);
+        float range = AbilitySystem.ConsumingRegistryOp(context, Params.Range, (Operand)Params.RangeRegop);
 
         character.Shard.WeaponSim.QueueAbilityProjectile(character, new PendingAbilityProjectile
         {

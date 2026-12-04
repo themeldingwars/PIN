@@ -1,3 +1,4 @@
+using GameServer.Enums;
 using GameServer.StaticDB.Records.apt;
 
 namespace GameServer.Systems.Aptitude.Commands.Register;
@@ -14,11 +15,14 @@ public class PopRegisterCommand : Command, ICommand
 
     public override void Execute(Context context, ref CommandResult result)
     {
-        context.Register = context.FormerRegister;
-        context.FormerRegister = 0;
+        if (!context.RegisterStack.TryPop(out var value))
+        {
+            result.SetFail(StatusCode.Error);
+            return;
+        }
 
+        context.Register = AbilitySystem.RegistryOp(context.Register, value, (Operand)Params.Regop);
         result.SetPass();
-        return;
     }
 
     public override void Reset(Context context)

@@ -25,7 +25,7 @@ public static class CooldownInfliction
 
     public static BaseAptitudeEntity Owner(Context context) => (context.Self ?? context.Initiator) as BaseAptitudeEntity;
 
-    public static void Inflict(Context context, in Spec spec, string source)
+    public static void Inflict(Context context, in Spec spec, string source, bool consumeRegisters = false)
     {
         if (Owner(context) is not { } owner)
         {
@@ -36,8 +36,22 @@ public static class CooldownInfliction
         var abilityId = context.AbilityId;
         var local = Scaled(context, spec.LocalCooldown, spec.DurationRegop);
         var category = Scaled(context, spec.CategoryCooldown, spec.DurationRegop);
+        if (consumeRegisters)
+        {
+            AbilitySystem.ConsumeRegister(context, (Operand)spec.DurationRegop);
+        }
+
         var localPrecool = (int)Scaled(context, spec.LocalPrecool, spec.PrecoolRegop);
+        if (consumeRegisters)
+        {
+            AbilitySystem.ConsumeRegister(context, (Operand)spec.PrecoolRegop);
+        }
+
         var categoryPrecool = (int)Scaled(context, spec.CategoryPrecool, spec.CategoryPrecoolRegop);
+        if (consumeRegisters)
+        {
+            AbilitySystem.ConsumeRegister(context, (Operand)spec.CategoryPrecoolRegop);
+        }
 
         var mainSlot = owner is CharacterEntity character ? character.MainAbilitySlotOf(abilityId) : -1;
         var flags = (byte)((spec.PreventReset ? CooldownFlags.PreventReset : 0) | (spec.MainSlot || mainSlot >= 0 ? CooldownFlags.MainSlot : 0));

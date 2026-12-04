@@ -34,7 +34,7 @@ public class InflictDamageCommand : Command, ICommand
             return;
         }
 
-        int amount = (int)AbilitySystem.RegistryOp(context.Register, Params.Damagepoints, (Operand)Params.DamagepointsRegop);
+        int amount = (int)AbilitySystem.ConsumingRegistryOp(context, Params.Damagepoints, (Operand)Params.DamagepointsRegop);
 
         if (Params.Weapondamage == 1)
         {

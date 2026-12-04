@@ -30,7 +30,8 @@ public class InflictCooldownCommand : Command, ICommand
                 Params.CategoryPrecoolRegop,
                 Params.PreventReset == 1,
                 Params.MainSlot == 1),
-            $"inflictCooldown {Params.Id}");
+            $"inflictCooldown {Params.Id}",
+            consumeRegisters: true);
 
         if (CooldownInfliction.Owner(context) is CharacterEntity { IsPlayerControlled: true } character)
         {

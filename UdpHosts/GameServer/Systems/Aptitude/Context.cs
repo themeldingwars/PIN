@@ -11,6 +11,8 @@ namespace GameServer.Systems.Aptitude;
 
 public class Context
 {
+    public const float DefaultRegister = -1f;
+
     public Context(IShard shard, IAptitudeTarget initiator, IAptitudeTarget self = null)
     {
         Shard = shard;
@@ -37,8 +39,8 @@ public class Context
     public AptitudeTargets Targets { get; set; }
     public AptitudeTargets FormerTargets { get; set; }
     public Stack<AptitudeTargets> TargetStack { get; set; } = new();
-    public float Register { get; set; }
-    public float FormerRegister { get; set; }
+    public float Register { get; set; } = DefaultRegister;
+    public Stack<float> RegisterStack { get; } = new();
     public int Bonus { get; set; }
 
     public NamedVar ContextNamedVars { get; }

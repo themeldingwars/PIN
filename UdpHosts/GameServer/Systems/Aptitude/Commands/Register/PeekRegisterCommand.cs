@@ -15,18 +15,14 @@ public class PeekRegisterCommand : Command, ICommand
 
     public override void Execute(Context context, ref CommandResult result)
     {
-        context.Register = AbilitySystem.RegistryOp(context.Register, context.FormerRegister, (Operand)Params.Regop);
-
-        if (context.Register != 0)
+        if (!context.RegisterStack.TryPeek(out var value))
         {
-            result.SetPass();
-        }
-        else
-        {
-            result.SetFail();
+            result.SetFail(StatusCode.Error);
+            return;
         }
 
-        return;
+        context.Register = AbilitySystem.RegistryOp(context.Register, value, (Operand)Params.Regop);
+        result.SetPass();
     }
 
     public override void Reset(Context context)
