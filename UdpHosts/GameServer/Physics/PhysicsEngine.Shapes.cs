@@ -73,16 +73,19 @@ public partial class PhysicsEngine
                     {
                         var bodyPose = body.Pose;
                         bodyPose.Position *= scale;
-                        builder.AddForKinematic(body.Shape, bodyPose, 1);
-                        result.Add(childIndex++, new ActivePoseShapeData()
+                        foreach (var convex in ConvexChildren(body.Shape, poseDef.Name, name))
                         {
-                            DamageMod = shapeDef.DamageMod,
-                            HitTagType = shapeDef.HitTagType,
-                            Material = shapeDef.Material,
-                            Name = shapeDef.Name,
-                            ShapeFlags = shapeDef.Flags,
-                            ShapeId = body.Shape,
-                        });
+                            builder.AddForKinematic(convex, bodyPose, 1);
+                            result.Add(childIndex++, new ActivePoseShapeData()
+                            {
+                                DamageMod = shapeDef.DamageMod,
+                                HitTagType = shapeDef.HitTagType,
+                                Material = shapeDef.Material,
+                                Name = shapeDef.Name,
+                                ShapeFlags = shapeDef.Flags,
+                                ShapeId = convex,
+                            });
+                        }
                     }
                 }
 
@@ -120,18 +123,19 @@ public partial class PhysicsEngine
                     var stat = statics[i];
                     var statPose = stat.Pose;
                     statPose.Position += shapeDef.Origin * scale; // NOTE: Not sure if hkx shapes in .pose files can reference a rotation?
-                    var statShapeId = stat.Shape;
-
-                    builder.AddForKinematic(statShapeId, statPose, 1);
-                    result.Add(childIndex++, new ActivePoseShapeData()
+                    foreach (var statShapeId in ConvexChildren(stat.Shape, poseDef.Name, name))
                     {
-                        DamageMod = shapeDef.DamageMod,
-                        HitTagType = shapeDef.HitTagType,
-                        Material = shapeDef.Material,
-                        Name = shapeDef.Name,
-                        ShapeFlags = shapeDef.Flags,
-                        ShapeId = statShapeId,
-                    });
+                        builder.AddForKinematic(statShapeId, statPose, 1);
+                        result.Add(childIndex++, new ActivePoseShapeData()
+                        {
+                            DamageMod = shapeDef.DamageMod,
+                            HitTagType = shapeDef.HitTagType,
+                            Material = shapeDef.Material,
+                            Name = shapeDef.Name,
+                            ShapeFlags = shapeDef.Flags,
+                            ShapeId = statShapeId,
+                        });
+                    }
                 }
             }
             else
@@ -208,6 +212,39 @@ public partial class PhysicsEngine
         };
 
         return (entry, result);
+    }
+
+    private List<TypedIndex> ConvexChildren(TypedIndex shape, string poseName, string shapeName)
+    {
+        if (shape.Type != Mesh.Id)
+        {
+            if (shape.Type == Compound.Id || shape.Type == BigCompound.Id)
+            {
+                _logger.Warning("Pose {PoseFileName} - {ShapeName} has a compound child shape, which a pose compound cannot hold; skipping it", poseName, shapeName);
+                return [];
+            }
+
+            return [shape];
+        }
+
+        ref var mesh = ref Simulation.Shapes.GetShape<Mesh>(shape.Index);
+        var triangles = new List<TypedIndex>(mesh.Triangles.Length);
+        for (int i = 0; i < mesh.Triangles.Length; i++)
+        {
+            ref var source = ref mesh.Triangles[i];
+            var a = source.A * mesh.Scale;
+            var b = source.B * mesh.Scale;
+            var c = source.C * mesh.Scale;
+            if (BepuData.IsDegenerate(a, b, c))
+            {
+                continue;
+            }
+
+            triangles.Add(Simulation.Shapes.Add(new Triangle(a, b, c)));
+        }
+
+        _logger.Debug("Pose {PoseFileName} - {ShapeName} mesh child split into {Count} triangles", poseName, shapeName, triangles.Count);
+        return triangles;
     }
 
     public TypedIndex GetAssetShape(uint assetId, Vector3 offset, float scale = 1f)
