@@ -26,6 +26,9 @@ namespace GameServer.Handlers.Gss.Character;
 [Typecode(GssCharacterView.BaseController)]
 public static class Character_BaseController
 {
+    private const uint SelfReviveCurrencySdbId = 30101;
+    private const uint SelfReviveCost = 250;
+
     private static readonly ILogger _logger = Log.ForContext(typeof(Character_BaseController));
 
     [MessageID(GssCharacterCommand.SelectEliteLevelsAward)]
@@ -45,6 +48,31 @@ public static class Character_BaseController
     public static void RevertAllEliteLevelsUpgrades(NetworkClient client, IShard shard, IPlayer player, ulong entityId, GamePacket packet)
     {
         shard.Progression.Elite.Revert((INetworkPlayer)client);
+    }
+
+    [MessageID(GssCharacterCommand.RequestSelfRevive)]
+    public static void RequestSelfRevive(NetworkClient client, IShard shard, IPlayer player, ulong entityId, GamePacket packet)
+    {
+        var character = player.CharacterEntity;
+        var revived = false;
+        if (character == null || shard.CharacterLifecycle.GetState(character) != Systems.CharacterLifecycle.CharacterLifecycleState.Bleedout)
+        {
+            _logger.Information("RequestSelfRevive from {CharacterId:X} refused: not in bleedout", player.CharacterId);
+        }
+        else if (!player.Inventory.ConsumeResource(SelfReviveCurrencySdbId, SelfReviveCost))
+        {
+            _logger.Information("RequestSelfRevive from {CharacterId:X} refused: {Credits} credits, needs {Cost}", player.CharacterId, player.Inventory.GetResourceQuantity(SelfReviveCurrencySdbId), SelfReviveCost);
+        }
+        else
+        {
+            revived = shard.CharacterLifecycle.TryRevive(character, fullHealth: true);
+            if (!revived)
+            {
+                player.Inventory.AddResource(SelfReviveCurrencySdbId, SelfReviveCost);
+            }
+        }
+
+        client.NetChannels[ChannelType.ReliableGss].SendMessage(new SelfReviveResponse { Success = (sbyte)(revived ? 1 : 0) }, entityId);
     }
 
     [MessageID(GssCharacterCommand.RequestTransfer)]
