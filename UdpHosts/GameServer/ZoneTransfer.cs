@@ -7,6 +7,7 @@ using GameServer.GRPC;
 using GameServer.Protocol;
 using GameServer.Test;
 using Serilog;
+using Serilog.Events;
 
 namespace GameServer;
 
@@ -123,7 +124,7 @@ public static class ZoneTransfer
         }
         catch (Exception e)
         {
-            _logger.Error(e, "Couldn't transfer {CharacterId:X} to zone {ZoneId}", player.CharacterId, zone.ID);
+            GRPCService.LogFailure(_logger, LogEventLevel.Error, e, "Couldn't transfer {CharacterId:X} to zone {ZoneId}", player.CharacterId, zone.ID);
             player.SendDebugChat($"Transfer to {zone.Name} failed");
         }
         finally

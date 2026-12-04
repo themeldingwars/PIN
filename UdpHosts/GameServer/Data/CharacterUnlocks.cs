@@ -8,6 +8,7 @@ using GameServer.GRPC;
 using GameServer.Protocol;
 using GameServer.StaticDB;
 using Serilog;
+using Serilog.Events;
 using GrpcUnlocksResponse = GrpcGameServerAPIClient.CharacterUnlocksResponse;
 
 namespace GameServer.Data;
@@ -131,7 +132,7 @@ public class CharacterUnlocks
         }
         catch (Exception e)
         {
-            _logger.Warning(e, "Could not refresh the unlocks of {CharacterId:X16} over GRPC", _characterGuid);
+            GRPCService.LogFailure(_logger, LogEventLevel.Warning, e, "Could not refresh the unlocks of {CharacterId:X16} over GRPC", _characterGuid);
         }
     }
 

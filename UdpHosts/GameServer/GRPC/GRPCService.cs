@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using GameServer.GRPC.EventHandlers;
@@ -8,6 +9,7 @@ using Grpc.Core;
 using Grpc.Net.Client;
 using GrpcGameServerAPIClient;
 using Serilog;
+using Serilog.Events;
 
 namespace GameServer.GRPC;
 
@@ -22,8 +24,11 @@ public static class GRPCService
     private static GameServerAPI.GameServerAPIClient _client;
     private static AsyncDuplexStreamingCall<Command, Event> _stream;
 
+    public static string Address { get; private set; }
+
     public static void Init(string address)
     {
+        Address = address;
         _channel = GrpcChannel.ForAddress(address);
         _client = new GameServerAPI.GameServerAPIClient(_channel);
     }
@@ -31,6 +36,31 @@ public static class GRPCService
     public static bool IsAvailable()
     {
         return _channel.State == ConnectivityState.Ready;
+    }
+
+    public static Task ConnectAsync(CancellationToken ct) => _channel.ConnectAsync(ct);
+
+    public static string DescribeFailure(Exception e) => e switch
+    {
+        RpcException { StatusCode: StatusCode.Unavailable } rpc => $"RIN's InternalAPI is unreachable ({rpc.Status.Detail})",
+        RpcException { StatusCode: StatusCode.Cancelled } => "the call was cancelled",
+        RpcException { StatusCode: StatusCode.DeadlineExceeded } => "RIN's InternalAPI did not answer in time",
+        RpcException { StatusCode: StatusCode.Unimplemented } => "RIN's InternalAPI does not have this call, it may be an older build",
+        RpcException { StatusCode: StatusCode.Unknown or StatusCode.Internal } rpc => $"RIN's InternalAPI failed the call ({rpc.Status.Detail}), its log has the details",
+        IOException io => $"the connection to RIN's InternalAPI broke ({io.Message})",
+        _ => null,
+    };
+
+    public static void LogFailure(ILogger logger, LogEventLevel level, Exception e, string messageTemplate, params object[] propertyValues)
+    {
+        if (DescribeFailure(e) is { } reason)
+        {
+            logger.Write(level, messageTemplate + ": {Reason}", [.. propertyValues, reason]);
+        }
+        else
+        {
+            logger.Write(level, e, messageTemplate, propertyValues);
+        }
     }
 
     public static async Task<LoginAuthorizationResponse> AuthorizeLoginAsync(byte[] ticket, ulong characterGuid)
@@ -155,7 +185,7 @@ public static class GRPCService
         {
             // A database error on the RIN side tears the whole stream down. ListenAsync reconnects, so only this
             // command is lost and the next one goes over the new stream.
-            _logger.Warning(e, "Failed to send GRPC command {Command}", command.SubtypeCase);
+            LogFailure(_logger, LogEventLevel.Warning, e, "Failed to send GRPC command {Command}", command.SubtypeCase);
         }
         finally
         {

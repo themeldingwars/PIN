@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using GrpcGameServerAPIClient;
 using Serilog;
+using Serilog.Events;
 
 namespace GameServer.GRPC.EventHandlers;
 
@@ -72,7 +73,7 @@ public static class WalletEventHandler
         }
         catch (Exception ex)
         {
-            _logger.Warning(ex, "Couldn't claim the deliveries of {CharacterGuid:X16}, they wait for the next claim", characterGuid);
+            GRPCService.LogFailure(_logger, LogEventLevel.Warning, ex, "Couldn't claim the deliveries of {CharacterGuid:X16}, they wait for the next claim", characterGuid);
             return;
         }
 
@@ -114,13 +115,15 @@ public static class WalletEventHandler
             }
             catch (Exception ex) when (attempt < _settleRetryDelays.Length)
             {
-                _logger.Warning(ex, "Couldn't settle charge {Kind}/{Id} of {CharacterGuid:X16}, trying again", charge.Kind, charge.Id, charge.CharacterGuid);
+                GRPCService.LogFailure(_logger, LogEventLevel.Warning, ex, "Couldn't settle charge {Kind}/{Id} of {CharacterGuid:X16}, trying again", charge.Kind, charge.Id, charge.CharacterGuid);
                 await Task.Delay(_settleRetryDelays[attempt]);
             }
             catch (Exception ex)
             {
                 // RIN may have settled it and only the answer got lost, so giving the payment back here could pay twice
-                _logger.Error(
+                GRPCService.LogFailure(
+                    _logger,
+                    LogEventLevel.Error,
                     ex,
                     "Gave up settling charge {Kind}/{Id} of {CharacterGuid:X16}: {Quantity} of {SdbId}, paid {Paid}. A paid charge RIN never settled has to be given back by hand",
                     charge.Kind,

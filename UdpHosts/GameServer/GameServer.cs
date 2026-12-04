@@ -12,6 +12,7 @@ using GameServer.StaticDB;
 using GameServer.Systems.Content;
 using GameServer.Test;
 using Serilog;
+using Serilog.Events;
 using Shared.Content.Spawns;
 using Shared.Content.Zones;
 using Shared.Udp;
@@ -303,22 +304,33 @@ internal class GameServer : PacketServer, IShardManager
 
     private async Task ListenGrpcAsync(CancellationToken ct)
     {
+        var logger = Logger.ForContext(typeof(GRPCService));
+
         while (!ct.IsCancellationRequested)
         {
             try
             {
+                var connect = GRPCService.ConnectAsync(ct);
+                if (await Task.WhenAny(connect, Task.Delay(TimeSpan.FromSeconds(2), ct)) != connect)
+                {
+                    logger.Warning("Waiting for RIN's InternalAPI at {Address}", GRPCService.Address);
+                }
+
+                await connect;
+                logger.Information("Connected to RIN's InternalAPI at {Address}", GRPCService.Address);
+
                 await GRPCService.ListenAsync(this, ct);
 
-                // RIN tears the stream down when a command hits a database error, which ends the read without throwing
-                Logger.ForContext(typeof(GRPCService)).Warning("GRPC stream closed, reconnecting in 30 seconds");
+                // RIN ends the stream when it shuts down, and when a command hits a database error
+                logger.Warning("RIN's InternalAPI closed the GRPC stream, reconnecting in 30 seconds");
             }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            catch (Exception) when (ct.IsCancellationRequested)
             {
                 break;
             }
             catch (Exception e)
             {
-                Logger.ForContext(typeof(GRPCService)).Error(e, "Failed to establish GRPC stream, retrying in 30 seconds");
+                GRPCService.LogFailure(logger, LogEventLevel.Warning, e, "Lost the GRPC stream to RIN, reconnecting in 30 seconds");
             }
 
             try
@@ -330,5 +342,7 @@ internal class GameServer : PacketServer, IShardManager
                 break;
             }
         }
+
+        logger.Information("Closed the GRPC stream to RIN");
     }
 }

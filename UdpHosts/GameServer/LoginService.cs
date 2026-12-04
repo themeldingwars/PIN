@@ -11,6 +11,7 @@ using GameServer.Systems.CharacterCreation;
 using GameServer.Test;
 using GrpcGameServerAPIClient;
 using Serilog;
+using Serilog.Events;
 
 namespace GameServer;
 
@@ -183,9 +184,9 @@ public static class LoginService
         {
             auth = await GRPCService.AuthorizeLoginAsync(ticket, characterId);
         }
-        catch
+        catch (Exception e)
         {
-            _logger.Error("Could not ask RIN to authorize the login of character {CharacterId:X16}", characterId);
+            GRPCService.LogFailure(_logger, LogEventLevel.Error, e, "Could not ask RIN to authorize the login of character {CharacterId:X16}", characterId);
             return ("RIN could not be reached to authorize the login", 0);
         }
 
@@ -279,9 +280,9 @@ public static class LoginService
         {
             return (await fetch(), false);
         }
-        catch
+        catch (Exception e)
         {
-            _logger.ForContext(typeof(GRPCService)).Warning("Could not get the {What} over GRPC", what);
+            GRPCService.LogFailure(_logger.ForContext(typeof(GRPCService)), LogEventLevel.Warning, e, "Could not get the {What} over GRPC", what);
             return (null, true);
         }
     }

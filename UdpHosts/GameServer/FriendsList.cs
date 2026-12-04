@@ -14,6 +14,7 @@ using GameServer.GRPC;
 using GameServer.Protocol;
 using GrpcGameServerAPIClient;
 using Serilog;
+using Serilog.Events;
 using AltType = AeroMessages.GSS.ChatMessageAlternateData.ChatMessageAlternateType;
 using UpdateFriendStatus = AeroMessages.GSS.Character.Command.UpdateFriendStatus;
 
@@ -294,7 +295,7 @@ public static class FriendsList
         }
         catch (Exception e)
         {
-            _logger.Error(e, "Couldn't {Action} friend {Name} for {CharacterId:X}", action, name, player.CharacterId);
+            GRPCService.LogFailure(_logger, LogEventLevel.Error, e, "Couldn't {Action} friend {Name} for {CharacterId:X}", action, name, player.CharacterId);
             Post(player, () => SendFailed(player, name, StatusError));
             return;
         }
@@ -369,7 +370,7 @@ public static class FriendsList
         }
         catch (Exception e)
         {
-            _logger.Warning(e, "Could not fetch the friends list of {CharacterGuid:X} over GRPC", characterGuid);
+            GRPCService.LogFailure(_logger, LogEventLevel.Warning, e, "Could not fetch the friends list of {CharacterGuid:X} over GRPC", characterGuid);
             return null;
         }
     }
