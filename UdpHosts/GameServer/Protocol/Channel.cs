@@ -66,6 +66,8 @@ public class Channel
     private readonly List<(ulong WireId, byte[][] Frames)> _heldBack = [];
     private readonly Dictionary<ulong, ushort> _heldBackRefIds = [];
 
+    private ushort _lastUnreliableSequence;
+
     private Channel(ChannelType channelType, bool isSequenced, bool isReliable, bool isGSS, INetworkClient networkClient, ILogger logger, GssVersion gssProtocolVersion, MatrixVersion matrixProtocolVersion)
     {
         Type = channelType;
@@ -85,6 +87,7 @@ public class Channel
         _reliable = isReliable ? new ReliableSender() : null;
         _unreliable = isSequenced && !isReliable ? new UnreliableSender(channelType, _maxMessageSize) : null;
         _receiver = isReliable ? new ReliableReceiver(_sequenceStart) : null;
+        _lastUnreliableSequence = unchecked((ushort)(_sequenceStart - 1));
     }
 
     public delegate void PacketAvailableDelegate(GamePacket packet);
@@ -160,6 +163,10 @@ public class Channel
                 {
                     return;
                 }
+            }
+            else if (IsSequenced)
+            {
+                ReceiveUnreliable(sequenceNumber, packet);
             }
             else
             {
@@ -678,6 +685,27 @@ public class Channel
         }
 
         return true;
+    }
+
+    /// <summary>
+    ///     Hands on the newest frames of the unreliable channel only, as the client does. Its unreliable channel
+    ///     doesn't join split frames either, a message too large for one frame goes over a reliable channel.
+    /// </summary>
+    private void ReceiveUnreliable(ushort sequenceNumber, GamePacket packet)
+    {
+        if (!IsNewerSequence(sequenceNumber, _lastUnreliableSequence))
+        {
+            return;
+        }
+
+        _lastUnreliableSequence = sequenceNumber;
+        if (packet.Header.IsSplit)
+        {
+            _logger.Warning("---> Split {Channel} packet SeqNum = {SeqNum}, dropped", Type, sequenceNumber);
+            return;
+        }
+
+        PacketAvailable?.Invoke(packet);
     }
 
     private bool TryValidateView<TView>(out byte wireTypecode)
