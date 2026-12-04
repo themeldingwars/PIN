@@ -200,6 +200,31 @@ public class SDBUtils
         };
     }
 
+    public static ChassisWarpaintResult GetLoadoutChassisWarpaint(uint paletteId)
+    {
+        var palette = paletteId != 0 ? SDBInterface.GetWarpaintPalette(paletteId) : null;
+        if (palette == null)
+        {
+            return new ChassisWarpaintResult { Gradients = [], Colors = [], Palettes = [] };
+        }
+
+        return new ChassisWarpaintResult
+        {
+            Gradients = palette.TextureGradientId != 0 ? [palette.TextureGradientId] : [],
+            Colors =
+            [
+                WarpaintColor.Pack(palette.Color1Highlight, palette.Color1Shadow),
+                WarpaintColor.Pack(palette.Color2Highlight, palette.Color2Shadow),
+                WarpaintColor.Pack(palette.Color3Highlight, palette.Color3Shadow),
+                WarpaintColor.Pack(palette.Color4Highlight, palette.Color4Shadow),
+                WarpaintColor.Pack(palette.Color5Highlight, palette.Color5Shadow),
+                WarpaintColor.Pack(palette.Color6Highlight, palette.Color6Shadow),
+                WarpaintColor.Pack(palette.Color7Highlight, palette.Color7Shadow),
+            ],
+            Palettes = [new() { PaletteId = palette.Id, PaletteType = 0 }],
+        };
+    }
+
     public static VehicleInfoResult GetDetailedVehicleInfo(ushort vehicleId)
     {
         var vehicleInfo = SDBInterface.GetVehicleInfo(vehicleId);

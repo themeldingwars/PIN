@@ -289,17 +289,13 @@ public class CharacterLoadout
     }
 
     /// <summary>
-    ///     Rebuild the chassis warpaint, patterns and decals from the visuals slotted on the loadout, the way the
-    ///     monster visuals path builds them from the Monster row.
-    ///     An empty list leaves the battleframe on its dbitems::Battleframe defaults.
+    ///     Rebuild the chassis warpaint, patterns and decals from the visuals slotted on the loadout.
+    ///     Without a palette the chassis carries no warpaint and the client draws the battleframe's own.
     /// </summary>
     /// <param name="visuals">The visuals slotted on the loadout config</param>
     public void ApplyVisuals(IReadOnlyList<LoadoutConfig_Visual> visuals)
     {
-        var fullbody = 0u;
-        var armor = 0u;
-        var bodysuit = 0u;
-        var glow = 0u;
+        var paletteId = 0u;
         var patterns = new List<WarpaintPattern>();
         var tatoos = new List<WarpaintTatoo>();
 
@@ -316,47 +312,10 @@ public class CharacterLoadout
                     break;
 
                 case LoadoutVisualType.Palette:
-                    var palette = SDBInterface.GetWarpaintPalette(visual.ItemSdbId);
-                    if (palette == null)
+                    paletteId = visual.ItemSdbId;
+                    if (paletteId != 0 && SDBInterface.GetWarpaintPalette(paletteId) == null)
                     {
-                        Log.Warning("Loadout {LoadoutId} slots palette item {SdbId}, which has no dbvisualrecords::WarpaintPalette row", LoadoutID, visual.ItemSdbId);
-                        break;
-                    }
-
-                    // A fullbody palette paints all seven colors, so it takes every palette slot. Leaving one to the
-                    // battleframe default would let that default overwrite part of the pick: GetChassisWarpaint
-                    // blends fullbody first and the narrower palettes after it.
-                    if ((palette.TypeFlags & SDBUtils.FullbodyPaletteBit) != 0)
-                    {
-                        fullbody = palette.Id;
-                        armor = palette.Id;
-                        bodysuit = palette.Id;
-                        glow = palette.Id;
-                        break;
-                    }
-
-                    var slotted = false;
-                    if ((palette.TypeFlags & SDBUtils.ArmorPaletteBit) != 0)
-                    {
-                        armor = palette.Id;
-                        slotted = true;
-                    }
-
-                    if ((palette.TypeFlags & SDBUtils.BodysuitPaletteBit) != 0)
-                    {
-                        bodysuit = palette.Id;
-                        slotted = true;
-                    }
-
-                    if ((palette.TypeFlags & SDBUtils.GlowPaletteBit) != 0)
-                    {
-                        glow = palette.Id;
-                        slotted = true;
-                    }
-
-                    if (!slotted)
-                    {
-                        Log.Warning("WarpaintPalette {PaletteId} on loadout {LoadoutId} has no armor, bodysuit or glow region flag ({TypeFlags})", palette.Id, LoadoutID, palette.TypeFlags);
+                        Log.Warning("Loadout {LoadoutId} slots palette item {SdbId}, which has no dbvisualrecords::WarpaintPalette row", LoadoutID, paletteId);
                     }
 
                     break;
@@ -395,7 +354,7 @@ public class CharacterLoadout
             }
         }
 
-        ChassisWarpaint = SDBUtils.GetChassisWarpaint(ChassisID, fullbody, armor, bodysuit, glow);
+        ChassisWarpaint = SDBUtils.GetLoadoutChassisWarpaint(paletteId);
         ChassisWarpaintPatterns = new WarpaintPatternData { Entries = [.. patterns] };
         ChassisWarpaintTatoos = new WarpaintTatooData { Entries = [.. tatoos] };
     }
