@@ -14,5 +14,11 @@ public class SinAcquireCommand : Command, ICommand
 
     public override void Execute(Context context, ref CommandResult result)
     {
+        foreach (var target in context.Targets)
+        {
+            context.Abilities.AcquireSin(context.Initiator, target);
+        }
+
+        result.SetPass();
     }
 }

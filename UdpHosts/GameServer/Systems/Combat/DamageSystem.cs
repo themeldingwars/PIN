@@ -49,6 +49,7 @@ public class DamageSystem
             return false;
         }
 
+        FireDamageTriggers(target, amount, source, info);
         _eventBus.Publish(new EntityDamagedEvent(target, amount, source));
         return true;
     }
@@ -79,11 +80,38 @@ public class DamageSystem
             _shard.SuperCharge.OnHealDealt(healer, amount);
         }
 
+        _shard.Abilities.FireAbilityTrigger(target.EntityId, AbilityTriggerEvent.HealingReceived, new AbilityTriggerArgs(source as IAptitudeTarget, amount));
+        if (source != null && source.EntityId != target.EntityId)
+        {
+            _shard.Abilities.FireAbilityTrigger(source.EntityId, AbilityTriggerEvent.HealingDealt, new AbilityTriggerArgs(target as IAptitudeTarget, amount));
+        }
+
         _eventBus.Publish(new EntityHealedEvent(target, amount, source));
     }
 
     public void Tick(double deltaTime, ulong currentTime, CancellationToken ct)
     {
+    }
+
+    private void FireDamageTriggers(IEntity target, int amount, IEntity source, DamageInfo info)
+    {
+        if (source is CharacterEntity { IsPlayerControlled: true } player && target is IAptitudeTarget victim && source.EntityId != target.EntityId)
+        {
+            _shard.Abilities.AcquireSin(player, victim);
+        }
+
+        var abilities = _shard.Abilities;
+        abilities.FireAbilityTrigger(
+            target.EntityId,
+            AbilityTriggerEvent.DamageTaken,
+            new AbilityTriggerArgs(source as IAptitudeTarget, amount, info.DamageType, info.Origin, info.Crit, info.HeadShot));
+        if (source != null && source.EntityId != target.EntityId)
+        {
+            abilities.FireAbilityTrigger(
+                source.EntityId,
+                AbilityTriggerEvent.DamageDealt,
+                new AbilityTriggerArgs(target as IAptitudeTarget, amount, info.DamageType, info.Origin, info.Crit, info.HeadShot));
+        }
     }
 
     private static bool CanTakeDamage(IEntity target)
@@ -109,7 +137,12 @@ public class DamageSystem
 
         if (remaining > 0)
         {
+            var before = character.CurrentHealth;
             character.SetCurrentHealth(character.CurrentHealth - remaining);
+            if (before > 0 && character.CurrentHealth <= 0)
+            {
+                _shard.Abilities.FireAbilityTrigger(character.EntityId, AbilityTriggerEvent.HealthAtZero, new AbilityTriggerArgs(source as IAptitudeTarget, remaining, damageInfo.DamageType, damageInfo.Origin, damageInfo.Crit, damageInfo.HeadShot));
+            }
         }
 
         character.SetLastDamage(damageInfo);

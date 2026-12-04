@@ -685,8 +685,9 @@
   },
   {
     "id": 1041452,
-    "comment": "Juggernaut armor setup, applies effect 9317 on registration",
-    "immediate_chain": 1041451
+    "comment": "Juggernaut armor setup, applies effect 9317. Event is a guess: spawn, from default ability 38540",
+    "event": "spawn",
+    "chain": 1041451
   },
   {
     "id": 1041498,

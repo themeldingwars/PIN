@@ -610,6 +610,21 @@ public sealed class VehicleEntity : BaseAptitudeEntity, IAptitudeTarget
                                 ?.SetValue(Vehicle_CombatController, abilityId, null);
     }
 
+    protected override void SetSinAcquiredBy(SinFactionsAcquiredByData? factions, SinTeamsAcquiredByData? teams)
+    {
+        if (Vehicle_ObserverView != null)
+        {
+            Vehicle_ObserverView.SinFactionsAcquiredByProp = factions;
+            Vehicle_ObserverView.SinTeamsAcquiredByProp = teams;
+        }
+
+        if (Vehicle_BaseController != null)
+        {
+            Vehicle_BaseController.SinFactionsAcquiredByProp = factions;
+            Vehicle_BaseController.SinTeamsAcquiredByProp = teams;
+        }
+    }
+
     public void SetHostilityInfo(HostilityInfoData newValue)
     {
         HostilityInfo = newValue;

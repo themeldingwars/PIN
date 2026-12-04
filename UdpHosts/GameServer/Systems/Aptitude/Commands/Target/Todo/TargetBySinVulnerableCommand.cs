@@ -14,6 +14,17 @@ public class TargetBySinVulnerableCommand : Command, ICommand
 
     public override void Execute(Context context, ref CommandResult result)
     {
+        var filtered = new AptitudeTargets();
+        foreach (var target in context.Targets)
+        {
+            if (AbilitySystem.IsSinVulnerable(target))
+            {
+                filtered.Push(target);
+            }
+        }
+
+        context.Targets = filtered;
+        result.SetPass();
     }
 
     public override void Reset(Context context)

@@ -65,6 +65,8 @@ public class Context
 
     public bool Critical { get; set; }
 
+    public AbilityTriggerArgs? Trigger { get; set; }
+
     public uint HitMaterial { get; set; }
 
     public ulong HitEntityId { get; set; }
@@ -133,6 +135,7 @@ public class Context
             DamageType = original.DamageType,
             ScaleMultiplier = original.ScaleMultiplier,
             Critical = original.Critical,
+            Trigger = original.Trigger,
             HitMaterial = original.HitMaterial,
             HitEntityId = original.HitEntityId,
             InitTime = original.InitTime,

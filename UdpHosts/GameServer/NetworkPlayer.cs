@@ -11,6 +11,7 @@ using GameServer.Data;
 using GameServer.GRPC;
 using GameServer.Protocol;
 using GameServer.StaticDB.Records.customdata;
+using GameServer.Systems.Aptitude;
 using GameServer.Systems.Combat;
 using Serilog;
 using CharacterEntity = GameServer.Entities.Character.CharacterEntity;
@@ -146,6 +147,7 @@ public class NetworkPlayer : NetworkClient, INetworkPlayer
         // A respawn starts a new life: no status effect, held ability or half-spent magazine from the old one
         // carries over, and the frame's default abilities run again.
         CharacterEntity.ResetCombatState("respawn");
+        AssignedShard.Abilities.FireAbilityTrigger(CharacterEntity.EntityId, AbilityTriggerEvent.Respawned, new AbilityTriggerArgs());
 
         CharacterEntity.LogSpeedSnapshot("after respawn");
 

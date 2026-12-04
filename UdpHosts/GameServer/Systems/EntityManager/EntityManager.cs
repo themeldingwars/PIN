@@ -100,6 +100,7 @@ public class EntityManager
         _shard.CharacterLifecycle.OnCharacterCreated(characterEntity);
         Add(characterEntity.EntityId, characterEntity);
         characterEntity.ActivateDefaultAbilities();
+        _shard.Abilities.FireAbilityTrigger(characterEntity.EntityId, AbilityTriggerEvent.Spawn, new AbilityTriggerArgs());
         return characterEntity;
     }
 
@@ -264,6 +265,11 @@ public class EntityManager
         if (deployableInfo.PoweredOffAbility != 0)
         {
             deployableEntity.PoweredOffAbility = deployableInfo.PoweredOffAbility;
+        }
+
+        if (owner != null)
+        {
+            _shard.Abilities.FireAbilityTrigger(owner.EntityId, AbilityTriggerEvent.DeployableSpawned, new AbilityTriggerArgs(deployableEntity));
         }
 
         return deployableEntity;
@@ -730,6 +736,7 @@ public class EntityManager
             _shard.Physics.RemoveEntity(entity);
 
             OnRemovedEntity(entity);
+            _shard.Abilities.ClearAbilityTriggers(guid);
             _shard.Entities.Remove(guid);
             _ = _scopedPlayersByEntity.TryRemove(guid, out _);
             _ = _lifetimeByEntity.TryRemove(guid, out _);

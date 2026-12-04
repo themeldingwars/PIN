@@ -159,6 +159,12 @@ public sealed class DeployableEntity : BaseAptitudeEntity, IAptitudeTarget
         Deployable_ObserverView.AimDirectionProp = AimDirection;
     }
 
+    protected override void SetSinAcquiredBy(SinFactionsAcquiredByData? factions, SinTeamsAcquiredByData? teams)
+    {
+        Deployable_ObserverView.SinFactionsAcquiredByProp = factions;
+        Deployable_ObserverView.SinTeamsAcquiredByProp = teams;
+    }
+
     public void SetHostilityInfo(HostilityInfoData newValue)
     {
         HostilityInfo = newValue;

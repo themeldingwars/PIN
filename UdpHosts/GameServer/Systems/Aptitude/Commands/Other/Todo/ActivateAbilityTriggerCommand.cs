@@ -14,5 +14,21 @@ public class ActivateAbilityTriggerCommand : Command, ICommand
 
     public override void Execute(Context context, ref CommandResult result)
     {
+        if (Params?.Event is { } triggerEvent && context.Initiator != null)
+        {
+            if (context.Targets.Count == 0)
+            {
+                context.Abilities.FireAbilityTrigger(context.Initiator.EntityId, triggerEvent, new AbilityTriggerArgs());
+            }
+            else
+            {
+                foreach (var target in context.Targets.ToArray())
+                {
+                    context.Abilities.FireAbilityTrigger(context.Initiator.EntityId, triggerEvent, new AbilityTriggerArgs(target));
+                }
+            }
+        }
+
+        result.SetPass();
     }
 }

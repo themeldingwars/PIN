@@ -110,7 +110,7 @@ public class CombatSim
             dmg = (int)MathF.Round(dmg * evt.HeadshotMult);
         }
 
-        if (!_damage.ApplyDamage(target, dmg, source, new DamageInfo(dmg, evt.DamageType, headShot || crit, origin, evt.HitMaterial)))
+        if (!_damage.ApplyDamage(target, dmg, source, new DamageInfo(dmg, evt.DamageType, headShot || crit, origin, evt.HitMaterial, headShot)))
         {
             return;
         }

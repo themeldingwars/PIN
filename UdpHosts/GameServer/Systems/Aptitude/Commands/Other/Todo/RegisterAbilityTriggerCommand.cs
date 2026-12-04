@@ -14,13 +14,20 @@ public class RegisterAbilityTriggerCommand : Command, ICommand
 
     public override void Execute(Context context, ref CommandResult result)
     {
-        if (Params?.ImmediateChain is not { } chainId)
+        if (Params?.Event == null || (Params.Chain == null && Params.Ability == null) || context.Self == null)
         {
             return;
         }
 
-        var chain = context.Abilities.Factory.LoadChain(chainId);
-        var chainResult = new CommandResult { Success = true };
-        chain?.Execute(context, ref chainResult);
+        Reset(context);
+        context.CommandState[Id] = context.Abilities.RegisterAbilityTrigger(context.Self.EntityId, Params, context);
+    }
+
+    public override void Reset(Context context)
+    {
+        if (context.CommandState.Remove(Id, out var state) && state is AbilityTriggerRegistration registration)
+        {
+            context.Abilities.UnregisterAbilityTrigger(registration);
+        }
     }
 }

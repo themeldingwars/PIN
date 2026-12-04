@@ -365,6 +365,10 @@ public static class Character_CombatController
             var executionId = Guid.NewGuid();
             character.SetAbilityInput(abilityId, executionId, activationTime);
             shard.Abilities.HandleActivateAbility(shard, initiator, abilityId, activationTime, new AptitudeTargets(targets), executionId);
+            if (abilitySlot <= 3)
+            {
+                shard.Abilities.FireAbilityTrigger(character.EntityId, AbilityTriggerEvent.AbilityActivated, new AbilityTriggerArgs(Ultimate: abilitySlot == 3, AbilityId: abilityId));
+            }
         }
     }
 

@@ -248,8 +248,8 @@ public class Factory
                 return new TargetByObjectTypeCommand(SDBInterface.GetTargetByObjectTypeCommandDef(commandId));
             // case CommandType.AimRangeDuration:
             //     return new AimRangeDurationCommand(SDBInterface.GetAimRangeDurationCommandDef(commandId));
-            // case CommandType.SinAcquire:
-            //     return new SinAcquireCommand(CustomDBInterface.GetSinAcquireCommandDef(commandId));
+            case CommandType.SinAcquire:
+                return new SinAcquireCommand(CustomDBInterface.GetSinAcquireCommandDef(commandId));
             case CommandType.TargetByCharacterState:
                 return new TargetByCharacterStateCommand(SDBInterface.GetTargetByCharacterStateCommandDef(commandId));
             // case CommandType.RequireLineOfSight:
@@ -489,8 +489,8 @@ public class Factory
             //     return new DetonateProjectilesCommand(SDBInterface.GetDetonateProjectilesCommandDef(commandId));
             // case CommandType.RequireBulletHit:
             //     return new RequireBulletHitCommand(SDBInterface.GetRequireBulletHitCommandDef(commandId));
-            // case CommandType.LoadRegisterFromDamage:
-            //     return new LoadRegisterFromDamageCommand(SDBInterface.GetLoadRegisterFromDamageCommandDef(commandId));
+            case CommandType.LoadRegisterFromDamage:
+                return new LoadRegisterFromDamageCommand(SDBInterface.GetLoadRegisterFromDamageCommandDef(commandId));
             case CommandType.TargetSwap:
                 return new TargetSwapCommand(SDBInterface.GetTargetSwapCommandDef(commandId));
             // case CommandType.ApplyPermanentEffect:
@@ -523,8 +523,8 @@ public class Factory
             //     return new UnlockOrnamentsCommand(CustomDBInterface.GetUnlockOrnamentsCommandDef(commandId));
             // case CommandType.DropCarryable:
             //     return new DropCarryableCommand(CustomDBInterface.GetDropCarryableCommandDef(commandId));
-            // case CommandType.RequireSinAcquired:
-            //     return new RequireSinAcquiredCommand(SDBInterface.GetRequireSinAcquiredCommandDef(commandId));
+            case CommandType.RequireSinAcquired:
+                return new RequireSinAcquiredCommand(SDBInterface.GetRequireSinAcquiredCommandDef(commandId));
             // case CommandType.EquipLoadout:
             //     return new EquipLoadoutCommand(CustomDBInterface.GetEquipLoadoutCommandDef(commandId));
             case CommandType.RequireHasEffectTag:
@@ -543,8 +543,8 @@ public class Factory
                 return new ConsumeSuperChargeCommand(SDBInterface.GetConsumeSuperChargeCommandDef(commandId));
             case CommandType.RequireSuperCharge:
                 return new RequireSuperChargeCommand(SDBInterface.GetRequireSuperChargeCommandDef(commandId));
-            // case CommandType.ActivateAbilityTrigger:
-            //     return new ActivateAbilityTriggerCommand(CustomDBInterface.GetActivateAbilityTriggerCommandDef(commandId));
+            case CommandType.ActivateAbilityTrigger:
+                return new ActivateAbilityTriggerCommand(CustomDBInterface.GetActivateAbilityTriggerCommandDef(commandId));
             case CommandType.TargetByHealth:
                 return new TargetByHealthCommand(SDBInterface.GetTargetByHealthCommandDef(commandId));
             // case CommandType.RegisterHitTagTypeTrigger:
@@ -599,8 +599,8 @@ public class Factory
             //     return new RemovePermanentEffectCommand(CustomDBInterface.GetRemovePermanentEffectCommandDef(commandId));
             // case CommandType.RequireLootStore:
             //     return new RequireLootStoreCommand(CustomDBInterface.GetRequireLootStoreCommandDef(commandId));
-            // case CommandType.TargetBySinVulnerable:
-            //     return new TargetBySinVulnerableCommand(CustomDBInterface.GetTargetBySinVulnerableCommandDef(commandId));
+            case CommandType.TargetBySinVulnerable:
+                return new TargetBySinVulnerableCommand(CustomDBInterface.GetTargetBySinVulnerableCommandDef(commandId));
             // case CommandType.ModifyDamageByType:
             //     return new ModifyDamageByTypeCommand(CustomDBInterface.GetModifyDamageByTypeCommandDef(commandId));
             // case CommandType.ModifyDamageByFaction:
@@ -609,8 +609,8 @@ public class Factory
             //     return new ModifyDamageByHeadshotCommand(CustomDBInterface.GetModifyDamageByHeadshotCommandDef(commandId));
             // case CommandType.UnlockHeadAccessories:
             //     return new UnlockHeadAccessoriesCommand(CustomDBInterface.GetUnlockHeadAccessoriesCommandDef(commandId));
-            // case CommandType.RequireDamageType:
-            //     return new RequireDamageTypeCommand(SDBInterface.GetRequireDamageTypeCommandDef(commandId));
+            case CommandType.RequireDamageType:
+                return new RequireDamageTypeCommand(SDBInterface.GetRequireDamageTypeCommandDef(commandId));
             case CommandType.RequireWeaponArmed:
                 return new RequireWeaponArmedCommand(SDBInterface.GetRequireWeaponArmedCommandDef(commandId));
             // case CommandType.ModifyDamageByTarget:
@@ -683,8 +683,8 @@ public class Factory
             //     return new MovementFacingCommand(SDBInterface.GetMovementFacingCommandDef(commandId));
             case CommandType.RequireFriends:
                 return new RequireFriendsCommand(SDBInterface.GetRequireFriendsCommandDef(commandId));
-            // case CommandType.TargetFilterBySinAcquired:
-            //     return new TargetFilterBySinAcquiredCommand(SDBInterface.GetTargetFilterBySinAcquiredCommandDef(commandId));
+            case CommandType.TargetFilterBySinAcquired:
+                return new TargetFilterBySinAcquiredCommand(SDBInterface.GetTargetFilterBySinAcquiredCommandDef(commandId));
             case CommandType.RequireMovementFlags:
                 return new RequireMovementFlagsCommand(SDBInterface.GetRequireMovementFlagsCommandDef(commandId));
             // case CommandType.ItemAttributeModifier:
@@ -715,8 +715,8 @@ public class Factory
             //     return new ApplyUnlockCommand(CustomDBInterface.GetApplyUnlockCommandDef(commandId));
             // case CommandType.RequireAppliedUnlock:
             //     return new RequireAppliedUnlockCommand(CustomDBInterface.GetRequireAppliedUnlockCommandDef(commandId));
-            // case CommandType.RequireHeadshot:
-            //     return new RequireHeadshotCommand(SDBInterface.GetRequireHeadshotCommandDef(commandId));
+            case CommandType.RequireHeadshot:
+                return new RequireHeadshotCommand(SDBInterface.GetRequireHeadshotCommandDef(commandId));
             // case CommandType.DisableChatBubble:
             //     return new DisableChatBubbleCommand(SDBInterface.GetDisableChatBubbleCommandDef(commandId));
             // case CommandType.DisableHealthAndIcon:

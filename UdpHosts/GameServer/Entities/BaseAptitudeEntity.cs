@@ -18,6 +18,8 @@ public abstract class BaseAptitudeEntity : BaseEntity, IAptitudeTarget
 
     protected EffectState[] ActiveEffects = new EffectState[MaxEffectCount];
 
+    private readonly Dictionary<(byte Faction, byte Team), uint> _sinAcquiredUntil = new();
+
     public BaseAptitudeEntity(IShard shard, ulong eid, CharacterEntity owner = null)
     : base(shard, eid)
     {
@@ -33,6 +35,91 @@ public abstract class BaseAptitudeEntity : BaseEntity, IAptitudeTarget
     public List<EffectState> RemovedEffects { get; } = [];
 
     public List<EffectState> GetActiveEffects() => [.. ActiveEffects];
+
+    public bool IsSinAcquired
+    {
+        get
+        {
+            lock (_sinAcquiredUntil)
+            {
+                return _sinAcquiredUntil.Count > 0;
+            }
+        }
+    }
+
+    public bool IsSinAcquiredBy(byte factionId)
+    {
+        lock (_sinAcquiredUntil)
+        {
+            return _sinAcquiredUntil.Keys.Any(key => key.Faction == factionId);
+        }
+    }
+
+    public bool AcquireSin(byte factionId, byte teamId, uint until)
+    {
+        bool added;
+        lock (_sinAcquiredUntil)
+        {
+            var key = (factionId, teamId);
+            added = !_sinAcquiredUntil.TryGetValue(key, out var current);
+            if (!added && unchecked((int)(until - current)) <= 0)
+            {
+                return false;
+            }
+
+            _sinAcquiredUntil[key] = until;
+        }
+
+        if (added)
+        {
+            PublishSinAcquiredBy();
+        }
+
+        return added;
+    }
+
+    public void TickSin(uint now)
+    {
+        lock (_sinAcquiredUntil)
+        {
+            var expired = _sinAcquiredUntil.Where(entry => unchecked((int)(now - entry.Value)) >= 0).Select(entry => entry.Key).ToList();
+            if (expired.Count == 0)
+            {
+                return;
+            }
+
+            foreach (var key in expired)
+            {
+                _sinAcquiredUntil.Remove(key);
+            }
+        }
+
+        PublishSinAcquiredBy();
+    }
+
+    protected virtual void SetSinAcquiredBy(SinFactionsAcquiredByData? factions, SinTeamsAcquiredByData? teams)
+    {
+    }
+
+    private void PublishSinAcquiredBy()
+    {
+        byte[] factions;
+        byte[] teams;
+        lock (_sinAcquiredUntil)
+        {
+            factions = _sinAcquiredUntil.Keys.Select(key => key.Faction).Distinct().Order().ToArray();
+            teams = _sinAcquiredUntil.Keys.Select(key => key.Team).Distinct().Order().ToArray();
+        }
+
+        if (factions.Length == 0)
+        {
+            SetSinAcquiredBy(null, null);
+        }
+        else
+        {
+            SetSinAcquiredBy(new SinFactionsAcquiredByData { Factions = factions }, new SinTeamsAcquiredByData { Factions = teams });
+        }
+    }
 
     public override string ToString()
     {

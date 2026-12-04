@@ -4,6 +4,7 @@ using System.Threading;
 using AeroMessages.GSS.Character;
 using GameServer.Entities;
 using GameServer.Entities.Character;
+using GameServer.Systems.Aptitude;
 using GameServer.Systems.SystemEvents;
 using Serilog;
 
@@ -197,6 +198,11 @@ public class CharacterLifecycleService
         character.Alive = false;
 
         Logger.Information("{Name} died", character);
+        if (source != null && source.EntityId != character.EntityId)
+        {
+            _shard.Abilities.FireAbilityTrigger(source.EntityId, AbilityTriggerEvent.Kill, new AbilityTriggerArgs(character));
+        }
+
         _eventBus.Publish(new CharacterDiedEvent(character, source));
     }
 

@@ -1485,6 +1485,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
 
     public void SetCharacterState(CharacterStateData.CharacterStatus characterStatus, uint time)
     {
+        var changed = CharacterState.State != characterStatus;
         CharacterState = new CharacterStateData
         {
             State = characterStatus, Time = time
@@ -1494,6 +1495,11 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         if (Character_BaseController != null)
         {
             Character_BaseController.CharacterStateProp = CharacterState;
+        }
+
+        if (changed)
+        {
+            Shard?.Abilities?.FireAbilityTrigger(EntityId, AbilityTriggerEvent.CStateChanged, new AbilityTriggerArgs());
         }
     }
 
@@ -1677,12 +1683,18 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
 
     public void SetWeaponIndex(WeaponIndexData value)
     {
+        var changed = WeaponIndex.Index != value.Index;
         WeaponIndex = value;
         Character_CombatView.WeaponIndexProp = WeaponIndex;
 
         if (Character_CombatController != null)
         {
             Character_CombatController.WeaponIndexProp = WeaponIndex;
+        }
+
+        if (changed)
+        {
+            Shard?.Abilities?.FireAbilityTrigger(EntityId, AbilityTriggerEvent.WeaponChanged, new AbilityTriggerArgs());
         }
     }
 
@@ -2355,6 +2367,21 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         return true;
     }
 
+    protected override void SetSinAcquiredBy(SinFactionsAcquiredByData? factions, SinTeamsAcquiredByData? teams)
+    {
+        if (Character_ObserverView != null)
+        {
+            Character_ObserverView.SinFactionsAcquiredByProp = factions;
+            Character_ObserverView.SinTeamsAcquiredByProp = teams;
+        }
+
+        if (Character_BaseController != null)
+        {
+            Character_BaseController.SinFactionsAcquiredByProp = factions;
+            Character_BaseController.SinTeamsAcquiredByProp = teams;
+        }
+    }
+
     public void SetHostilityInfo(HostilityInfoData newValue)
     {
         HostilityInfo = newValue;
@@ -2438,6 +2465,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
 
     public void SetCurrentHealth(int newValue)
     {
+        var previous = CurrentHealth;
         CurrentHealth = Math.Min(Math.Max(0, newValue), MaxHealth.Value);
         byte pct = MaxHealth.Value > 0 ? (byte)(((float)CurrentHealth / MaxHealth.Value) * 100) : (byte)0;
 
@@ -2449,6 +2477,11 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         if (Character_BaseController != null)
         {
             Character_BaseController.CurrentHealthProp = CurrentHealth;
+        }
+
+        if (previous != CurrentHealth)
+        {
+            Shard?.Abilities?.FireAbilityTrigger(EntityId, AbilityTriggerEvent.HealthChanged, new AbilityTriggerArgs(Amount: CurrentHealth - previous));
         }
     }
 
