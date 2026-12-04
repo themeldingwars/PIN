@@ -74,6 +74,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     private readonly Dictionary<uint, Context> _activatedDefaultAbilities = new();
     private readonly List<Context> _weaponModuleAbilities = new();
     private readonly List<uint> _ammoRiders = new();
+    private readonly List<WeaponDamageType> _weaponDamageTypes = new();
     private string _appliedEquipment;
     private HashSet<uint> _appliedFrameAbilities = new();
     private readonly HashSet<uint> _monsterDefaultAbilities = new();
@@ -609,6 +610,36 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     }
 
     public IReadOnlyList<uint> AmmoRiders => _ammoRiders;
+
+    public void AddWeaponDamageType(WeaponDamageType entry)
+    {
+        _weaponDamageTypes.Add(entry);
+        Logger.Debug("{Entity} weapon damage type {Entry} added", this, entry);
+    }
+
+    public void RemoveWeaponDamageType(WeaponDamageType entry)
+    {
+        _weaponDamageTypes.Remove(entry);
+        Logger.Debug("{Entity} weapon damage type {Entry} removed", this, entry);
+    }
+
+    public bool TryGetWeaponDamageConversion(out byte damageType, out float multiplier)
+    {
+        for (var i = _weaponDamageTypes.Count - 1; i >= 0; i--)
+        {
+            var entry = _weaponDamageTypes[i];
+            if (entry.Bonus < 0f && (entry.WeaponIndex == 0 || entry.WeaponIndex - 1 == WeaponIndex.Index))
+            {
+                damageType = entry.DamageType;
+                multiplier = -entry.Bonus;
+                return true;
+            }
+        }
+
+        damageType = 0;
+        multiplier = 1f;
+        return false;
+    }
 
     private static HashSet<uint> FrameAbilities(CharacterLoadout loadout)
     {

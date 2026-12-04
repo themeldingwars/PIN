@@ -646,7 +646,15 @@ public class WeaponSim
             PRNG.PRNG.Spread(time, weapon.SlotIndex, numBulletsFired, aimForward, aimRight, aimUp, spreadPct, modeState.LastSpreadDirection, modeState.LastSpreadTime, out Vector3 direction);
             uint trace = PRNG.PRNG.Trace(time, numBulletsFired);
             _logger.Debug("FireWeaponDirect time={Time} trace={Trace} aimSource={AimSource}", time, trace, aimSource);
-            _shard.ProjectileSim.FireProjectile(entity, trace, origin, direction, ammo, range, projectileSpeed, impactRadius, maxRadius, damage, fireTime: time, headshotMult: details.WeaponProfile.HeadshotMult, carriesRiders: true);
+            var shotDamage = damage;
+            byte shotDamageType = 0;
+            if (entity.TryGetWeaponDamageConversion(out var convertedType, out var conversion))
+            {
+                shotDamage *= conversion;
+                shotDamageType = convertedType;
+            }
+
+            _shard.ProjectileSim.FireProjectile(entity, trace, origin, direction, ammo, range, projectileSpeed, impactRadius, maxRadius, shotDamage, fireTime: time, headshotMult: details.WeaponProfile.HeadshotMult, carriesRiders: true, damageTypeOverride: shotDamageType);
             modeState.LastSpreadDirection = direction;
             modeState.LastSpreadTime = time;
 

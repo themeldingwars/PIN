@@ -501,8 +501,8 @@ public class Factory
             //     return new ModifyHostilityCommand(CustomDBInterface.GetModifyHostilityCommandDef(commandId));
             case CommandType.RegisterAbilityTrigger:
                 return new RegisterAbilityTriggerCommand(CustomDBInterface.GetRegisterAbilityTriggerCommandDef(commandId));
-            // case CommandType.SetWeaponDamageType:
-            //     return new SetWeaponDamageTypeCommand(SDBInterface.GetSetWeaponDamageTypeCommandDef(commandId));
+            case CommandType.SetWeaponDamageType:
+                return new SetWeaponDamageTypeCommand(SDBInterface.GetSetWeaponDamageTypeCommandDef(commandId));
             case CommandType.RequireNotRespawned:
                 return new RequireNotRespawnedCommand(SDBInterface.GetRequireNotRespawnedCommandDef(commandId));
             // case CommandType.AbilityFinished:
