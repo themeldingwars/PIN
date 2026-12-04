@@ -72,6 +72,8 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     private readonly Queue<PendingAbilityProjectile> _pendingAbilityProjectiles = new();
     private readonly List<(uint Time, Vector3 Aim, Vector3? Velocity)> _heldFires = [];
     private readonly Dictionary<uint, Context> _activatedDefaultAbilities = new();
+    private readonly List<Context> _weaponModuleAbilities = new();
+    private readonly List<uint> _ammoRiders = new();
     private readonly HashSet<uint> _monsterDefaultAbilities = new();
     private readonly Dictionary<uint, AbilityInput> _abilityInputs = [];
     private readonly Dictionary<PermissionFlagsData.CharacterPermissionFlags, Dictionary<(Context Source, uint CommandId), bool>> _permissionLayers = [];
@@ -600,6 +602,60 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
             coreAbilityGroupId,
             skipped.Count,
             string.Join(", ", skipped));
+
+        RefreshWeaponModuleAbilities();
+    }
+
+    public IReadOnlyList<uint> AmmoRiders => _ammoRiders;
+
+    public void AddAmmoRider(uint ammoId)
+    {
+        _ammoRiders.Add(ammoId);
+        Logger.Debug("{Entity} gained ammo rider {AmmoId}, riders now {Riders}", this, ammoId, string.Join(", ", _ammoRiders));
+    }
+
+    public void RemoveAmmoRider(uint ammoId)
+    {
+        _ammoRiders.Remove(ammoId);
+        Logger.Debug("{Entity} lost ammo rider {AmmoId}, riders now {Riders}", this, ammoId, string.Join(", ", _ammoRiders));
+    }
+
+    public void RefreshWeaponModuleAbilities()
+    {
+        ResetWeaponModuleAbilities();
+
+        if (!IsAlive || CurrentLoadout == null || WeaponIndex.Index is not ((byte)LoadoutSlotType.Primary or (byte)LoadoutSlotType.Secondary))
+        {
+            return;
+        }
+
+        var slot = (LoadoutSlotType)WeaponIndex.Index;
+        foreach (var moduleId in CurrentLoadout.GetSlotModules(slot))
+        {
+            var gearModuleId = SDBInterface.GetItemModule(moduleId)?.OptionalGearModuleId ?? 0;
+            var abilityId = gearModuleId == 0 ? 0 : SDBInterface.GetAbilityModule(gearModuleId)?.AbilityChainId ?? 0;
+            if (abilityId == 0 || (SDBInterface.GetAbilityData(abilityId)?.Chain ?? 0) == 0)
+            {
+                continue;
+            }
+
+            Logger.Debug("{Entity} activating {Slot} weapon module {ModuleId} gear module {GearModuleId} ability {AbilityId}", this, slot, moduleId, gearModuleId, abilityId);
+            if (Shard.Abilities.HandleActivateAbility(Shard, this, abilityId, Shard.CurrentTime, new AptitudeTargets(this)) is { } context)
+            {
+                _weaponModuleAbilities.Add(context);
+            }
+        }
+    }
+
+    private void ResetWeaponModuleAbilities()
+    {
+        foreach (var context in _weaponModuleAbilities)
+        {
+            context.CurrentTime = Shard.CurrentTime;
+            Shard.Abilities.ResetAbility(context, context.ChainId);
+        }
+
+        _weaponModuleAbilities.Clear();
     }
 
     public uint BeginTeleport(Vector3 destination, bool holdMovement)
@@ -755,6 +811,8 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
 
     public void ResetDefaultAbilities(bool includeMonster = true)
     {
+        ResetWeaponModuleAbilities();
+
         foreach (var (abilityId, context) in _activatedDefaultAbilities.ToList())
         {
             if (!includeMonster && _monsterDefaultAbilities.Contains(abilityId))
@@ -1757,6 +1815,11 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
 
         if (changed)
         {
+            if (Shard?.Abilities != null)
+            {
+                RefreshWeaponModuleAbilities();
+            }
+
             Shard?.Abilities?.FireAbilityTrigger(EntityId, AbilityTriggerEvent.WeaponChanged, new AbilityTriggerArgs());
         }
     }

@@ -10,6 +10,7 @@ using BepuPhysics.Collidables;
 using GameServer.Entities.Character;
 using GameServer.Enums;
 using GameServer.Physics;
+using GameServer.StaticDB;
 using GameServer.StaticDB.Records.dbitems;
 using GameServer.Systems.Aptitude;
 
@@ -36,7 +37,7 @@ public class ProjectileSim
         _activeProjectiles = new ConcurrentDictionary<(ulong EntityId, uint TraceId), ActiveProjectile>();
     }
 
-    public void FireProjectile(CharacterEntity entity, uint trace, Vector3 origin, Vector3 direction, Ammo ammo, float range, float projectileSpeed, float impactRadius, float maxRadius, float damage, bool isAbilityProjectile = false, Guid? sourceExecutionId = null, uint? fireTime = null, float headshotMult = 1f, ulong ignoreEntityId = 0)
+    public void FireProjectile(CharacterEntity entity, uint trace, Vector3 origin, Vector3 direction, Ammo ammo, float range, float projectileSpeed, float impactRadius, float maxRadius, float damage, bool isAbilityProjectile = false, Guid? sourceExecutionId = null, uint? fireTime = null, float headshotMult = 1f, ulong ignoreEntityId = 0, bool carriesRiders = false)
     {
         uint startTime = GetStartTime(fireTime);
         var ammoFlags = new AmmoFlags(ammo.Flags);
@@ -94,7 +95,8 @@ public class ProjectileSim
             IsDrunk = isDrunk,
             IsAbilityProjectile = isAbilityProjectile,
             NextPeriodAbilityTime = ammo.PeriodAbilityMs > 0 ? startTime + ammo.PeriodAbilityMs : 0,
-            SourceExecutionId = sourceExecutionId
+            SourceExecutionId = sourceExecutionId,
+            Riders = carriesRiders && entity.AmmoRiders.Count > 0 ? [.. entity.AmmoRiders] : null,
         };
 
         _activeProjectiles.TryAdd((entity.EntityId, trace), projectile);
@@ -236,6 +238,8 @@ public class ProjectileSim
 
                             ActivateProjectileAbility(source, projectile, ProjectileHitReason.Impact, projectile.Ammo.AbilityId, (uint)currentTime, TargetsFor(hit.HitEntityId), hit.HitPosition, critical, hitMaterial, hit.HitEntityId);
                         }
+
+                        ActivateRiders(source, projectile, ProjectileHitReason.Impact, (uint)currentTime, hit.HitEntityId, hit.HitPosition);
                     }
                 }
             }
@@ -509,6 +513,32 @@ public class ProjectileSim
     }
 
     private void ApplyHit(CharacterEntity source, ActiveProjectile proj, ProjectileHitReason reason, uint time, ulong entityId, Vector3 position)
+    {
+        ApplyOwnHit(source, proj, reason, time, entityId, position);
+        ActivateRiders(source, proj, reason, time, entityId, position);
+    }
+
+    private void ActivateRiders(CharacterEntity source, ActiveProjectile proj, ProjectileHitReason reason, uint time, ulong entityId, Vector3 position)
+    {
+        if (proj.Riders == null)
+        {
+            return;
+        }
+
+        foreach (var riderId in proj.Riders)
+        {
+            var abilityId = SDBInterface.GetAmmo(riderId) is { } rider ? AbilityFor(rider, reason) : 0;
+            if (abilityId == 0)
+            {
+                continue;
+            }
+
+            _logger.Debug("Projectile trace={Trace} {Reason} rider ammo {RiderId} activating ability {AbilityId}", proj.TraceId, reason, riderId, abilityId);
+            ActivateProjectileAbility(source, proj, reason, abilityId, time, TargetsFor(entityId), position, hitEntityId: entityId);
+        }
+    }
+
+    private void ApplyOwnHit(CharacterEntity source, ActiveProjectile proj, ProjectileHitReason reason, uint time, ulong entityId, Vector3 position)
     {
         uint abilityId = AbilityFor(proj.Ammo, reason);
         if (abilityId != 0)

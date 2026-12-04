@@ -55,6 +55,7 @@ public struct ActiveProjectile
 
     public uint NextPeriodAbilityTime;
     public Guid? SourceExecutionId;
+    public uint[] Riders;
 
     public uint HitCount;
     public Dictionary<ulong, uint> LastTouchTimes;
