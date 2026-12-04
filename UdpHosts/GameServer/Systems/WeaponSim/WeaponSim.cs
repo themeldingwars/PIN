@@ -129,8 +129,7 @@ public class WeaponSim
 
         byte roundsToFire = pending.BurstCount > 0 ? pending.BurstCount : (byte)1;
         Vector3 aimForward = Vector3.Normalize(localAimDir);
-        Vector3 aimRight = Vector3.Normalize(Vector3.Cross(aimForward, Vector3.UnitZ));
-        Vector3 aimUp = Vector3.Normalize(Vector3.Cross(aimRight, aimForward));
+        AimBasis(aimForward, out var aimRight, out var aimUp);
 
         // For an NPC the CombatView burst pair is the client's only "this attack started" signal. Stamp it at the
         // ability's logical fire time (which may be delayed by UpdateWaitAndFireOnce), with the single-shot +1ms end
@@ -306,6 +305,14 @@ public class WeaponSim
 
         aim = Vector3.Normalize(new Vector3((float)dirX, (float)dirY, (float)tan));
         return true;
+    }
+
+    // Crossing a straight up or down aim with Z gives a zero vector and NaN spread directions
+    private static void AimBasis(Vector3 forward, out Vector3 right, out Vector3 up)
+    {
+        var side = Vector3.Cross(forward, Vector3.UnitZ);
+        right = Vector3.Normalize(side.LengthSquared() > 1e-6f ? side : Vector3.Cross(forward, Vector3.UnitX));
+        up = Vector3.Normalize(Vector3.Cross(right, forward));
     }
 
     /// <summary>
@@ -633,8 +640,7 @@ public class WeaponSim
         }
 
         Vector3 aimForward = aim;
-        Vector3 aimRight = Vector3.Normalize(Vector3.Cross(aimForward, Vector3.UnitZ));
-        Vector3 aimUp = Vector3.Normalize(Vector3.Cross(aimRight, aimForward));
+        AimBasis(aimForward, out var aimRight, out var aimUp);
         for (byte numBulletsFired = 0; numBulletsFired < numBullets; numBulletsFired++)
         {
             PRNG.PRNG.Spread(time, weapon.SlotIndex, numBulletsFired, aimForward, aimRight, aimUp, spreadPct, modeState.LastSpreadDirection, modeState.LastSpreadTime, out Vector3 direction);
@@ -651,15 +657,15 @@ public class WeaponSim
             _shard.ProjectileSim.FireProjectile(entity, trace, origin, direction, ammo, range, projectileSpeed, impactRadius, maxRadius, shotDamage, fireTime: time, headshotMult: details.WeaponProfile.HeadshotMult, carriesRiders: true, damageTypeOverride: shotDamageType);
             modeState.LastSpreadDirection = direction;
             modeState.LastSpreadTime = time;
+        }
 
-            // Broadcast the aim sample to everyone who can see the shooter so clients spawn the projectile visual on the
-            // server's aim. This is the single WeaponProjectileFired path for both players and NPCs (which have no
-            // client). Fire *timing* (the client animation) is stamped separately on the CombatView via
-            // SetFireBurst/SetFireEnd.
-            if (ShouldSendProjectileFired(entity, sim, weapon, time))
-            {
-                BroadcastWeaponProjectileFired(entity, time, aim, velocity);
-            }
+        // Broadcast the aim sample to everyone who can see the shooter so clients spawn the projectile visual on the
+        // server's aim. This is the single WeaponProjectileFired path for both players and NPCs (which have no
+        // client). Fire *timing* (the client animation) is stamped separately on the CombatView via
+        // SetFireBurst/SetFireEnd. One per burst, the client fires the burst's rounds itself.
+        if (ShouldSendProjectileFired(entity, sim, weapon, time))
+        {
+            BroadcastWeaponProjectileFired(entity, time, aim, velocity);
         }
 
         // Add spread/heat for this round of the current press
@@ -1387,7 +1393,6 @@ public class WeaponSim
     private void StartFiring(CharacterEntity entity, WeaponPlayerSim sim, WeaponTemplateResult weapon, uint time)
     {
         var fire = sim.Fire;
-        byte roundsPerBurst = GetActiveProfile(entity, weapon)?.RoundsPerBurst ?? weapon.RoundsPerBurst;
         if (sim.ChargeCap > 0)
         {
             sim.SetCharge(time, sim.ChargeCap, true);
@@ -1407,16 +1412,9 @@ public class WeaponSim
             fire.TotalRoundsInPress = 1;
             roundsInPress = 1;
         }
-        else if (roundsPerBurst > 1)
-        {
-            int rounds = Math.Min(roundsPerBurst, sim.Ammo.HasAmmo ? sim.Ammo.Clip : int.MaxValue);
-            rounds = Math.Max(rounds, 1);
-            fire.ShotsRemainingInBurst = rounds;
-            fire.TotalRoundsInPress = (uint)rounds;
-            roundsInPress = rounds;
-        }
         else
         {
+            // RoundsPerBurst doesn't count presses, the client fires all of them inside one burst (WeaponMode_FireBurst, 0x7AACB0)
             fire.ShotsRemainingInBurst = -1; // full auto: unlimited while held
             fire.TotalRoundsInPress = 0;
             roundsInPress = sim.Ammo.HasAmmo ? Math.Max(1, sim.Ammo.Clip) : 1;
