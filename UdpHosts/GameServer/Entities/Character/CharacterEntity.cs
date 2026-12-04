@@ -117,6 +117,8 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     public Vector2 Heading { get; set; }
     public bool IsNpc { get; private set; }
 
+    public float HoverHeight { get; private set; }
+
     /// <summary>
     ///     Server-only character: never scoped to any client, no physics body, no AI movement. Net captures
     ///     show something like this for NPC-piloted turrets through <c>Turret::ObserverView.GunnerId</c>.
@@ -341,6 +343,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         IsNpc = true;
         ApplyProgressionLevels(level, DefaultEliteLevel);
         _monsterTypeId = typeId;
+        HoverHeight = Systems.Ai.NpcHover.HeightFor(typeId);
 
         // TODO: Consider internalizing into the CharacterLoadout instead?
         var loadout = new CharacterLoadout

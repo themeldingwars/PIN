@@ -36,6 +36,7 @@ public sealed class NpcMovementSystem
     private const float _timeToTopSpeed = 0.25f;
     private const float _brakeAccelerationMultiplier = 1.5f;
     private const float _groundProbeRange = 0.5f;
+    private const float _hoverProbeSlack = 1f;
     private const float _groundProbeRangePerBodyRadius = 0.4f;
     private const float _minStepLift = 0.1f;
 
@@ -487,7 +488,9 @@ public sealed class NpcMovementSystem
         return speed <= _crowdRestSpeed;
     }
 
-    private static float GroundProbeRange(CharacterEntity npc) => MathF.Max(_groundProbeRange, npc.BodySize.Radius * _groundProbeRangePerBodyRadius);
+    private static float GroundProbeRange(CharacterEntity npc) => npc.HoverHeight > 0f
+        ? npc.HoverHeight + _hoverProbeSlack
+        : MathF.Max(_groundProbeRange, npc.BodySize.Radius * _groundProbeRangePerBodyRadius);
 
     /// <summary>
     ///     Launch watchdog: reads the real integrated body Z-velocity (not the entity's reported velocity, which is

@@ -95,6 +95,7 @@ public class EntityManager
         {
             _shard.Physics.CreateDynamicEntity(characterEntity);
             _shard.Physics.RegisterNpcEntity(characterEntity.EntityId);
+            _shard.Physics.SetNpcHover(characterEntity.EntityId, characterEntity.HoverHeight);
         }
 
         _shard.CharacterLifecycle.OnCharacterCreated(characterEntity);

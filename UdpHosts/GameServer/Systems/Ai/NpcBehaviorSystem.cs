@@ -42,6 +42,8 @@ public sealed class NpcBehaviorSystem
 
     // Fallback gap between discrete shots for bolt-action/semi weapons when the weapon profile declares no MsPerBurst.
     private const float _defaultShotIntervalSeconds = 0.5f;
+    private const float _escortLeash = 2.5f;
+    private const float _escortSearchRadius = 40f;
 
     // A weapon reads as ranged (worth firing via the projectile sim) at/above this reach; below it is melee (future).
     private const float _rangedWeaponMinRange = 10f;
@@ -557,6 +559,14 @@ public sealed class NpcBehaviorSystem
 
                 break;
 
+            case BehaviorStyle.Follower:
+                if (!HasLivingTarget(comp) && FindEscortTarget(npc) is { } leader)
+                {
+                    _shard.AI.Follow(npc, leader.EntityId, _escortLeash);
+                }
+
+                break;
+
             case BehaviorStyle.Idle:
                 if (comp.IsMoving && !comp.Commanded && !comp.HasPatrol && !comp.HasWander)
                 {
@@ -565,6 +575,36 @@ public sealed class NpcBehaviorSystem
 
                 break;
         }
+    }
+
+    private bool HasLivingTarget(NpcMovementComponent comp)
+    {
+        return comp.HasTarget && _shard.Entities.TryGetValue(comp.TargetId, out var entity) && entity is CharacterEntity { IsAlive: true };
+    }
+
+    private CharacterEntity? FindEscortTarget(CharacterEntity npc)
+    {
+        CharacterEntity? best = null;
+        var bestDistance = _escortSearchRadius * _escortSearchRadius;
+        foreach (var entity in _shard.Entities.Values)
+        {
+            if (entity is not CharacterEntity { IsNpc: true, IsAlive: true, IsHidden: false } candidate
+                || candidate.EntityId == npc.EntityId
+                || candidate.HoverHeight > 0f
+                || candidate.HostilityInfo.FactionId != npc.HostilityInfo.FactionId)
+            {
+                continue;
+            }
+
+            var distance = Vector3.DistanceSquared(candidate.Position, npc.Position);
+            if (distance < bestDistance)
+            {
+                bestDistance = distance;
+                best = candidate;
+            }
+        }
+
+        return best;
     }
 
     private sealed class BurstFireState

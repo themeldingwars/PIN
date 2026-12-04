@@ -23,6 +23,7 @@ public static class BehaviorInstanceMap
     private const string _meleeCreature = "Arch_FullbodyMelee_Base(combatDist=3)";
     private const string _meleeHumanoid = "Arch_AdditiveMelee_Base(combatDist=1)";
     private const string _idle = "Stand";
+    private const string _escortDrone = "Follower";
     private const string _chosenShockTrooper = "Arch_MedRangedHumanoid_Base(triggerPullTime=1000,fireRestDuration=2850,shotInterval=125,combatDist=20)";
     private const string _chosenJuggernaut = "Arch_MedRangedHumanoid_Base(triggerPullTime=1600,fireRestDuration=2000,combatDist=30)";
     private const string _chosenAnnihilator = "Arch_MedRangedHumanoid_Base(triggerPullTime=2000,fireRestDuration=1000,combatDist=4)";
@@ -82,6 +83,9 @@ public static class BehaviorInstanceMap
 
         // Melee humanoids (Chosen melee).
         [472] = _meleeHumanoid,
+
+        [405] = _escortDrone,
+        [365] = _escortDrone,
 
         // Pets / companion / drones / civilians (idle).
         [224] = _idle,

@@ -48,6 +48,9 @@ public partial class PhysicsEngine
     private const int _sweepMaximumIterations = 8;
 
     private static readonly Vector3 _gravityVector = new(0f, 0f, -8f);
+    private const float _hoverProbeDepth = 5f;
+    private const float _hoverStiffness = 5f;
+    private const float _hoverMaxSpeed = 5f;
 
     private readonly MovementRelay _movement;
     private readonly ILogger _logger;
@@ -58,6 +61,7 @@ public partial class PhysicsEngine
     private readonly Dictionary<ulong, BodyHandle> _entityIdToBody = [];
     private readonly HashSet<ulong> _npcEntityIds = [];
     private readonly Dictionary<ulong, NpcMotorState> _npcMotors = [];
+    private readonly Dictionary<ulong, float> _npcHover = [];
     private readonly PhysicsEngineSettings _settings;
     private readonly ConcurrentQueue<PhysicsCommand> _pendingPhysicsCommands = new();
 
@@ -146,6 +150,7 @@ public partial class PhysicsEngine
         while (!ct.IsCancellationRequested && TimeAccumulator >= TimeStepMs)
         {
             ApplyNpcMotors(TimeStepSeconds);
+            ApplyNpcHover(TimeStepSeconds);
             Simulation.Timestep(TimeStepSeconds, ThreadDispatcher);
             TimeAccumulator -= TimeStepMs;
             tookTimestep = true;
@@ -1111,6 +1116,7 @@ public partial class PhysicsEngine
         _entityIdToBody.Remove(entity.EntityId);
         _bodyToEntityId.Remove(bodyHandle);
         _npcEntityIds.Remove(entity.EntityId);
+        _npcHover.Remove(entity.EntityId);
         _npcMotors.Remove(entity.EntityId);
         Simulation.Bodies.Remove(bodyHandle);
     }
@@ -1303,6 +1309,47 @@ public partial class PhysicsEngine
     ///     is corrected; Z velocity is left to gravity, contacts, and external impulses.
     /// </summary>
     /// <param name="dt">The fixed physics timestep, in seconds.</param>
+    public void SetNpcHover(ulong entityId, float height)
+    {
+        if (height > 0f)
+        {
+            _npcHover[entityId] = height;
+        }
+        else
+        {
+            _npcHover.Remove(entityId);
+        }
+    }
+
+    private void ApplyNpcHover(float dt)
+    {
+        foreach (var (entityId, height) in _npcHover)
+        {
+            if (!_entityIdToBody.TryGetValue(entityId, out var bodyHandle))
+            {
+                continue;
+            }
+
+            var body = Simulation.Bodies[bodyHandle];
+            if (body.Kinematic)
+            {
+                continue;
+            }
+
+            var position = body.Pose.Position;
+            var hit = SegmentRayCast(position + new Vector3(0f, 0f, 0.05f), position - new Vector3(0f, 0f, height + _hoverProbeDepth), entityId, ignoreNpcs: true);
+            if (!hit.Hit)
+            {
+                continue;
+            }
+
+            var error = hit.HitPosition.Z + height - position.Z;
+            var verticalSpeed = Math.Clamp(error * _hoverStiffness, -_hoverMaxSpeed, _hoverMaxSpeed);
+            body.Velocity.Linear.Z = verticalSpeed - (_gravityVector.Z * dt);
+            body.Awake = true;
+        }
+    }
+
     private void ApplyNpcMotors(float dt)
     {
         foreach (var pair in _npcMotors)
