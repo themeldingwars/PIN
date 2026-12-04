@@ -45,11 +45,15 @@
   },
   {
     "id": 430065,
-    "comment": ""
+    "comment": "Confidence high. Energy Intakes to 35862, whose description says \"Called on damage dealt\".",
+    "event": "damage_dealt",
+    "ability": 35862
   },
   {
     "id": 432021,
-    "comment": ""
+    "comment": "Confidence high. Radiation Leak to 35878, description: consecutively activating abilities builds radiation.",
+    "event": "ability_activated",
+    "ability": 35878
   },
   {
     "id": 458350,
@@ -65,7 +69,9 @@
   },
   {
     "id": 479062,
-    "comment": ""
+    "comment": "Confidence high. Ammo Deployer to 35865, description: when activating an ability.",
+    "event": "ability_activated",
+    "ability": 35865
   },
   {
     "id": 527872,
@@ -113,11 +119,15 @@
   },
   {
     "id": 541124,
-    "comment": ""
+    "comment": "Confidence high. Toxic Finale to 36731 \"Explode when dead\", which checks requireCState Incapacitated; description: when incapacitated.",
+    "event": "c_state_changed",
+    "ability": 36731
   },
   {
     "id": 541269,
-    "comment": ""
+    "comment": "Confidence high. Potent Toxins to 36734, which checks damage type 8 itself; description: poison damage snares targets.",
+    "event": "damage_dealt",
+    "ability": 36734
   },
   {
     "id": 543586,
@@ -137,11 +147,15 @@
   },
   {
     "id": 547243,
-    "comment": ""
+    "comment": "Confidence high. Harden to 36791, description: after taking damage.",
+    "event": "damage_taken",
+    "ability": 36791
   },
   {
     "id": 552385,
-    "comment": ""
+    "comment": "Confidence high. Get a Move On to 36800, which checks requireWeaponArmed 1 (holstered); description: when weapon is holstered.",
+    "event": "weapon_changed",
+    "ability": 36800
   },
   {
     "id": 552411,
@@ -149,11 +163,16 @@
   },
   {
     "id": 556087,
-    "comment": ""
+    "comment": "Confidence high. Flame Buffer to 36829, description: activating abilities.",
+    "event": "ability_activated",
+    "ability": 36829
   },
   {
     "id": 560116,
-    "comment": ""
+    "comment": "Confidence high. Anatomy Lessons to 36865 (the cooldown wrapper that calls 36904), description: after dealing damage with your weapon.",
+    "event": "damage_dealt",
+    "ability": 36865,
+    "damage_origin": "weapon"
   },
   {
     "id": 560704,
@@ -161,7 +180,9 @@
   },
   {
     "id": 561396,
-    "comment": ""
+    "comment": "Confidence high. Smart Armor to 36873, which branches on the damage type taken; description: when hit.",
+    "event": "damage_taken",
+    "ability": 36873
   },
   {
     "id": 564723,
@@ -225,7 +246,9 @@
   },
   {
     "id": 590854,
-    "comment": ""
+    "comment": "Confidence high. Second Wind to 36551 \"Apply 1 stack of required kills\", description: killing several enemies.",
+    "event": "kill",
+    "ability": 36551
   },
   {
     "id": 591091,
@@ -233,7 +256,10 @@
   },
   {
     "id": 594229,
-    "comment": ""
+    "comment": "Confidence high. Concussion Shells to 36615, description: headshots.",
+    "event": "damage_dealt",
+    "ability": 36615,
+    "headshot": true
   },
   {
     "id": 594434,
@@ -249,7 +275,9 @@
   },
   {
     "id": 597774,
-    "comment": ""
+    "comment": "Confidence high. Hunter to 37111 (the internal cooldown that calls 36647 \"Damage dealt chain\"), description: repeatedly striking the same target.",
+    "event": "damage_dealt",
+    "ability": 37111
   },
   {
     "id": 615673,
@@ -277,7 +305,9 @@
   },
   {
     "id": 671290,
-    "comment": ""
+    "comment": "Confidence high. Invigorate to 37466, description: activating an ability.",
+    "event": "ability_activated",
+    "ability": 37466
   },
   {
     "id": 706792,
@@ -361,11 +391,15 @@
   },
   {
     "id": 785818,
-    "comment": ""
+    "comment": "Confidence high. Hellbent to 36862 \"damage taken\", description: when you are hit.",
+    "event": "damage_taken",
+    "ability": 36862
   },
   {
     "id": 788844,
-    "comment": ""
+    "comment": "Confidence high. Energy Trap to 36838, description: when an ability is activated.",
+    "event": "ability_activated",
+    "ability": 36838
   },
   {
     "id": 789080,
@@ -373,7 +407,9 @@
   },
   {
     "id": 795249,
-    "comment": ""
+    "comment": "Confidence high. Spiny Armor to 37970 \"Taken Damage\", which calls 37965; description: when damaged, reflect damage.",
+    "event": "damage_taken",
+    "ability": 37970
   },
   {
     "id": 796061,
@@ -385,11 +421,16 @@
   },
   {
     "id": 801235,
-    "comment": ""
+    "comment": "Confidence high. Tactician to 37958 \"Ability Activation\", description: when activating an ability.",
+    "event": "ability_activated",
+    "ability": 37958
   },
   {
     "id": 807417,
-    "comment": ""
+    "comment": "Confidence high. Sure Shot to 37137, description: after hitting a target with your weapon.",
+    "event": "damage_dealt",
+    "ability": 37137,
+    "damage_origin": "weapon"
   },
   {
     "id": 809735,
@@ -401,7 +442,9 @@
   },
   {
     "id": 812481,
-    "comment": ""
+    "comment": "Confidence high. Power Surge to 36580, description: activating an ability heals.",
+    "event": "ability_activated",
+    "ability": 36580
   },
   {
     "id": 838329,
@@ -417,7 +460,9 @@
   },
   {
     "id": 861244,
-    "comment": ""
+    "comment": "Confidence high. Corpse Combustion to 36812, description: when an enemy is killed.",
+    "event": "kill",
+    "ability": 36812
   },
   {
     "id": 863129,
@@ -553,7 +598,10 @@
   },
   {
     "id": 1000284,
-    "comment": ""
+    "comment": "Confidence high. Bloody Rose to 39181, description: runs whenever the frame deals ability damage.",
+    "event": "damage_dealt",
+    "ability": 39181,
+    "damage_origin": "ability"
   },
   {
     "id": 1003607,
@@ -695,7 +743,9 @@
   },
   {
     "id": 1042323,
-    "comment": ""
+    "comment": "Confidence high. Terror of the Huntsman to 39396, description: on kill.",
+    "event": "kill",
+    "ability": 39396
   },
   {
     "id": 1042542,
@@ -1139,7 +1189,9 @@
   },
   {
     "id": 1220829,
-    "comment": ""
+    "comment": "Confidence high. Undying Sun to 40287, which checks health under 25% itself; description: when you drop under 25% health.",
+    "event": "health_changed",
+    "ability": 40287
   },
   {
     "id": 1221174,
@@ -1211,7 +1263,9 @@
   },
   {
     "id": 1231947,
-    "comment": ""
+    "comment": "Confidence high. Reaper Reactor to 40352, which checks health under 50% itself; description: when you drop under 50% health.",
+    "event": "health_changed",
+    "ability": 40352
   },
   {
     "id": 1244341,
@@ -1387,7 +1441,9 @@
   },
   {
     "id": 1342662,
-    "comment": ""
+    "comment": "Confidence high. Personal Shield to 35579, description: every time he uses an ability.",
+    "event": "ability_activated",
+    "ability": 35579
   },
   {
     "id": 1343234,
@@ -1959,7 +2015,9 @@
   },
   {
     "id": 1634079,
-    "comment": ""
+    "comment": "Confidence high. Arcing Bolts to 36713, which checks damage type 35 itself; description: energy weapons chain.",
+    "event": "damage_dealt",
+    "ability": 36713
   },
   {
     "id": 1634415,
