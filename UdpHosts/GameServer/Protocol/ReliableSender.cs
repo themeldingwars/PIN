@@ -61,7 +61,7 @@ internal sealed class ReliableSender
     {
         foreach (var frame in _inFlight)
         {
-            if (now - frame.SentAt < ResendTimeout)
+            if (!frame.FastRetransmit && now - frame.SentAt < ResendTimeout)
             {
                 continue;
             }
@@ -74,6 +74,7 @@ internal sealed class ReliableSender
             ResendTimeout = ClampTimeout(ResendTimeout * 1.5);
             frame.SendCount++;
             frame.SentAt = now;
+            frame.FastRetransmit = false;
             Resent++;
             send(ResendCopy(frame));
         }
@@ -107,7 +108,8 @@ internal sealed class ReliableSender
 
     /// <summary>
     ///     Handles a MatrixAck or GSSAck: everything up to <paramref name="cumulative" /> arrived, and so did each of
-    ///     the selective acks past a gap.
+    ///     the selective acks past a gap. Frames older than the newest selective ack that have been out for
+    ///     <see cref="MinResendTimeout" /> go out again with the next pump, like the client's fast retransmit.
     /// </summary>
     /// <returns>The acked frames, oldest first</returns>
     public List<InFlight> Acked(ushort cumulative, ReadOnlySpan<ushort> selective, DateTime now)
@@ -134,6 +136,26 @@ internal sealed class ReliableSender
                 {
                     var rtt = now - frame.SentAt;
                     ResendTimeout = ClampTimeout(((rtt / 2) + (rtt * 2) + ResendTimeout) / 2);
+                }
+            }
+        }
+
+        var highest = cumulative;
+        foreach (var sequence in selective)
+        {
+            if (unchecked((short)(sequence - highest)) > 0)
+            {
+                highest = sequence;
+            }
+        }
+
+        if (highest != cumulative)
+        {
+            foreach (var frame in _inFlight)
+            {
+                if (unchecked((short)(frame.Sequence - highest)) < 0 && now - frame.SentAt >= MinResendTimeout)
+                {
+                    frame.FastRetransmit = true;
                 }
             }
         }
@@ -169,5 +191,6 @@ internal sealed class ReliableSender
         public byte[] Frame { get; } = frame;
         public DateTime SentAt { get; set; } = sentAt;
         public int SendCount { get; set; } = 1;
+        public bool FastRetransmit { get; set; }
     }
 }
