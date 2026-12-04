@@ -123,24 +123,25 @@ public static class TagfileParser
     {
         byte input;
         bool hasMore;
-        uint result = 0;
+        ulong result = 0;
         byte index = 0;
         do
         {
-            // A uint never needs more than 5 bytes, a longer run is a corrupt file
-            if (index == 5)
+            // Ints can be 64-bit (e.g. hkpPropertyValue), they're read whole and truncated. More than 10 bytes is a
+            // corrupt file.
+            if (index == 10)
             {
-                throw new InvalidDataException("Tagfile varint is longer than 5 bytes");
+                throw new InvalidDataException("Tagfile varint is longer than 10 bytes");
             }
 
             input = reader.ReadByte();
             hasMore = (byte)(input >> 7) == 1;
-            result = ((input & 0x7Fu) << (7 * index)) | result;
+            result |= (input & 0x7Ful) << (7 * index);
             index++;
         }
         while (hasMore);
 
-        return (result >> 1, (byte)(result & 0x01) == 1);
+        return ((uint)(result >> 1), (result & 0x01) == 1);
     }
 
     private static string ParseString(BinaryReader reader, BinaryTagfile data)
