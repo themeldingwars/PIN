@@ -102,6 +102,13 @@ public class AptitudeTargets : IEnumerable<IAptitudeTarget>
         return false;
     }
 
+    public bool TryPeekFirst(out IAptitudeTarget result)
+    {
+        result = _targets.Count != 0 ? _targets[0] : null;
+
+        return result != null;
+    }
+
     public IAptitudeTarget Peek()
     {
         return _targets[^1];

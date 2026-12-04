@@ -62,6 +62,16 @@ public class CharacterUnlocks
     public bool Has(string unlockType, uint unlockId, uint frameId = 0)
         => _unlocks.Contains(new UnlockKey(unlockType, unlockId, frameId));
 
+    public bool HasOnAnyFrame(string unlockType, uint unlockId)
+    {
+        if (unlockType == UnlockTypes.Certificate && CustomDBInterface.GetDefaultCertificates().Any(c => c.Id == unlockId))
+        {
+            return true;
+        }
+
+        return _unlocks.Any(u => u.UnlockType == unlockType && u.UnlockId == unlockId);
+    }
+
     /// <summary>
     /// Replace the set with the persisted unlocks of the character. An empty list is valid and means the
     /// character has no unlocks.

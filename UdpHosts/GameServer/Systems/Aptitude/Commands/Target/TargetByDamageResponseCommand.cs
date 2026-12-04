@@ -1,13 +1,9 @@
-using GameServer.Entities;
-using GameServer.StaticDB;
 using GameServer.StaticDB.Records.aptfs;
 
 namespace GameServer.Systems.Aptitude.Commands.Target;
 
 public class TargetByDamageResponseCommand : Command, ICommand
 {
-    private const uint _any = 1;
-
     private TargetByDamageResponseCommandDef Params;
 
     public TargetByDamageResponseCommand(TargetByDamageResponseCommandDef par)
@@ -56,43 +52,13 @@ public class TargetByDamageResponseCommand : Command, ICommand
         return;
     }
 
-    /// <summary>
-    ///     The client's matcher resolves the
-    ///     target's game object, takes its damage response off the damageable component, and requires both
-    ///     the response id and the vulnerability to the damage type to clear.
-    /// </summary>
-    /// <param name="context">The executing context</param>
-    /// <param name="target">The candidate target</param>
-    /// <param name="damageTypeId">The damage type the vulnerability is tested against, already resolved</param>
-    /// <returns>True when the target matches the command's damage response</returns>
     private bool MatchesDamageResponse(Context context, IAptitudeTarget target, byte damageTypeId)
     {
-        if (!context.Shard.Entities.TryGetValue(target.EntityId, out IEntity entity) || entity == null)
-        {
-            // The client's GetByGUID lookup failing is a no match too.
-            return false;
-        }
-
         if (Params.NotInvulnerable == 1)
         {
             Logger.Debug("{Command} {CommandId} has NotInvulnerable set, which the server has no state for", nameof(TargetByDamageResponseCommand), Params.Id);
         }
 
-        byte damageResponse = entity.DamageResponse;
-        if (Params.DamageresponseId != _any && Params.DamageresponseId != damageResponse)
-        {
-            return false;
-        }
-
-        if (damageTypeId != _any)
-        {
-            float multiplier = SDBInterface.GetDamageResponseDamageType(damageResponse, damageTypeId) ?? 1f;
-            if (multiplier <= Params.VulnerableTol)
-            {
-                return false;
-            }
-        }
-
-        return true;
+        return DamageResponseMatch.Matches(context, target, Params.DamageresponseId, damageTypeId, Params.VulnerableTol);
     }
 }

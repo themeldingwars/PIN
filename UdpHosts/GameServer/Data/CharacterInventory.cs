@@ -409,6 +409,11 @@ public class CharacterInventory
         return _resources.TryGetValue(sdbId, out var value) ? value.Quantity : 0;
     }
 
+    public uint GetItemCount(uint sdbId)
+    {
+        return (uint)_items.Values.Count(item => item.SdbId == sdbId) + GetResourceQuantity(sdbId);
+    }
+
     public void AddLoadout(Loadout loadout)
     {
         _loadouts.Add(loadout.PveLoadoutId, loadout);

@@ -133,6 +133,7 @@ public class MovementRelay
 
         if (sendJumpActioned)
         {
+            character.RecordJump(_shard.CurrentTime);
             _shard.EntityMan.SendToScoped(character, new JumpActioned { ShortTime = input.ShortTime });
         }
 

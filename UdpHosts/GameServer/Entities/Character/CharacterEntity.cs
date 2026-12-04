@@ -2527,6 +2527,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     public void SetLastDamage(DamageInfo damageInfo)
     {
         LastDamage = damageInfo;
+        LastDamageTakenTime = Shard.CurrentTime;
     }
 
     public bool TryGetGibVisualsId(out uint gibVisualsId)
