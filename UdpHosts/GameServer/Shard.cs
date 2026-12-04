@@ -191,7 +191,16 @@ public class Shard : IShard
             catch (Exception e)
             {
                 Logger.Error(e, "Network tick of socket {SocketId} failed", client.SocketId);
-                client.Close("its network tick failed");
+                try
+                {
+                    client.Close("its network tick failed");
+                }
+                catch (Exception closeError)
+                {
+                    // Closing saves and leaves the shard, the broken client state can make that throw too
+                    Logger.Error(closeError, "Closing socket {SocketId} failed", client.SocketId);
+                    Clients.Remove(client.SocketId);
+                }
             }
         }
 
