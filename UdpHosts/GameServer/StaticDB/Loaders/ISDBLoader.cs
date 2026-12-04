@@ -54,6 +54,8 @@ public interface ISDBLoader
     // dbvisualrecords
     Dictionary<uint, WarpaintPalette> LoadWarpaintPalettes();
     Dictionary<uint, VisualRecord> LoadVisualRecord();
+    Dictionary<uint, Dictionary<string, System.Numerics.Vector3>> LoadHardpoints();
+    Dictionary<uint, uint> LoadVisualRecordMeshes();
 
     // dbitems
     Dictionary<uint, AttributeCategory> LoadAttributeCategory();

@@ -74,6 +74,8 @@ public sealed class ResolvedBehavior
     public Perception Perception { get; } = new();
     public WanderParams Wander { get; } = new();
     public IReadOnlyList<AbilityMove> Abilities { get; }
+    public bool HoldsNest { get; set; }
+    public bool ScopesIn { get; set; }
 
     public bool IsEmpty => Name.Length == 0;
 }

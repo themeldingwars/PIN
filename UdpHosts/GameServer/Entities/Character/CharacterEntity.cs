@@ -111,6 +111,8 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
 
     /// <summary>The size of the current battleframe, what navigation and spawning go by.</summary>
     public BodySize BodySize { get; private set; } = BodySize.Biped;
+    public AimHeights AimHeights { get; private set; } = AimHeights.Biped;
+    public uint NpcShotIntervalMs { get; set; }
 
     public INetworkPlayer Player { get; set; }
     public bool IsPlayerControlled => Player != null;
@@ -1115,6 +1117,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
                 }
 
                 battleframeVisualRecord = SDBInterface.GetVisualRecord(battleframeVisualGroupRecord.VisualrecId);
+                AimHeights = AimHeights.ForVisualRecord(battleframeVisualGroupRecord.VisualrecId, battleframeRecord.MinRandScale > 0f ? battleframeRecord.MinRandScale : 1f);
             }
             catch
             {
@@ -2109,7 +2112,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
 
     public Vector3 GetProjectileOrigin(Vector3 aimDirection)
     {
-        return CalculateProjectileOrigin(Position, Orientation, IsCrouching, aimDirection);
+        return CalculateProjectileOrigin(Position, Orientation, IsCrouching, aimDirection, MuzzleHeight);
     }
 
     /// <summary>
@@ -2123,7 +2126,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     {
         TryGetInterpolatedPose(clientTimeMs, shooterVelocity, out var position, out var orientation, out var movementState);
         var crouching = new MovementStateContainer { MovementStateValue = (ushort)movementState }.Crouch;
-        return CalculateProjectileOrigin(position, orientation, crouching, aimDirection);
+        return CalculateProjectileOrigin(position, orientation, crouching, aimDirection, MuzzleHeight);
     }
 
     /// <summary>
@@ -2675,16 +2678,31 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         _ => 0,
     };
 
+    // Only a zoom scope with an 0x20 alt switches the fire mode, any other scope just zooms (client 0x7AF0F0)
+    public WeaponScope GetAltSelectingScope(byte slot)
+    {
+        if (GetWeaponDetails(slot, 0)?.Weapon is not { ScopeId: not 0 } main
+            || GetWeaponDetails(slot, 1)?.Weapon is not { } alt
+            || SDBInterface.GetWeaponScope(main.ScopeId) is not { } scope)
+        {
+            return null;
+        }
+
+        return scope.Minzoom != 0f && scope.Maxzoom != 0f && (alt.WeaponFlags & 0x20) != 0 ? scope : null;
+    }
+
     private static Dictionary<MonsterVisualOptionType, List<uint>> GroupOptionsByType(IEnumerable<MonsterVisualOption> options)
         => options.GroupBy(o => (MonsterVisualOptionType)o.Type)
                     .ToDictionary(g => g.Key, g => g.Select(o => o.Value).ToList());
 
-    private static Vector3 CalculateProjectileOrigin(Vector3 position, Quaternion orientation, bool crouching, Vector3 aimDirection)
+    private float MuzzleHeight => IsNpc ? AimHeights.Muzzle : AimHeights.Biped.Muzzle;
+
+    private static Vector3 CalculateProjectileOrigin(Vector3 position, Quaternion orientation, bool crouching, Vector3 aimDirection, float muzzleHeight)
     {
-        var muzzleBase = new Vector3(0.2f, 0.0f, 1.62f); // TODO: Should probably vary by character
+        var muzzleBase = new Vector3(0.2f, 0.0f, muzzleHeight);
         if (crouching)
         {
-            muzzleBase.Z = 1.08f;
+            muzzleBase.Z = muzzleHeight * 1.08f / 1.62f;
         }
 
         var muzzleBaseWorld = QuaternionEx.Transform(muzzleBase, QuaternionEx.Inverse(orientation)); // Match the characters orientation

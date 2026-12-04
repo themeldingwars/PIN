@@ -105,6 +105,7 @@ public sealed class NpcMovementSystem
     // Standoff band hysteresis: only re-approach once the target is this far beyond CombatDist, so a strafe leg that
     // nudges the gap slightly past CombatDist doesn't immediately trigger a full approach (which would drag the NPC in).
     private const float _combatApproachHysteresis = 1.5f;
+    private const float _nestReleaseDistance = 3f;
 
     private static readonly float _bipedMinNormalZ = MathF.Cos(75f * MathF.PI / 180f);
 
@@ -605,6 +606,27 @@ public sealed class NpcMovementSystem
             comp.SetCombatFacing(Vector3.Normalize(toTarget));
         }
 
+        if (comp.Behavior.CurrentResolved.HoldsNest && !comp.NestReleased)
+        {
+            if (comp.Nest is not { } nest)
+            {
+                comp.SetNest(npc.Position);
+                if (comp.IsMoving)
+                {
+                    StopNpc(npc, comp);
+                }
+
+                return;
+            }
+
+            if (HorizontalDistance(npc.Position, nest) <= _nestReleaseDistance)
+            {
+                return;
+            }
+
+            comp.ReleaseNest();
+        }
+
         var distance = HorizontalDistance(npc.Position, target.Position);
         if (comp.CombatMinDist > 0f && distance < comp.CombatMinDist)
         {
@@ -734,9 +756,8 @@ public sealed class NpcMovementSystem
             return;
         }
 
-        // Aim muzzle-to-chest (Z-up): a small torso offset on both ends keeps the line roughly horizontal.
-        var muzzle = new Vector3(npc.Position.X, npc.Position.Y, npc.Position.Z + 1.2f);
-        var chest = new Vector3(target.Position.X, target.Position.Y, target.Position.Z + 1.0f);
+        var muzzle = new Vector3(npc.Position.X, npc.Position.Y, npc.Position.Z + npc.AimHeights.Muzzle);
+        var chest = new Vector3(target.Position.X, target.Position.Y, target.Position.Z + target.AimHeights.Torso);
         var aim = chest - muzzle;
         if (aim.LengthSquared() <= 0.0001f)
         {
@@ -1245,6 +1266,12 @@ public sealed class NpcMovementSystem
         var bodyVel = _shard.Physics.GetNpcVelocity(npc);
         var horizontalSpeed = new Vector3(bodyVel.X, bodyVel.Y, 0f).Length();
         npc.MovementState = BuildMovementState(comp, grounded, horizontalSpeed, isSteering: false);
+
+        if (comp.HasCombat)
+        {
+            AimAtCombatTarget(npc, comp);
+            _shard.Physics.SetNpcOrientation(npc, npc.Orientation);
+        }
     }
 
     private void StopNpc(CharacterEntity npc, NpcMovementComponent comp)

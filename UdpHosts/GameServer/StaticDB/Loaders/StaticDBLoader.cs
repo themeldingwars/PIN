@@ -215,6 +215,24 @@ public class StaticDBLoader : ISDBLoader
         .ToDictionary(row => row.Id);
     }
 
+    public Dictionary<uint, Dictionary<string, System.Numerics.Vector3>> LoadHardpoints()
+    {
+        return LoadStaticDB<Hardpoints>("dbvisualrecords::Hardpoints")
+        .Where(row => row.Transform?.w != null)
+        .GroupBy(row => row.MeshAssetId)
+        .ToDictionary(group => group.Key, group => group
+            .GroupBy(row => row.Name)
+            .ToDictionary(named => named.Key, named => new System.Numerics.Vector3(named.First().Transform.w.x, named.First().Transform.w.y, named.First().Transform.w.z)));
+    }
+
+    public Dictionary<uint, uint> LoadVisualRecordMeshes()
+    {
+        return LoadStaticDB<VisualRecordLod>("dbvisualrecords::VisualRecordLod")
+        .Where(row => row.MeshAssetId != 0)
+        .GroupBy(row => row.VisualRecordId)
+        .ToDictionary(group => group.Key, group => group.OrderBy(row => row.Order).First().MeshAssetId);
+    }
+
     public Dictionary<uint, AttributeCategory> LoadAttributeCategory()
     {
         return LoadStaticDB<AttributeCategory>("dbitems::AttributeCategory")

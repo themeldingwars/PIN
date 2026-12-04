@@ -1,3 +1,5 @@
+using System.Linq;
+using GameServer.Entities.Character;
 using GameServer.StaticDB.Records.customdata;
 
 namespace GameServer.Systems.Aptitude.Commands.Target;
@@ -14,6 +16,17 @@ public class TargetAiTargetCommand : Command, ICommand
 
     public override void Execute(Context context, ref CommandResult result)
     {
+        var targetId = (context.Self as CharacterEntity)?.NpcMovement?.CombatTargetId ?? 0;
+
+        if (targetId != 0
+            && context.Shard.Entities.TryGetValue(targetId, out var entity)
+            && entity is IAptitudeTarget target
+            && !context.Targets.Contains(target))
+        {
+            context.Targets.Push(target);
+        }
+
+        result.SetPass(StatusCode.None);
     }
 
     public override void Reset(Context context)

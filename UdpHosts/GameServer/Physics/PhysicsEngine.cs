@@ -314,6 +314,28 @@ public partial class PhysicsEngine
         body.Awake = true;
     }
 
+    public void SetNpcOrientation(CharacterEntity entity, Quaternion orientation)
+    {
+        if (!_entityIdToBody.TryGetValue(entity.EntityId, out var bodyHandle))
+        {
+            return;
+        }
+
+        var body = Simulation.Bodies[bodyHandle];
+        if (body.Kinematic)
+        {
+            return;
+        }
+
+        if (_npcMotors.TryGetValue(entity.EntityId, out var motor))
+        {
+            motor.Orientation = orientation;
+        }
+
+        body.Velocity.Angular = Vector3.Zero;
+        body.Pose.Orientation = ToBodyOrientation(orientation);
+    }
+
     /// <summary>
     ///     Brakes a dynamic NPC body toward zero horizontal velocity using a bounded impulse.
     /// </summary>

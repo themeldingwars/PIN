@@ -34,6 +34,8 @@ public static class BehaviorResolver
         resolved.Cadence.FireRestDuration = ReadFloat(p, "fireRestDuration");
         resolved.Cadence.ShotInterval = ReadFloat(p, "shotInterval");
         resolved.Cadence.SinglePress = ReadBool(p, "singlePress") ?? false;
+        resolved.HoldsNest = Contains(behavior.Name, "Sniper");
+        resolved.ScopesIn = ReadBool(p, "scopeIn") ?? Contains(behavior.Name, "Sniper");
 
         resolved.Spacing.CombatDist = ReadFloat(p, "combatDist");
         resolved.Spacing.MinDist = ReadFloat(p, "minDist");

@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using System.Threading;
+using AeroMessages.GSS.Character;
 using GameServer.Entities.Character;
 using GameServer.Physics;
 using GameServer.Systems.Ai.Behavior;
@@ -54,6 +55,8 @@ public sealed class NpcBehaviorSystem
 
     // triggerPullTime / fireRestDuration / am1Cooldown are stored in milliseconds in the SDB.
     private const float _msToSeconds = 0.001f;
+    private const uint _chargedShotReleaseMs = 400;
+    private const uint _scopeInLeadMs = 1330;
 
     private readonly IShard _shard;
     private readonly ILogger _logger;
@@ -376,6 +379,13 @@ public sealed class NpcBehaviorSystem
         var inRange = (range >= _rangedWeaponMinRange || (combat.Style == BehaviorStyle.Ranged && range > 0f)) && dist <= range && los
             && !npc.HasCombatFlag(CombatFlag.RestrictWeapon);
         var details = npc.GetActiveWeaponDetails();
+        if (details?.Weapon is { } weapon && (weapon.MsChargeUp > 0 || (!combat.Cadence.SinglePress && WeaponSim.WeaponSim.IsHeldNpcFireMode(weapon))))
+        {
+            RunHeldTrigger(npc, combat, details, inRange, dt);
+            RunAbilityTimers(npc, combat, target, combatDist, dist, dt, los);
+            return;
+        }
+
         if (!combat.Cadence.SinglePress)
         {
             RunBurstFire(npc, combat, details, inRange, dt);
@@ -405,6 +415,94 @@ public sealed class NpcBehaviorSystem
         _fireRest[npc.EntityId] = restLeft;
 
         RunAbilityTimers(npc, combat, target, combatDist, dist, dt, los);
+    }
+
+    private void RunHeldTrigger(CharacterEntity npc, ResolvedBehavior combat, CharacterEntity.ActiveWeaponDetails details, bool inRange, float dt)
+    {
+        var rest = RestSeconds(combat);
+        if (!_burstFire.TryGetValue(npc.EntityId, out var state))
+        {
+            state = new BurstFireState { RestLeft = rest };
+            _burstFire[npc.EntityId] = state;
+        }
+
+        var now = _shard.CurrentTime;
+        if (state.Firing)
+        {
+            state.Elapsed += dt;
+            if (inRange && state.Elapsed < state.NextShot)
+            {
+                return;
+            }
+
+            EnqueueFire(npc, WeaponFireEventType.FireEnd, now);
+            SetScoped(npc, state, false, now);
+            state.Firing = false;
+            state.RestLeft = rest;
+            return;
+        }
+
+        if (!inRange)
+        {
+            SetScoped(npc, state, false, now);
+            state.RestLeft = rest;
+            return;
+        }
+
+        state.RestLeft -= dt;
+        if (combat.ScopesIn && state.RestLeft * 1000f <= _scopeInLeadMs)
+        {
+            SetScoped(npc, state, true, now);
+        }
+
+        if (state.RestLeft > 0f || (state.Scoped && unchecked(now - state.ScopeTime) < _scopeInLeadMs))
+        {
+            return;
+        }
+
+        state.Firing = true;
+        state.Elapsed = 0f;
+        state.NextShot = HoldMs(combat, details) * _msToSeconds;
+        npc.NpcShotIntervalMs = combat.Cadence.ShotInterval is float interval and > 0f ? (uint)interval : 0u;
+        EnqueueFire(npc, WeaponFireEventType.FireBurst, now);
+    }
+
+    private static uint HoldMs(ResolvedBehavior combat, CharacterEntity.ActiveWeaponDetails details)
+    {
+        var profile = details.WeaponProfile;
+        var charge = Math.Max(profile.MsChargeUpMin, profile.MsChargeUp);
+        return WeaponSim.WeaponSim.IsContinuousFireMode(details.Weapon) ? charge + BurstMs(combat) : charge + _chargedShotReleaseMs;
+    }
+
+    private void SetScoped(CharacterEntity npc, BurstFireState state, bool scoped, uint time)
+    {
+        if (state.Scoped == scoped)
+        {
+            return;
+        }
+
+        var slot = npc.WeaponIndex.Index;
+        if (slot is not (1 or 2) || npc.GetAltSelectingScope(slot) is not { } scope)
+        {
+            return;
+        }
+
+        state.Scoped = scoped;
+        state.ScopeTime = time;
+        npc.SetFireMode((byte)(slot - 1), new FireModeData { Mode = (byte)(scoped ? 1 : 0), Time = time });
+        if (scope.Statusfx == 0)
+        {
+            return;
+        }
+
+        if (scoped)
+        {
+            _shard.Abilities.DoApplyEffect(scope.Statusfx, npc, new Context(_shard, npc) { InitTime = time });
+        }
+        else
+        {
+            _shard.Abilities.DoRemoveEffect(npc, scope.Statusfx, time);
+        }
     }
 
     private void RunBurstFire(CharacterEntity npc, ResolvedBehavior combat, CharacterEntity.ActiveWeaponDetails? details, bool inRange, float dt)
@@ -454,10 +552,24 @@ public sealed class NpcBehaviorSystem
         state.Elapsed += dt;
     }
 
-    // Clears the NPC's fire countdown when it leaves combat. The 1ms presses already enqueue their own FireEnd, so no
-    // held trigger needs to be released here.
+    // Clears the NPC's fire countdown when it leaves combat.
     private void StopFiring(CharacterEntity npc)
     {
+        _burstFire.TryGetValue(npc.EntityId, out var state);
+        if (!npc.IsAlive)
+        {
+            _shard.WeaponSim.StopNpcFire(npc);
+        }
+        else if (state is { Firing: true })
+        {
+            EnqueueFire(npc, WeaponFireEventType.FireEnd, _shard.CurrentTime);
+        }
+
+        if (state != null)
+        {
+            SetScoped(npc, state, false, _shard.CurrentTime);
+        }
+
         _burstFire.Remove(npc.EntityId);
         _fireRest.Remove(npc.EntityId);
     }
@@ -614,5 +726,7 @@ public sealed class NpcBehaviorSystem
         public float Elapsed;
         public float NextShot;
         public float RestLeft;
+        public bool Scoped;
+        public uint ScopeTime;
     }
 }

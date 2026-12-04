@@ -655,8 +655,8 @@ public class Factory
             //     return new MountVehicleCommand(CustomDBInterface.GetMountVehicleCommandDef(commandId));
             case CommandType.RequireIsNPC:
                 return new RequireIsNPCCommand(SDBInterface.GetRequireIsNPCCommandDef(commandId));
-            // case CommandType.TargetAiTarget:
-            //     return new TargetAiTargetCommand(CustomDBInterface.GetTargetAiTargetCommandDef(commandId));
+            case CommandType.TargetAiTarget:
+                return new TargetAiTargetCommand(CustomDBInterface.GetTargetAiTargetCommandDef(commandId));
             // case CommandType.ModifyDamageForInflict:
             //     return new ModifyDamageForInflictCommand(CustomDBInterface.GetModifyDamageForInflictCommandDef(commandId));
             // case CommandType.ApplyAmmoRider:

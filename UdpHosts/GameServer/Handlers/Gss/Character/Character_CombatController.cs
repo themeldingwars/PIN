@@ -455,16 +455,5 @@ public static class Character_CombatController
         return abilityId;
     }
 
-    // Only a zoom scope with an 0x20 alt switches the fire mode, any other scope just zooms (client 0x7AF0F0)
-    private static bool ScopeSelectsAlt(CharacterEntity character, byte slot)
-    {
-        if (character.GetWeaponDetails(slot, 0)?.Weapon is not { ScopeId: not 0 } main
-            || character.GetWeaponDetails(slot, 1)?.Weapon is not { } alt
-            || SDBInterface.GetWeaponScope(main.ScopeId) is not { } scope)
-        {
-            return false;
-        }
-
-        return scope.Minzoom != 0f && scope.Maxzoom != 0f && (alt.WeaponFlags & 0x20) != 0;
-    }
+    private static bool ScopeSelectsAlt(CharacterEntity character, byte slot) => character.GetAltSelectingScope(slot) != null;
 }

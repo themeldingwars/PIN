@@ -767,7 +767,7 @@ public class CustomDBLoader
 
     public Dictionary<uint, TargetAiTargetCommandDef> LoadTargetAiTargetCommandDef()
     {
-        return LoadJSON<TargetAiTargetCommandDef>("./StaticDB/CustomData/Todo/aptgss_TargetAiTargetCommandDef.json")
+        return LoadJSON<TargetAiTargetCommandDef>("./StaticDB/CustomData/aptgss_TargetAiTargetCommandDef.json")
             .ToDictionary(row => row.Id);
     }
 

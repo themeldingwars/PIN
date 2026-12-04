@@ -65,6 +65,8 @@ public class SDBInterface
     // dbvisualrecords
     private static Dictionary<uint, WarpaintPalette> _warpaintPalettes;
     private static Dictionary<uint, VisualRecord> _visualRecord;
+    private static Dictionary<uint, Dictionary<string, System.Numerics.Vector3>> _hardpoints;
+    private static Dictionary<uint, uint> _visualRecordMeshes;
 
     // dbitems
     private static Dictionary<uint, AttributeCategory> _attributeCategory;
@@ -359,6 +361,8 @@ public class SDBInterface
         // dbvisualrecords
         _warpaintPalettes = loader.LoadWarpaintPalettes();
         _visualRecord = loader.LoadVisualRecord();
+        _hardpoints = loader.LoadHardpoints();
+        _visualRecordMeshes = loader.LoadVisualRecordMeshes();
 
         // dbitems
         _attributeCategory = loader.LoadAttributeCategory();
@@ -673,6 +677,10 @@ public class SDBInterface
     // dbvisualrecords
     public static WarpaintPalette GetWarpaintPalette(uint id) => _warpaintPalettes.GetValueOrDefault(id);
     public static VisualRecord GetVisualRecord(uint id) => _visualRecord.GetValueOrDefault(id);
+    public static uint GetVisualRecordMesh(uint visualRecordId) => _visualRecordMeshes.GetValueOrDefault(visualRecordId);
+
+    public static System.Numerics.Vector3? GetHardpoint(uint meshAssetId, string name)
+        => _hardpoints.TryGetValue(meshAssetId, out var hardpoints) && hardpoints.TryGetValue(name, out var position) ? position : null;
 
     // dbitems
     public static RootItem GetRootItem(uint id) => _rootItem.GetValueOrDefault(id);

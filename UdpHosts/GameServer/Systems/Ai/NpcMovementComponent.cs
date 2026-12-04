@@ -100,6 +100,9 @@ public sealed class NpcMovementComponent
     public float CombatMinDist { get; private set; }
     public bool HasCombat => CombatTargetId != 0;
 
+    public Vector3? Nest { get; private set; }
+    public bool NestReleased { get; private set; }
+
     public float AggroRangeMultiplier { get; set; } = 1f;
 
     public ulong ProvokedBy { get; private set; }
@@ -271,6 +274,17 @@ public sealed class NpcMovementComponent
         CombatDist = combatDist;
         CombatMinDist = minDist;
         Mode = NpcMovementMode.Combat;
+    }
+
+    public void SetNest(Vector3 position)
+    {
+        Nest = position;
+    }
+
+    public void ReleaseNest()
+    {
+        Nest = null;
+        NestReleased = true;
     }
 
     /// <summary>Drops the combat target. The caller is responsible for braking the body.</summary>

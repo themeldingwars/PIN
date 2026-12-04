@@ -22,8 +22,12 @@ public class WeaponSim
     // Charge kept when switching between linked fire modes, unverified.
     private const float _chargeSwitchKeepFraction = 1.0f;
     private const uint _shotFireWaitMs = 500;
+    private const uint _heldBurstRestampMs = 200;
+    private const uint _heldBurstWindowMs = 1600;
+    private const uint _npcProjectileMessageMs = 500;
 
     private readonly Dictionary<ulong, WeaponPlayerSim> _weaponSimState;
+    private readonly HashSet<ulong> _npcChargeAttacks = [];
     private readonly Shard _shard;
     private readonly ILogger _logger;
     private readonly ulong _updateIntervalMs = 50;
@@ -224,6 +228,37 @@ public class WeaponSim
         RestockAmmoSlot(entity, 2, 1);
     }
 
+    /// <summary>
+    ///     True when the fire mode fires continuously while the trigger is held (resumes after a reload).
+    ///     M2 (bolt action / semi) and M4 (charge) need a fresh trigger press.
+    /// </summary>
+    /// <param name="weapon">The active weapon template.</param>
+    /// <returns>True when a held trigger fires continuously; false when each shot needs a fresh press.</returns>
+    internal static bool IsContinuousFireMode(WeaponTemplateResult weapon)
+    {
+        // Bolt-action weapons (the BoltAction flag, which is independent of the low-bit burst mode) and the M2/M4 modes
+        // require a fresh trigger press per shot: a held trigger must not auto-repeat. This is the server-side guard that
+        // stops a held trigger (e.g. an NPC's) from firing a bolt-action weapon more than once per press.
+        if (((WeaponFlags)weapon.WeaponFlags).BoltAction)
+        {
+            return false;
+        }
+
+        byte burstMode = (byte)(weapon.WeaponFlags & 7u);
+        return burstMode != 2 && burstMode != 4;
+    }
+
+    /// <summary>
+    ///     True when the active mode is the M1 chargeup weapon: the first shot of a press is
+    ///     gated on the weapon charge reaching the armed threshold.
+    /// </summary>
+    /// <param name="weapon">The active weapon template.</param>
+    /// <returns>True when the mode is the M1 chargeup weapon.</returns>
+    internal static bool IsM1Chargeup(WeaponTemplateResult weapon)
+    {
+        return (weapon.WeaponFlags & 7u) == 1u && weapon.MsChargeUp > 0;
+    }
+
     private static bool NeedsAmmo(int ammo, int max) => ammo < max && (max < 10000 || ammo <= max / 2);
 
     private static bool TrySolveBallisticAim(Vector3 origin, Vector3 target, float speed, float gravity, out Vector3 aim)
@@ -277,37 +312,6 @@ public class WeaponSim
 
         aim = Vector3.Normalize(new Vector3((float)dirX, (float)dirY, (float)tan));
         return true;
-    }
-
-    /// <summary>
-    ///     True when the fire mode fires continuously while the trigger is held (resumes after a reload).
-    ///     M2 (bolt action / semi) and M4 (charge) need a fresh trigger press.
-    /// </summary>
-    /// <param name="weapon">The active weapon template.</param>
-    /// <returns>True when a held trigger fires continuously; false when each shot needs a fresh press.</returns>
-    private static bool IsContinuousFireMode(WeaponTemplateResult weapon)
-    {
-        // Bolt-action weapons (the BoltAction flag, which is independent of the low-bit burst mode) and the M2/M4 modes
-        // require a fresh trigger press per shot: a held trigger must not auto-repeat. This is the server-side guard that
-        // stops a held trigger (e.g. an NPC's) from firing a bolt-action weapon more than once per press.
-        if (((WeaponFlags)weapon.WeaponFlags).BoltAction)
-        {
-            return false;
-        }
-
-        byte burstMode = (byte)(weapon.WeaponFlags & 7u);
-        return burstMode != 2 && burstMode != 4;
-    }
-
-    /// <summary>
-    ///     True when the active mode is the M1 chargeup weapon: the first shot of a press is
-    ///     gated on the weapon charge reaching the armed threshold.
-    /// </summary>
-    /// <param name="weapon">The active weapon template.</param>
-    /// <returns>True when the mode is the M1 chargeup weapon.</returns>
-    private static bool IsM1Chargeup(WeaponTemplateResult weapon)
-    {
-        return (weapon.WeaponFlags & 7u) == 1u && weapon.MsChargeUp > 0;
     }
 
     /// <summary>
@@ -620,7 +624,15 @@ public class WeaponSim
 
         // NPCs have no FireBurst/FireEnd commands; the CombatView burst pair is the client-side attack signal. Stamp a
         // single-shot burst at the authoritative shot time (the AI now presses/releases in 1ms).
-        if (!entity.IsPlayerControlled)
+        var held = !entity.IsPlayerControlled && sim.Fire.TriggerHeld && IsHeldNpcFireMode(weapon);
+        if (held)
+        {
+            if (!sim.HeldStamped && !sim.HeldWindowClosed)
+            {
+                StampHeldBurst(entity, sim, time);
+            }
+        }
+        else if (!entity.IsPlayerControlled)
         {
             entity.SetFireBurst(time);
             entity.SetFireEnd(time + 1);
@@ -642,7 +654,10 @@ public class WeaponSim
             // server's aim. This is the single WeaponProjectileFired path for both players and NPCs (which have no
             // client). Fire *timing* (the client animation) is stamped separately on the CombatView via
             // SetFireBurst/SetFireEnd.
-            BroadcastWeaponProjectileFired(entity, time, aim, velocity);
+            if (ShouldSendProjectileFired(entity, sim, weapon, time))
+            {
+                BroadcastWeaponProjectileFired(entity, time, aim, velocity);
+            }
         }
 
         // Add spread/heat for this round of the current press
@@ -748,8 +763,14 @@ public class WeaponSim
                 otherLinked,
                 time);
 
-            // Firing/reload state does not carry over a weapon or fire-mode switch
+            var keepReload = !entity.IsPlayerControlled && modeChanged && !weaponChanged && player.Fire.State == WeaponFireStateEnum.Reloading;
+            var reloadCompleteTime = player.Fire.ReloadCompleteTime;
             player.Fire.Reset();
+            if (keepReload)
+            {
+                player.Fire.State = WeaponFireStateEnum.Reloading;
+                player.Fire.ReloadCompleteTime = reloadCompleteTime;
+            }
 
             if (modeChanged && !weaponChanged)
             {
@@ -805,11 +826,144 @@ public class WeaponSim
 
     private void ProcessEntity(CharacterEntity entity)
     {
+        RestampHeldBurst(entity);
         ProcessFire(entity);
         ProcessWeaponSpread(entity);
         DebugWeaponSpread(entity);
         RegenClips(entity);
         ProcessPendingAbilityProjectiles(entity);
+    }
+
+    internal static bool IsHeldNpcFireMode(WeaponTemplateResult weapon)
+    {
+        return IsM1Chargeup(weapon) || IsContinuousFireMode(weapon) || weapon.MsChargeUp > 0;
+    }
+
+    private static bool IsNpcChargedShot(WeaponTemplateResult weapon)
+    {
+        return weapon.MsChargeUp > 0 && !IsM1Chargeup(weapon) && !IsContinuousFireMode(weapon);
+    }
+
+    private static bool ShouldSendProjectileFired(CharacterEntity entity, WeaponPlayerSim sim, WeaponTemplateResult weapon, uint time)
+    {
+        if (entity.IsPlayerControlled || (weapon.WeaponFlags & 7u) is not (1u or 3u))
+        {
+            return true;
+        }
+
+        if (sim.ProjectileMessageSent && unchecked(time - sim.LastProjectileMessageTime) <= _npcProjectileMessageMs)
+        {
+            return false;
+        }
+
+        sim.ProjectileMessageSent = true;
+        sim.LastProjectileMessageTime = time;
+        return true;
+    }
+
+    private static void StampHeldBurst(CharacterEntity entity, WeaponPlayerSim sim, uint time)
+    {
+        sim.ProjectileMessageSent = false;
+        entity.SetFireBurst(time);
+        sim.HeldStamped = true;
+        sim.HeldWindowClosed = false;
+        sim.HeldPressTime = time;
+        sim.HeldStampTime = time;
+    }
+
+    private static void EndHeldBurst(CharacterEntity entity, WeaponPlayerSim sim, WeaponTemplateResult weapon)
+    {
+        if (weapon == null || !IsNpcChargedShot(weapon))
+        {
+            entity.SetFireEnd(sim.HeldStampTime + 1);
+        }
+
+        sim.HeldStamped = false;
+        sim.HeldWindowClosed = true;
+    }
+
+    private void RestampHeldBurst(CharacterEntity entity)
+    {
+        if (entity == null || entity.IsPlayerControlled || !_weaponSimState.TryGetValue(entity.EntityId, out var sim) || !sim.HeldStamped || !sim.Fire.TriggerHeld)
+        {
+            return;
+        }
+
+        var elapsed = unchecked(_shard.CurrentTime - sim.HeldStampTime);
+        if (elapsed < _heldBurstRestampMs || elapsed >= int.MaxValue)
+        {
+            return;
+        }
+
+        if (sim.HeldWindowClosed)
+        {
+            return;
+        }
+
+        var next = sim.HeldStampTime + (elapsed / _heldBurstRestampMs * _heldBurstRestampMs);
+        if (unchecked(next - sim.HeldPressTime) > _heldBurstWindowMs)
+        {
+            sim.HeldWindowClosed = true;
+            return;
+        }
+
+        sim.HeldStampTime = next;
+        entity.SetFireBurst(next);
+        if (entity.GetActiveWeaponDetails()?.Weapon is { } weapon)
+        {
+            ActivateChargeAttackAbility(entity, weapon, next);
+        }
+    }
+
+    private void ActivateChargeAttackAbility(CharacterEntity entity, WeaponTemplateResult weapon, uint time)
+    {
+        if (entity.IsPlayerControlled || weapon.AttackAbility == 0 || weapon.MsChargeUp == 0)
+        {
+            return;
+        }
+
+        var executionId = Guid.NewGuid();
+        _firingAttackAbility = true;
+        try
+        {
+            _shard.Abilities.HandleActivateAbility(_shard, entity, weapon.AttackAbility, time, new AptitudeTargets(), executionId: executionId, initiate: WithWeaponDamage(entity));
+        }
+        finally
+        {
+            _firingAttackAbility = false;
+        }
+
+        if (entity.TryConsumeAbilityProjectileByExecId(executionId).HasValue || !IsNpcChargedShot(weapon))
+        {
+            _npcChargeAttacks.Remove(entity.EntityId);
+        }
+        else
+        {
+            _npcChargeAttacks.Add(entity.EntityId);
+        }
+    }
+
+    public void StopNpcFire(CharacterEntity entity)
+    {
+        _npcChargeAttacks.Remove(entity.EntityId);
+        if (!_weaponSimState.TryGetValue(entity.EntityId, out var sim))
+        {
+            return;
+        }
+
+        if (sim.HeldStamped)
+        {
+            EndHeldBurst(entity, sim, entity.GetActiveWeaponDetails()?.Weapon);
+        }
+
+        sim.Events.Clear();
+        sim.NpcChargePending = false;
+        sim.Fire.TriggerHeld = false;
+        sim.Fire.ShotsRemainingInBurst = 0;
+        if (sim.Fire.State == WeaponFireStateEnum.Firing)
+        {
+            sim.Fire.State = WeaponFireStateEnum.Idle;
+        }
     }
 
     private void ApplyMovementStates(CharacterEntity entity, WeaponPlayerSim sim, WeaponProfile profile, WeaponModeState modeState, uint upTo)
@@ -906,12 +1060,13 @@ public class WeaponSim
 
         if (fire.State == WeaponFireStateEnum.Idle
             && fire.TriggerHeld
-            && IsContinuousFireMode(weapon)
+            && (IsContinuousFireMode(weapon) || sim.NpcChargePending)
             && fire.TriggerHeldTime < fire.NextShotTime
             && HasRoundsFor(sim.Ammo, weapon)
             && fire.NextShotTime <= time)
         {
             _logger.Debug("[FireSim] Resuming fire at ready time (server={ServerTime} ready={ReadyTime} press={PressTime})", _shard.CurrentTime, fire.NextShotTime, fire.TriggerHeldTime);
+            sim.NpcChargePending = false;
             StartFiring(entity, sim, weapon, Math.Max(fire.NextShotTime, fire.TriggerHeldTime));
         }
 
@@ -996,6 +1151,17 @@ public class WeaponSim
                 fire.TriggerHeld = true;
                 fire.TriggerHeldTime = evt.Time;
 
+                if (!entity.IsPlayerControlled && IsHeldNpcFireMode(weapon))
+                {
+                    if (IsM1Chargeup(weapon))
+                    {
+                        sim.SetCharge(evt.Time, 0, true);
+                    }
+
+                    StampHeldBurst(entity, sim, evt.Time);
+                    ActivateChargeAttackAbility(entity, weapon, evt.Time);
+                }
+
                 if (fire.State == WeaponFireStateEnum.Reloading)
                 {
                     _logger.Debug("[FireSim] FireBurst held during reload (server={ServerTime} client={ClientTime}); will resume if continuous", _shard.CurrentTime, evt.Time);
@@ -1017,6 +1183,13 @@ public class WeaponSim
                         OnClipEmpty(entity, sim, weapon, evt.Time);
                     }
 
+                    break;
+                }
+
+                if (!entity.IsPlayerControlled && IsNpcChargedShot(weapon))
+                {
+                    sim.NpcChargePending = true;
+                    fire.NextShotTime = evt.Time + weapon.MsChargeUp;
                     break;
                 }
 
@@ -1042,6 +1215,13 @@ public class WeaponSim
                 {
                     sim.SetChargeDirection(evt.Time, false);
                 }
+
+                if (sim.HeldStamped && !entity.IsPlayerControlled)
+                {
+                    EndHeldBurst(entity, sim, weapon);
+                }
+
+                sim.NpcChargePending = false;
 
                 fire.TriggerHeld = false;
                 fire.ShotsRemainingInBurst = 0;
@@ -1164,9 +1344,15 @@ public class WeaponSim
     /// <returns>True when the shot was fired; false when there is not enough ammo for a full shot.</returns>
     private bool TryFireScheduledShot(CharacterEntity entity, WeaponPlayerSim sim, CharacterEntity.ActiveWeaponDetails details, WeaponModeState modeState, WeaponFireState fire)
     {
-        if (!FireShot(entity, sim, details, modeState, fire.NextShotTime))
+        var shotTime = fire.NextShotTime;
+        if (!FireShot(entity, sim, details, modeState, shotTime))
         {
             return false;
+        }
+
+        if (fire.ShotsRemainingInBurst == -1 && fire.ShotIndexInPress > 0 && details.Weapon.BurstAbility != 0)
+        {
+            ActivateWeaponAbility(entity, details.Weapon.BurstAbility, shotTime);
         }
 
         fire.ShotIndexInPress++;
@@ -1176,7 +1362,7 @@ public class WeaponSim
         // the shot that emptied the clip. A press made during that down period must not
         // masquerade as an immediate shot. Clamp to >= 1 so a zero MsPerBurst cannot stall
         // the loop (client does the same).
-        uint spacing = Math.Max(1u, details.WeaponProfile.MsPerBurst);
+        uint spacing = Math.Max(Math.Max(1u, details.WeaponProfile.MsPerBurst), entity.IsPlayerControlled ? 0u : entity.NpcShotIntervalMs);
         fire.NextShotTime += spacing;
         if (fire.ShotsRemainingInBurst > 1)
         {
@@ -1317,7 +1503,13 @@ public class WeaponSim
             return;
         }
 
-        _shard.Abilities.HandleActivateAbility(_shard, initiator, abilityId, time, new AptitudeTargets());
+        _shard.Abilities.HandleActivateAbility(_shard, initiator, abilityId, time, new AptitudeTargets(), initiate: WithWeaponDamage(entity));
+    }
+
+    private static Action<Context> WithWeaponDamage(CharacterEntity entity)
+    {
+        var damage = entity.GetActiveWeaponDetails()?.WeaponProfile.DamagePerRound ?? 0;
+        return context => context.DamagePoints = damage;
     }
 
     /// <summary>
@@ -1360,8 +1552,7 @@ public class WeaponSim
             return false;
         }
 
-        // Match NpcMovementSystem's combat aim height: muzzle-to-chest, with the target's chest as the impact point.
-        target = new Vector3(targetChar.Position.X, targetChar.Position.Y, targetChar.Position.Z + 1.0f);
+        target = new Vector3(targetChar.Position.X, targetChar.Position.Y, targetChar.Position.Z + targetChar.AimHeights.Torso);
         return true;
     }
 
@@ -1408,13 +1599,13 @@ public class WeaponSim
         float spreadPct = WeaponSpreadMath.GetCurrentSpreadPct(details.WeaponProfile, modeState, time);
 
         bool firedViaAbility = false;
-        if (weapon.AttackAbility != 0 && entity is IAptitudeTarget initiator)
+        if (weapon.AttackAbility != 0 && entity is IAptitudeTarget initiator && !_npcChargeAttacks.Remove(entity.EntityId))
         {
             Guid executionId = Guid.NewGuid();
             _firingAttackAbility = true;
             try
             {
-                _shard.Abilities.HandleActivateAbility(_shard, initiator, weapon.AttackAbility, time, new AptitudeTargets(), executionId: executionId, initPosition: origin);
+                _shard.Abilities.HandleActivateAbility(_shard, initiator, weapon.AttackAbility, time, new AptitudeTargets(), executionId: executionId, initPosition: origin, initiate: WithWeaponDamage(entity));
             }
             finally
             {
@@ -1430,7 +1621,7 @@ public class WeaponSim
         }
 
         // Monster attack weapons
-        if (!firedViaAbility && !entity.IsPlayerControlled && weapon.AttackAbility == 0 && weapon.BurstAbility != 0 && weapon.RoundsPerBurst <= 1)
+        if (!firedViaAbility && !entity.IsPlayerControlled && SDBInterface.GetAmmo(weapon.AmmoId) == null)
         {
             firedViaAbility = true;
         }
@@ -1571,6 +1762,13 @@ public class WeaponSim
         public List<WeaponFireEvent> Events = [];
         public WeaponFireState Fire = new();
         public AmmoState[,] AmmoStates = new AmmoState[3, 2];
+        public bool HeldStamped;
+        public bool HeldWindowClosed;
+        public bool NpcChargePending;
+        public bool ProjectileMessageSent;
+        public uint LastProjectileMessageTime;
+        public uint HeldPressTime;
+        public uint HeldStampTime;
 
         // The active weapon and mode's, an empty one until it fires
         public AmmoState Ammo = new();

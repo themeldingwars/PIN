@@ -26,9 +26,10 @@ public static class BehaviorInstanceMap
     private const string _escortDrone = "Follower";
     private const string _chosenShockTrooper = "Arch_MedRangedHumanoid_Base(triggerPullTime=1000,fireRestDuration=2850,shotInterval=125,combatDist=20)";
     private const string _chosenJuggernaut = "Arch_MedRangedHumanoid_Base(triggerPullTime=1600,fireRestDuration=2000,combatDist=30)";
-    private const string _chosenAnnihilator = "Arch_MedRangedHumanoid_Base(triggerPullTime=2000,fireRestDuration=1000,combatDist=4)";
+    private const string _chosenAnnihilator = "Arch_MedRangedHumanoid_Base(triggerPullTime=1600,fireRestDuration=2900,combatDist=4)";
     private const string _chosenSiegebreaker = "Arch_MedRangedHumanoid_Base(triggerPullTime=1500,fireRestDuration=1500,combatDist=15,am1Id=38709,am1MinDist=1,am1MaxDist=6,am1Cooldown=8000,am1Chance=0.5,am1Facing=true)";
     private const string _chosenDefiler = "Arch_MedRangedHumanoid_Base(triggerPullTime=1500,fireRestDuration=1500,combatDist=25)";
+    private const string _heavyGunner = "Arch_MedRangedHumanoid_Base(triggerPullTime=2200,fireRestDuration=1000,combatDist=25)";
     private const string _chosenFiend = "Arch_MedRangedHumanoid_Base(triggerPullTime=1000,fireRestDuration=2050,shotInterval=600,combatDist=20)";
 
     private static readonly Dictionary<uint, string> Definitions = new()
@@ -39,7 +40,7 @@ public static class BehaviorInstanceMap
         [299] = _rangedHumanoid,
         [190] = _rangedHumanoid,
         [148] = _rangedHumanoid,
-        [260] = _rangedHumanoid,
+        [260] = _heavyGunner,
         [408] = _rangedHumanoid,
         [146] = _rangedHumanoid,
         [301] = _rangedHumanoid,

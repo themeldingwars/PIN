@@ -21,6 +21,8 @@ public class ImpactApplyEffectCommand : Command, ICommand
             ExecutionId = context.ExecutionId,
             CurrentTime = context.CurrentTime,
             ExecutionHint = ExecutionHint.ApplyEffect,
+            DamagePoints = context.DamagePoints,
+            DamageType = context.DamageType,
         };
 
         // The constructor took the pose at the shard's time, but the effect starts at the parent's time
