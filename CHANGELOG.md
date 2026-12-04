@@ -52,7 +52,7 @@ If you're coming from 1.2, keep in mind:
   - Use gliders and vehicles from the hotkeys and call down items from the inventory
 - Abilities
   - Load every ability command of the SDB, plus the server-only data the client never had
-  - Implement a large part of the commands: effects with durations, update chains, stat modifiers, registers, requirements, targeting, impacts and interactions
+  - Implement a large part of the commands: effects with durations, update chains, stat modifiers, registers, requirements, targeting, impacts, interactions, triggers and cooldowns
   - More commands, e.g. energy, teleport, weapon switches, temporary equipment, movement effects, targeting by hostility and requirements on equipped items, item attributes, combat and vehicles
   - Effects with replenishable durations and separate stacks, passive abilities run again and default abilities reset on a frame change
 - Content
