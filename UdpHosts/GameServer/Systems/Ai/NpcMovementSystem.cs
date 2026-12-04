@@ -631,6 +631,7 @@ public sealed class NpcMovementSystem
         if (comp.CombatMinDist > 0f && distance < comp.CombatMinDist)
         {
             // Too close: back away along the target->npc line to re-establish the standoff band.
+            comp.SetCombatKeepLeg(true);
             var away = new Vector3(npc.Position.X - target.Position.X, npc.Position.Y - target.Position.Y, 0f);
             if (away.LengthSquared() > 0.01f)
             {
@@ -649,6 +650,7 @@ public sealed class NpcMovementSystem
         {
             // Out of standoff range (beyond the hysteresis band): close in (keep the stored destination fresh for the
             // periodic repath).
+            comp.SetCombatKeepLeg(false);
             comp.UpdateDestination(target.Position);
             if (!comp.IsMoving)
             {
@@ -659,6 +661,7 @@ public sealed class NpcMovementSystem
         {
             // In range but the target is behind cover: flank toward it (the navmesh routes around the obstruction) to
             // regain line of sight. The body stays facing the target via CombatFacing.
+            comp.SetCombatKeepLeg(false);
             comp.UpdateDestination(target.Position);
             if (!comp.IsMoving)
             {
@@ -667,7 +670,20 @@ public sealed class NpcMovementSystem
         }
         else if (comp.IsMoving)
         {
-            // A strafe leg is already in progress: let it play out (arrival re-arms this branch next tick).
+            // Strafe and back-off legs play out, arrival re-arms the strafe below. An approach ends at the combat
+            // distance, the band above it only decides when to close in again.
+            if (!comp.CombatKeepLeg)
+            {
+                if (distance > comp.CombatDist)
+                {
+                    comp.UpdateDestination(target.Position);
+                }
+                else
+                {
+                    StopNpc(npc, comp);
+                }
+            }
+
             return;
         }
         else
@@ -738,6 +754,7 @@ public sealed class NpcMovementSystem
 
         comp.SetDestination(dest);
         comp.SetCombatStrafeSide(-comp.CombatStrafeSide);
+        comp.SetCombatKeepLeg(true);
         return true;
     }
 

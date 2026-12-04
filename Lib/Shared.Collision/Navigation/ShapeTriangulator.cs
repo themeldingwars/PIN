@@ -280,15 +280,11 @@ public sealed class ShapeTriangulator
             var d0 = RadialDir(i, _radialSegments);
             var d1 = RadialDir(i + 1, _radialSegments);
 
-            // side
-            Emit(output, Transform(pose, basis, bottom + (d0 * r)), Transform(pose, basis, bottom + (d1 * r)), Transform(pose, basis, top + (d1 * r)));
-            Emit(output, Transform(pose, basis, bottom + (d0 * r)), Transform(pose, basis, top + (d1 * r)), Transform(pose, basis, top + (d0 * r)));
-
-            // top cap (normal +Y)
-            Emit(output, Transform(pose, basis, Vector3.Zero), Transform(pose, basis, top + (d0 * r)), Transform(pose, basis, top + (d1 * r)));
-
-            // bottom cap (normal -Y)
-            Emit(output, Transform(pose, basis, Vector3.Zero), Transform(pose, basis, bottom + (d1 * r)), Transform(pose, basis, bottom + (d0 * r)));
+            // Wound outward like the box, FlipWinding turns it the way Recast wants
+            Emit(output, Transform(pose, basis, bottom + (d0 * r)), Transform(pose, basis, top + (d1 * r)), Transform(pose, basis, bottom + (d1 * r)));
+            Emit(output, Transform(pose, basis, bottom + (d0 * r)), Transform(pose, basis, top + (d0 * r)), Transform(pose, basis, top + (d1 * r)));
+            Emit(output, Transform(pose, basis, top), Transform(pose, basis, top + (d1 * r)), Transform(pose, basis, top + (d0 * r)));
+            Emit(output, Transform(pose, basis, bottom), Transform(pose, basis, bottom + (d0 * r)), Transform(pose, basis, bottom + (d1 * r)));
         }
     }
 
@@ -304,9 +300,9 @@ public sealed class ShapeTriangulator
             var d0 = RadialDir(i, _radialSegments);
             var d1 = RadialDir(i + 1, _radialSegments);
 
-            // cylindrical side (bottom ring -> top ring)
-            Emit(output, Transform(pose, basis, (-hl * Vector3.UnitY) + (d0 * r)), Transform(pose, basis, (-hl * Vector3.UnitY) + (d1 * r)), Transform(pose, basis, (hl * Vector3.UnitY) + (d1 * r)));
-            Emit(output, Transform(pose, basis, (-hl * Vector3.UnitY) + (d0 * r)), Transform(pose, basis, (hl * Vector3.UnitY) + (d1 * r)), Transform(pose, basis, (hl * Vector3.UnitY) + (d0 * r)));
+            // Wound outward like the cylinder, FlipWinding turns it the way Recast wants
+            Emit(output, Transform(pose, basis, (-hl * Vector3.UnitY) + (d0 * r)), Transform(pose, basis, (hl * Vector3.UnitY) + (d1 * r)), Transform(pose, basis, (-hl * Vector3.UnitY) + (d1 * r)));
+            Emit(output, Transform(pose, basis, (-hl * Vector3.UnitY) + (d0 * r)), Transform(pose, basis, (hl * Vector3.UnitY) + (d0 * r)), Transform(pose, basis, (hl * Vector3.UnitY) + (d1 * r)));
 
             // top hemisphere approximated as a cone fan from the top pole
             Emit(output, Transform(pose, basis, topPole), Transform(pose, basis, (hl * Vector3.UnitY) + (d1 * r)), Transform(pose, basis, (hl * Vector3.UnitY) + (d0 * r)));
