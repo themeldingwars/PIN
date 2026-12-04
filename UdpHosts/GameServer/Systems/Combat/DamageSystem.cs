@@ -93,6 +93,16 @@ public class DamageSystem
     {
     }
 
+    private static bool CanTakeDamage(IEntity target)
+    {
+        return target switch
+        {
+            CharacterEntity character => character.CharacterState.State != CharacterStateData.CharacterStatus.Dead && character.CurrentHealth > 0,
+            DeployableEntity deployable => !deployable.IsDead && deployable.CurrentHealth > 0,
+            _ => false,
+        };
+    }
+
     private void FireDamageTriggers(IEntity target, int amount, IEntity source, DamageInfo info)
     {
         if (source is CharacterEntity { IsPlayerControlled: true } player && target is IAptitudeTarget victim && source.EntityId != target.EntityId)
@@ -112,16 +122,6 @@ public class DamageSystem
                 AbilityTriggerEvent.DamageDealt,
                 new AbilityTriggerArgs(target as IAptitudeTarget, amount, info.DamageType, info.Origin, info.Crit, info.HeadShot));
         }
-    }
-
-    private static bool CanTakeDamage(IEntity target)
-    {
-        return target switch
-        {
-            CharacterEntity character => character.CharacterState.State != CharacterStateData.CharacterStatus.Dead && character.CurrentHealth > 0,
-            DeployableEntity deployable => !deployable.IsDead && deployable.CurrentHealth > 0,
-            _ => false,
-        };
     }
 
     private void ApplyDamageToCharacter(CharacterEntity character, int amount, IEntity source, DamageInfo damageInfo)

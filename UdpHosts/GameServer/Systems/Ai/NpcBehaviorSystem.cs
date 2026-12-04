@@ -269,6 +269,19 @@ public sealed class NpcBehaviorSystem
         return spacingMs > 0f ? spacingMs * _msToSeconds : _defaultShotIntervalSeconds;
     }
 
+    // Nearest live player the NPC is allowed to attack, within the aggro radius.
+    private static bool IsHiddenFromNpcs(CharacterEntity character)
+    {
+        return character.GetCurrentStatModifierValue(Enums.AptitudeStat.SinVulnerability) <= 0f;
+    }
+
+    private static uint HoldMs(ResolvedBehavior combat, CharacterEntity.ActiveWeaponDetails details)
+    {
+        var profile = details.WeaponProfile;
+        var charge = Math.Max(profile.MsChargeUpMin, profile.MsChargeUp);
+        return WeaponSim.WeaponSim.IsContinuousFireMode(details.Weapon) ? charge + BurstMs(combat) : charge + _chargedShotReleaseMs;
+    }
+
     private void UpdateAggroCounts()
     {
         var counts = new Dictionary<ulong, int>();
@@ -323,12 +336,6 @@ public sealed class NpcBehaviorSystem
         {
             comp.Provoke(attacker.EntityId, _shard.CurrentTimeLong + _provokedDurationMs);
         }
-    }
-
-    // Nearest live player the NPC is allowed to attack, within the aggro radius.
-    private static bool IsHiddenFromNpcs(CharacterEntity character)
-    {
-        return character.GetCurrentStatModifierValue(Enums.AptitudeStat.SinVulnerability) <= 0f;
     }
 
     private CharacterEntity? FindAggroTarget(CharacterEntity npc, NpcMovementComponent comp, float radius)
@@ -471,13 +478,6 @@ public sealed class NpcBehaviorSystem
         state.NextShot = HoldMs(combat, details) * _msToSeconds;
         npc.NpcShotIntervalMs = combat.Cadence.ShotInterval is float interval and > 0f ? (uint)interval : 0u;
         EnqueueFire(npc, WeaponFireEventType.FireBurst, now);
-    }
-
-    private static uint HoldMs(ResolvedBehavior combat, CharacterEntity.ActiveWeaponDetails details)
-    {
-        var profile = details.WeaponProfile;
-        var charge = Math.Max(profile.MsChargeUpMin, profile.MsChargeUp);
-        return WeaponSim.WeaponSim.IsContinuousFireMode(details.Weapon) ? charge + BurstMs(combat) : charge + _chargedShotReleaseMs;
     }
 
     private void SetScoped(CharacterEntity npc, BurstFireState state, bool scoped, uint time)

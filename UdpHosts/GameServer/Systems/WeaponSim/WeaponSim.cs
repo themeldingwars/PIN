@@ -160,17 +160,6 @@ public class WeaponSim
         _logger.Debug("Fired ability projectile ammo={AmmoType} range={Range} burst={Burst} entity={Entity} exec={ExecId}", pending.AmmoType, pending.Range, roundsToFire, entity.EntityId, pending.ExecutionId);
     }
 
-    private static float AbilityAmmoStat(CharacterEntity entity, uint stat, float baseValue)
-    {
-        if (stat == 0)
-        {
-            return baseValue;
-        }
-
-        var value = entity.GetItemStat((ushort)stat);
-        return value > 0f ? value : baseValue;
-    }
-
     public void RestockAmmo(CharacterEntity entity)
     {
         // A weapon without a state was never drawn and still has the full ammo of the last reset
@@ -222,6 +211,29 @@ public class WeaponSim
         RestockAmmoSlot(entity, 2, 1);
     }
 
+    public void StopNpcFire(CharacterEntity entity)
+    {
+        _npcChargeAttacks.Remove(entity.EntityId);
+        if (!_weaponSimState.TryGetValue(entity.EntityId, out var sim))
+        {
+            return;
+        }
+
+        if (sim.HeldStamped)
+        {
+            EndHeldBurst(entity, sim, entity.GetActiveWeaponDetails()?.Weapon);
+        }
+
+        sim.Events.Clear();
+        sim.NpcChargePending = false;
+        sim.Fire.TriggerHeld = false;
+        sim.Fire.ShotsRemainingInBurst = 0;
+        if (sim.Fire.State == WeaponFireStateEnum.Firing)
+        {
+            sim.Fire.State = WeaponFireStateEnum.Idle;
+        }
+    }
+
     /// <summary>
     ///     True when the fire mode fires continuously while the trigger is held (resumes after a reload).
     ///     M2 (bolt action / semi) and M4 (charge) need a fresh trigger press.
@@ -251,6 +263,11 @@ public class WeaponSim
     internal static bool IsM1Chargeup(WeaponTemplateResult weapon)
     {
         return (weapon.WeaponFlags & 7u) == 1u && weapon.MsChargeUp > 0;
+    }
+
+    internal static bool IsHeldNpcFireMode(WeaponTemplateResult weapon)
+    {
+        return IsM1Chargeup(weapon) || IsContinuousFireMode(weapon) || weapon.MsChargeUp > 0;
     }
 
     private static bool NeedsAmmo(int ammo, int max) => ammo < max && (max < 10000 || ammo <= max / 2);
@@ -559,6 +576,66 @@ public class WeaponSim
         }
     }
 
+    private static float AbilityAmmoStat(CharacterEntity entity, uint stat, float baseValue)
+    {
+        if (stat == 0)
+        {
+            return baseValue;
+        }
+
+        var value = entity.GetItemStat((ushort)stat);
+        return value > 0f ? value : baseValue;
+    }
+
+    private static bool IsNpcChargedShot(WeaponTemplateResult weapon)
+    {
+        return weapon.MsChargeUp > 0 && !IsM1Chargeup(weapon) && !IsContinuousFireMode(weapon);
+    }
+
+    private static bool ShouldSendProjectileFired(CharacterEntity entity, WeaponPlayerSim sim, WeaponTemplateResult weapon, uint time)
+    {
+        if (entity.IsPlayerControlled || (weapon.WeaponFlags & 7u) is not (1u or 3u))
+        {
+            return true;
+        }
+
+        if (sim.ProjectileMessageSent && unchecked(time - sim.LastProjectileMessageTime) <= _npcProjectileMessageMs)
+        {
+            return false;
+        }
+
+        sim.ProjectileMessageSent = true;
+        sim.LastProjectileMessageTime = time;
+        return true;
+    }
+
+    private static void StampHeldBurst(CharacterEntity entity, WeaponPlayerSim sim, uint time)
+    {
+        sim.ProjectileMessageSent = false;
+        entity.SetFireBurst(time);
+        sim.HeldStamped = true;
+        sim.HeldWindowClosed = false;
+        sim.HeldPressTime = time;
+        sim.HeldStampTime = time;
+    }
+
+    private static void EndHeldBurst(CharacterEntity entity, WeaponPlayerSim sim, WeaponTemplateResult weapon)
+    {
+        if (weapon == null || !IsNpcChargedShot(weapon))
+        {
+            entity.SetFireEnd(sim.HeldStampTime + 1);
+        }
+
+        sim.HeldStamped = false;
+        sim.HeldWindowClosed = true;
+    }
+
+    private static Action<Context> WithWeaponDamage(CharacterEntity entity)
+    {
+        var damage = entity.GetActiveWeaponDetails()?.WeaponProfile.DamagePerRound ?? 0;
+        return context => context.DamagePoints = damage;
+    }
+
     /// <summary>
     ///     Spawns a single weapon projectile directly from the weapon/ammo templates.
     /// </summary>
@@ -836,54 +913,6 @@ public class WeaponSim
         ProcessPendingAbilityProjectiles(entity);
     }
 
-    internal static bool IsHeldNpcFireMode(WeaponTemplateResult weapon)
-    {
-        return IsM1Chargeup(weapon) || IsContinuousFireMode(weapon) || weapon.MsChargeUp > 0;
-    }
-
-    private static bool IsNpcChargedShot(WeaponTemplateResult weapon)
-    {
-        return weapon.MsChargeUp > 0 && !IsM1Chargeup(weapon) && !IsContinuousFireMode(weapon);
-    }
-
-    private static bool ShouldSendProjectileFired(CharacterEntity entity, WeaponPlayerSim sim, WeaponTemplateResult weapon, uint time)
-    {
-        if (entity.IsPlayerControlled || (weapon.WeaponFlags & 7u) is not (1u or 3u))
-        {
-            return true;
-        }
-
-        if (sim.ProjectileMessageSent && unchecked(time - sim.LastProjectileMessageTime) <= _npcProjectileMessageMs)
-        {
-            return false;
-        }
-
-        sim.ProjectileMessageSent = true;
-        sim.LastProjectileMessageTime = time;
-        return true;
-    }
-
-    private static void StampHeldBurst(CharacterEntity entity, WeaponPlayerSim sim, uint time)
-    {
-        sim.ProjectileMessageSent = false;
-        entity.SetFireBurst(time);
-        sim.HeldStamped = true;
-        sim.HeldWindowClosed = false;
-        sim.HeldPressTime = time;
-        sim.HeldStampTime = time;
-    }
-
-    private static void EndHeldBurst(CharacterEntity entity, WeaponPlayerSim sim, WeaponTemplateResult weapon)
-    {
-        if (weapon == null || !IsNpcChargedShot(weapon))
-        {
-            entity.SetFireEnd(sim.HeldStampTime + 1);
-        }
-
-        sim.HeldStamped = false;
-        sim.HeldWindowClosed = true;
-    }
-
     private void RestampHeldBurst(CharacterEntity entity)
     {
         if (entity == null || entity.IsPlayerControlled || !_weaponSimState.TryGetValue(entity.EntityId, out var sim) || !sim.HeldStamped || !sim.Fire.TriggerHeld)
@@ -942,29 +971,6 @@ public class WeaponSim
         else
         {
             _npcChargeAttacks.Add(entity.EntityId);
-        }
-    }
-
-    public void StopNpcFire(CharacterEntity entity)
-    {
-        _npcChargeAttacks.Remove(entity.EntityId);
-        if (!_weaponSimState.TryGetValue(entity.EntityId, out var sim))
-        {
-            return;
-        }
-
-        if (sim.HeldStamped)
-        {
-            EndHeldBurst(entity, sim, entity.GetActiveWeaponDetails()?.Weapon);
-        }
-
-        sim.Events.Clear();
-        sim.NpcChargePending = false;
-        sim.Fire.TriggerHeld = false;
-        sim.Fire.ShotsRemainingInBurst = 0;
-        if (sim.Fire.State == WeaponFireStateEnum.Firing)
-        {
-            sim.Fire.State = WeaponFireStateEnum.Idle;
         }
     }
 
@@ -1507,12 +1513,6 @@ public class WeaponSim
         }
 
         _shard.Abilities.HandleActivateAbility(_shard, initiator, abilityId, time, new AptitudeTargets(), initiate: WithWeaponDamage(entity));
-    }
-
-    private static Action<Context> WithWeaponDamage(CharacterEntity entity)
-    {
-        var damage = entity.GetActiveWeaponDetails()?.WeaponProfile.DamagePerRound ?? 0;
-        return context => context.DamagePoints = damage;
     }
 
     /// <summary>

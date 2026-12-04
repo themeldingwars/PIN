@@ -39,8 +39,6 @@ public abstract class BaseAptitudeEntity : BaseEntity, IAptitudeTarget
     // Removed since the last ability tick, cancelled at the end of the next one
     public List<EffectState> RemovedEffects { get; } = [];
 
-    public List<EffectState> GetActiveEffects() => [.. ActiveEffects];
-
     public bool IsSinAcquired
     {
         get
@@ -51,6 +49,8 @@ public abstract class BaseAptitudeEntity : BaseEntity, IAptitudeTarget
             }
         }
     }
+
+    public List<EffectState> GetActiveEffects() => [.. ActiveEffects];
 
     public bool IsSinAcquiredBy(byte factionId)
     {
@@ -100,30 +100,6 @@ public abstract class BaseAptitudeEntity : BaseEntity, IAptitudeTarget
         }
 
         PublishSinAcquiredBy();
-    }
-
-    protected virtual void SetSinAcquiredBy(SinFactionsAcquiredByData? factions, SinTeamsAcquiredByData? teams)
-    {
-    }
-
-    private void PublishSinAcquiredBy()
-    {
-        byte[] factions;
-        byte[] teams;
-        lock (_sinAcquiredUntil)
-        {
-            factions = _sinAcquiredUntil.Keys.Select(key => key.Faction).Distinct().Order().ToArray();
-            teams = _sinAcquiredUntil.Keys.Select(key => key.Team).Distinct().Order().ToArray();
-        }
-
-        if (factions.Length == 0)
-        {
-            SetSinAcquiredBy(null, null);
-        }
-        else
-        {
-            SetSinAcquiredBy(new SinFactionsAcquiredByData { Factions = factions }, new SinTeamsAcquiredByData { Factions = teams });
-        }
     }
 
     public override string ToString()
@@ -272,6 +248,10 @@ public abstract class BaseAptitudeEntity : BaseEntity, IAptitudeTarget
         return value;
     }
 
+    protected virtual void SetSinAcquiredBy(SinFactionsAcquiredByData? factions, SinTeamsAcquiredByData? teams)
+    {
+    }
+
     protected float FoldEffectStatModifiers(AptitudeStat stat, float value)
     {
         foreach (var effect in GetActiveEffects())
@@ -283,6 +263,26 @@ public abstract class BaseAptitudeEntity : BaseEntity, IAptitudeTarget
         }
 
         return value;
+    }
+
+    private void PublishSinAcquiredBy()
+    {
+        byte[] factions;
+        byte[] teams;
+        lock (_sinAcquiredUntil)
+        {
+            factions = _sinAcquiredUntil.Keys.Select(key => key.Faction).Distinct().Order().ToArray();
+            teams = _sinAcquiredUntil.Keys.Select(key => key.Team).Distinct().Order().ToArray();
+        }
+
+        if (factions.Length == 0)
+        {
+            SetSinAcquiredBy(null, null);
+        }
+        else
+        {
+            SetSinAcquiredBy(new SinFactionsAcquiredByData { Factions = factions }, new SinTeamsAcquiredByData { Factions = teams });
+        }
     }
 
     private void LogEffectSlot(Effect effect, EffectState state, string what)

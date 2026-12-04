@@ -10,19 +10,6 @@ public static class CooldownInfliction
 {
     private static readonly ILogger _logger = Log.ForContext(typeof(CooldownInfliction));
 
-    public readonly record struct Spec(
-        uint LocalCooldown,
-        uint LocalPrecool,
-        uint CategoryCooldown,
-        uint CategoryPrecool,
-        uint Category,
-        uint GlobalCooldown,
-        byte DurationRegop,
-        byte PrecoolRegop,
-        byte CategoryPrecoolRegop,
-        bool PreventReset,
-        bool MainSlot);
-
     public static BaseAptitudeEntity Owner(Context context) => (context.Self ?? context.Initiator) as BaseAptitudeEntity;
 
     public static void Inflict(Context context, in Spec spec, string source, bool consumeRegisters = false)
@@ -109,4 +96,17 @@ public static class CooldownInfliction
         var result = AbilitySystem.RegistryOp(context.Register, value, (Operand)regop);
         return result > 0 ? (uint)MathF.Round(result) : 0;
     }
+
+    public readonly record struct Spec(
+        uint LocalCooldown,
+        uint LocalPrecool,
+        uint CategoryCooldown,
+        uint CategoryPrecool,
+        uint Category,
+        uint GlobalCooldown,
+        byte DurationRegop,
+        byte PrecoolRegop,
+        byte CategoryPrecoolRegop,
+        bool PreventReset,
+        bool MainSlot);
 }

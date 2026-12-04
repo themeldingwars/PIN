@@ -11,9 +11,9 @@ namespace GameServer.Systems.Combat;
 
 public class HitFeedback
 {
+    private const DamageResponseFlags SameTime = (DamageResponseFlags)2;
     private readonly Shard _shard;
     private readonly ILogger _logger;
-    private const DamageResponseFlags SameTime = (DamageResponseFlags)2;
 
     private readonly EntityManager.EntityManager _entityMan;
     private ulong _lastDealer;
@@ -38,13 +38,6 @@ public class HitFeedback
     /// <param name="damageType">The dbcharacter::DamageType id the hit was dealt with</param>
     /// <param name="headshot">Whether the hit landed on a head hit shape</param>
     /// <param name="crit">Whether the hit was a critical</param>
-    private static DeployableEntity OwnedDeployable(IEntity source) => source switch
-    {
-        DeployableEntity deployable => deployable,
-        CharacterEntity { TurretControlledBy.Parent: DeployableEntity deployable } => deployable,
-        _ => null,
-    };
-
     public void SendHitFeedback(IEntity target, IEntity source, int damage, byte damageType, bool headshot, bool crit)
     {
         // Build feedback
@@ -124,4 +117,11 @@ public class HitFeedback
             }
         }
     }
+
+    private static DeployableEntity OwnedDeployable(IEntity source) => source switch
+    {
+        DeployableEntity deployable => deployable,
+        CharacterEntity { TurretControlledBy.Parent: DeployableEntity deployable } => deployable,
+        _ => null,
+    };
 }

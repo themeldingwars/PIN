@@ -7,10 +7,10 @@ namespace GameServer.Systems.Aptitude;
 
 public class AptitudeTargets : IEnumerable<IAptitudeTarget>
 {
-    private static readonly ILogger _logger = Log.ForContext<AptitudeTargets>();
-
     [ThreadStatic]
     public static bool Quiet;
+
+    private static readonly ILogger _logger = Log.ForContext<AptitudeTargets>();
 
     private readonly List<IAptitudeTarget> _targets;
 

@@ -1,5 +1,5 @@
-using System.Numerics;
 using System;
+using System.Numerics;
 using GameServer.StaticDB.Records.aptfs;
 
 namespace GameServer.Systems.Aptitude.Commands.Requirement;

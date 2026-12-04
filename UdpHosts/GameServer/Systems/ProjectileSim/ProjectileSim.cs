@@ -355,6 +355,11 @@ public class ProjectileSim
         return proj.Direction.LengthSquared() > 1e-8f ? Vector3.Normalize(proj.Direction) : -Vector3.UnitZ;
     }
 
+    private static uint RemoteViewDelayMs(CharacterEntity shooter)
+    {
+        return shooter.ProcessDelay.DelayMs + _poseIntervalViewDelayMs;
+    }
+
     private uint PeekReportedMaterial(ActiveProjectile projectile)
     {
         return _reportedHits.TryGetValue((projectile.EntityId, (ushort)projectile.TraceId, (ushort)projectile.FireTime), out var report) ? report.Material : 0;
@@ -374,11 +379,6 @@ public class ProjectileSim
                 _reportedHits.TryRemove(key, out _);
             }
         }
-    }
-
-    private static uint RemoteViewDelayMs(CharacterEntity shooter)
-    {
-        return shooter.ProcessDelay.DelayMs + _poseIntervalViewDelayMs;
     }
 
     private CharacterEntity PlayerShooter(ActiveProjectile projectile)

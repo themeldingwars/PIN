@@ -386,16 +386,6 @@ public class EntityManager
         return carryableEntity;
     }
 
-    private static int ScaledDeployableHealth(StaticDB.Records.dbcharacter.Deployable info, CharacterEntity owner)
-    {
-        if (owner == null || info.ScalingTableId == 0 || info.StandardHealth <= 0f || SDBInterface.GetMonsterScaling(owner.EffectiveLevel) is not { } scaling)
-        {
-            return info.StartHitpoints;
-        }
-
-        return Math.Max(1, (int)MathF.Round(info.StandardHealth * scaling.Health));
-    }
-
     public TinyObjectEntity SpawnTinyObject(uint type, Vector3 position, CharacterEntity container, Context parent = null)
     {
         var containerIndex = container.GetFreeTinyIndex();
@@ -486,6 +476,7 @@ public class EntityManager
                     {
                         vendor.SetDisplayName(vendorTitle);
                     }
+
                     if (vendor.NpcMovement is { } vendorMovement)
                     {
                         vendorMovement.Passive = true;
@@ -2240,6 +2231,16 @@ public class EntityManager
         {
             scopedPlayers.Remove(player);
         }
+    }
+
+    private static int ScaledDeployableHealth(StaticDB.Records.dbcharacter.Deployable info, CharacterEntity owner)
+    {
+        if (owner == null || info.ScalingTableId == 0 || info.StandardHealth <= 0f || SDBInterface.GetMonsterScaling(owner.EffectiveLevel) is not { } scaling)
+        {
+            return info.StartHitpoints;
+        }
+
+        return Math.Max(1, (int)MathF.Round(info.StandardHealth * scaling.Health));
     }
 
     private static bool IsCharacterView(GssCharacterView view) =>

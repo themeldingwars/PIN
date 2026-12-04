@@ -39,6 +39,28 @@ public class Chain
         }
     }
 
+    public void Reset(Context context)
+    {
+        foreach (var command in Commands)
+        {
+            command.Reset(context);
+        }
+    }
+
+    public void DebugPrintCommands()
+    {
+        Log.Information("Chain {ChainId}", Id);
+        if (Commands.Count == 0)
+        {
+            Log.Warning("Loaded empty chain {ChainId}", Id);
+        }
+
+        foreach (var command in Commands)
+        {
+            Log.Information("- Command {CommandId} {Command}", command.Id, command);
+        }
+    }
+
     private void Run(Context context, ref CommandResult result, ExecutionMethod method, bool debug)
     {
         if (debug)
@@ -87,28 +109,6 @@ public class Chain
         if (context.IsUpdate)
         {
             context.YieldStack.Add(result.Yield ? index : 0);
-        }
-    }
-
-    public void Reset(Context context)
-    {
-        foreach (var command in Commands)
-        {
-            command.Reset(context);
-        }
-    }
-
-    public void DebugPrintCommands()
-    {
-        Log.Information("Chain {ChainId}", Id);
-        if (Commands.Count == 0)
-        {
-            Log.Warning("Loaded empty chain {ChainId}", Id);
-        }
-
-        foreach (var command in Commands)
-        {
-            Log.Information("- Command {CommandId} {Command}", command.Id, command);
         }
     }
 }

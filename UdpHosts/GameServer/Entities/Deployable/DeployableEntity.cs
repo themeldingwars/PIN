@@ -159,12 +159,6 @@ public sealed class DeployableEntity : BaseAptitudeEntity, IAptitudeTarget
         Deployable_ObserverView.AimDirectionProp = AimDirection;
     }
 
-    protected override void SetSinAcquiredBy(SinFactionsAcquiredByData? factions, SinTeamsAcquiredByData? teams)
-    {
-        Deployable_ObserverView.SinFactionsAcquiredByProp = factions;
-        Deployable_ObserverView.SinTeamsAcquiredByProp = teams;
-    }
-
     public void SetHostilityInfo(HostilityInfoData newValue)
     {
         HostilityInfo = newValue;
@@ -217,6 +211,12 @@ public sealed class DeployableEntity : BaseAptitudeEntity, IAptitudeTarget
     public override bool CanBeInteractedBy(IEntity other)
     {
         return IsInteractable();
+    }
+
+    protected override void SetSinAcquiredBy(SinFactionsAcquiredByData? factions, SinTeamsAcquiredByData? teams)
+    {
+        Deployable_ObserverView.SinFactionsAcquiredByProp = factions;
+        Deployable_ObserverView.SinTeamsAcquiredByProp = teams;
     }
 
     private void InitFields()

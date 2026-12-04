@@ -219,6 +219,19 @@ public sealed class TurretSystem
         return turret is { MaxRotationRate: > 0 } ? turret.MaxRotationRate : _defaultRotationRateDeg;
     }
 
+    private static int RoundDamage(TurretEntity turret, CharacterEntity gunner, TurretWeaponProfile profile)
+    {
+        var deployable = turret.Parent as DeployableEntity;
+        var multiplier = deployable?.TurretDamageMultiplier ?? 1f;
+        var level = deployable is { Level: > 0 } ? deployable.Level : gunner?.EffectiveLevel ?? 0;
+        if (level == 0 || SDBInterface.GetMonsterScaling(level) is not { } scaling)
+        {
+            return (int)MathF.Round(profile.Weapon.DamagePerRound * multiplier);
+        }
+
+        return (int)MathF.Round(scaling.Damage * profile.CreatureDamageModifier * multiplier);
+    }
+
     private void TickTurret(TurretEntity turret, float dt)
     {
         var profile = ResolveProfile(turret.Type);
@@ -382,19 +395,6 @@ public sealed class TurretSystem
                 headshotMult: weapon.HeadshotMult,
                 ignoreEntityId: turret.Parent.EntityId);
         }
-    }
-
-    private static int RoundDamage(TurretEntity turret, CharacterEntity gunner, TurretWeaponProfile profile)
-    {
-        var deployable = turret.Parent as DeployableEntity;
-        var multiplier = deployable?.TurretDamageMultiplier ?? 1f;
-        var level = deployable is { Level: > 0 } ? deployable.Level : gunner?.EffectiveLevel ?? 0;
-        if (level == 0 || SDBInterface.GetMonsterScaling(level) is not { } scaling)
-        {
-            return (int)MathF.Round(profile.Weapon.DamagePerRound * multiplier);
-        }
-
-        return (int)MathF.Round(scaling.Damage * profile.CreatureDamageModifier * multiplier);
     }
 
     private CharacterEntity FindTarget(TurretEntity turret, Vector3 muzzle, float range)

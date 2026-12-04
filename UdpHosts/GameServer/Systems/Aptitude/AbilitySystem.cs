@@ -20,10 +20,10 @@ namespace GameServer.Systems.Aptitude;
 
 public class AbilitySystem
 {
+    public const uint SinAcquireDurationMs = 4000;
     private const float _proximitySlack = 5f;
     private const uint _proximityRetrySlackMs = 100;
     private const int _proximityHitsKept = 1000;
-    public const uint SinAcquireDurationMs = 4000;
 
     private static readonly ILogger _logger = Log.ForContext<AbilitySystem>();
     private readonly Shard _shard;
@@ -48,127 +48,6 @@ public class AbilitySystem
 
     public Factory Factory { get; }
     public NamedVar ConstantNamedVars { get; }
-
-    public AbilityTriggerRegistration RegisterAbilityTrigger(ulong entityId, RegisterAbilityTriggerCommandDef def, Context context)
-    {
-        var registration = new AbilityTriggerRegistration(entityId, def, context);
-        lock (_abilityTriggers)
-        {
-            if (!_abilityTriggers.TryGetValue(entityId, out var registrations))
-            {
-                _abilityTriggers[entityId] = registrations = [];
-            }
-
-            registrations.Add(registration);
-        }
-
-        return registration;
-    }
-
-    public void UnregisterAbilityTrigger(AbilityTriggerRegistration registration)
-    {
-        lock (_abilityTriggers)
-        {
-            if (_abilityTriggers.TryGetValue(registration.EntityId, out var registrations)
-                && registrations.Remove(registration)
-                && registrations.Count == 0)
-            {
-                _abilityTriggers.Remove(registration.EntityId);
-            }
-        }
-    }
-
-    public void ClearAbilityTriggers(ulong entityId)
-    {
-        lock (_abilityTriggers)
-        {
-            _abilityTriggers.Remove(entityId);
-        }
-    }
-
-    public void FireAbilityTrigger(ulong entityId, AbilityTriggerEvent triggerEvent, AbilityTriggerArgs args = default)
-    {
-        List<AbilityTriggerRegistration> matching;
-        lock (_abilityTriggers)
-        {
-            if (!_abilityTriggers.TryGetValue(entityId, out var registrations))
-            {
-                return;
-            }
-
-            matching = registrations.Where(r => r.Matches(triggerEvent, args) && !_firingAbilityTriggers.Contains(r)).ToList();
-            foreach (var registration in matching)
-            {
-                _firingAbilityTriggers.Add(registration);
-            }
-        }
-
-        foreach (var registration in matching)
-        {
-            try
-            {
-                RunAbilityTrigger(registration, triggerEvent, args);
-            }
-            finally
-            {
-                lock (_abilityTriggers)
-                {
-                    _firingAbilityTriggers.Remove(registration);
-                }
-            }
-        }
-    }
-
-    private void RunAbilityTrigger(AbilityTriggerRegistration registration, AbilityTriggerEvent triggerEvent, AbilityTriggerArgs args)
-    {
-        var owner = registration.Context.Self;
-        var def = registration.Def;
-        _logger.Debug(
-            "Ability trigger {Event} on {EntityId}: command {CommandId} runs {Target}",
-            triggerEvent,
-            registration.EntityId,
-            def.Id,
-            def.Ability is { } id ? $"ability {id}" : $"chain {def.Chain}");
-
-        if (def.Chain is { } chainId && Factory.LoadChain(chainId) is { } chain)
-        {
-            registration.Context.CurrentTime = _shard.CurrentTime;
-            registration.Context.Trigger = args;
-            var chainResult = new CommandResult { Success = true };
-            chain.Execute(registration.Context, ref chainResult);
-        }
-
-        if (def.Ability is { } abilityId)
-        {
-            var targets = args.Other != null ? new AptitudeTargets(args.Other) : new AptitudeTargets();
-            HandleActivateAbility(
-                _shard,
-                owner,
-                abilityId,
-                _shard.CurrentTime,
-                targets,
-                self: owner,
-                initiate: context =>
-                {
-                    context.Register = args.Amount;
-                    context.Trigger = args;
-                    context.DamagePoints = (int)args.Amount;
-                    context.DamageType = args.DamageType;
-                    context.Critical = args.Critical;
-                });
-        }
-    }
-
-    public bool AcquireSin(IAptitudeTarget acquirer, IAptitudeTarget target, uint durationMs = SinAcquireDurationMs)
-    {
-        if (acquirer is not IEntity source || target is not BaseAptitudeEntity entity || !IsSinVulnerable(target))
-        {
-            return false;
-        }
-
-        var hostility = source.HostilityInfo;
-        return entity.AcquireSin(hostility.FactionId, hostility.TeamId, _shard.CurrentTime + durationMs);
-    }
 
     public static bool IsSinVulnerable(IAptitudeTarget target)
     {
@@ -240,6 +119,87 @@ public class AbilitySystem
 
         var active = self.GetActiveEffects();
         return state.Index < active.Count && ReferenceEquals(active[state.Index], state);
+    }
+
+    public AbilityTriggerRegistration RegisterAbilityTrigger(ulong entityId, RegisterAbilityTriggerCommandDef def, Context context)
+    {
+        var registration = new AbilityTriggerRegistration(entityId, def, context);
+        lock (_abilityTriggers)
+        {
+            if (!_abilityTriggers.TryGetValue(entityId, out var registrations))
+            {
+                _abilityTriggers[entityId] = registrations = [];
+            }
+
+            registrations.Add(registration);
+        }
+
+        return registration;
+    }
+
+    public void UnregisterAbilityTrigger(AbilityTriggerRegistration registration)
+    {
+        lock (_abilityTriggers)
+        {
+            if (_abilityTriggers.TryGetValue(registration.EntityId, out var registrations)
+                && registrations.Remove(registration)
+                && registrations.Count == 0)
+            {
+                _abilityTriggers.Remove(registration.EntityId);
+            }
+        }
+    }
+
+    public void ClearAbilityTriggers(ulong entityId)
+    {
+        lock (_abilityTriggers)
+        {
+            _abilityTriggers.Remove(entityId);
+        }
+    }
+
+    public void FireAbilityTrigger(ulong entityId, AbilityTriggerEvent triggerEvent, AbilityTriggerArgs args = default)
+    {
+        List<AbilityTriggerRegistration> matching;
+        lock (_abilityTriggers)
+        {
+            if (!_abilityTriggers.TryGetValue(entityId, out var registrations))
+            {
+                return;
+            }
+
+            matching = registrations.Where(r => r.Matches(triggerEvent, args) && !_firingAbilityTriggers.Contains(r)).ToList();
+            foreach (var registration in matching)
+            {
+                _firingAbilityTriggers.Add(registration);
+            }
+        }
+
+        foreach (var registration in matching)
+        {
+            try
+            {
+                RunAbilityTrigger(registration, triggerEvent, args);
+            }
+            finally
+            {
+                lock (_abilityTriggers)
+                {
+                    _firingAbilityTriggers.Remove(registration);
+                }
+            }
+        }
+    }
+
+    public bool AcquireSin(IAptitudeTarget acquirer, IAptitudeTarget target, uint durationMs = SinAcquireDurationMs)
+    {
+        if (acquirer is not IEntity source || target is not BaseAptitudeEntity entity || !IsSinVulnerable(target))
+        {
+            return false;
+        }
+
+        var hostility = source.HostilityInfo;
+        return entity.AcquireSin(hostility.FactionId, hostility.TeamId, _shard.CurrentTime + durationMs);
     }
 
     public void Tick(double deltaTime, ulong currentTime, CancellationToken ct)
@@ -670,6 +630,46 @@ public class AbilitySystem
         var processBase = unchecked(initTime + (PRNG.PRNG.UInt(seed) % frequency) - frequency);
         context.NextProcessTime = unchecked(now - ((now - processBase) % frequency) + frequency);
         return processBase;
+    }
+
+    private void RunAbilityTrigger(AbilityTriggerRegistration registration, AbilityTriggerEvent triggerEvent, AbilityTriggerArgs args)
+    {
+        var owner = registration.Context.Self;
+        var def = registration.Def;
+        _logger.Debug(
+            "Ability trigger {Event} on {EntityId}: command {CommandId} runs {Target}",
+            triggerEvent,
+            registration.EntityId,
+            def.Id,
+            def.Ability is { } id ? $"ability {id}" : $"chain {def.Chain}");
+
+        if (def.Chain is { } chainId && Factory.LoadChain(chainId) is { } chain)
+        {
+            registration.Context.CurrentTime = _shard.CurrentTime;
+            registration.Context.Trigger = args;
+            var chainResult = new CommandResult { Success = true };
+            chain.Execute(registration.Context, ref chainResult);
+        }
+
+        if (def.Ability is { } abilityId)
+        {
+            var targets = args.Other != null ? new AptitudeTargets(args.Other) : new AptitudeTargets();
+            HandleActivateAbility(
+                _shard,
+                owner,
+                abilityId,
+                _shard.CurrentTime,
+                targets,
+                self: owner,
+                initiate: context =>
+                {
+                    context.Register = args.Amount;
+                    context.Trigger = args;
+                    context.DamagePoints = (int)args.Amount;
+                    context.DamageType = args.DamageType;
+                    context.Critical = args.Critical;
+                });
+        }
     }
 
     private bool IsProximityHit(IAptitudeTarget source, RegisterClientProximityCommandDef commandDef, IAptitudeTarget target)

@@ -28,9 +28,9 @@ public class CharacterInventory
 {
     public const uint PveConfigId = 0;
     public const byte FirstPlayerModuleSlot = 3;
+    public const uint PvpConfigId = 1;
     private const uint CreditsSdbId = 30101;
     private const uint UnslotCreditsPerItemLevel = 25;
-    public const uint PvpConfigId = 1;
 
     private static readonly ILogger _logger = Log.ForContext<CharacterEntity>();
 
@@ -409,37 +409,6 @@ public class CharacterInventory
         }
 
         return changed;
-    }
-
-    private void SetItemModules(ulong guid, Item item, List<InventoryModule> modules)
-    {
-        _itemModules[guid] = modules;
-        item.Modules = ModuleArray(item.SdbId, modules);
-        _items[guid] = item;
-        SendItemUpdate(guid);
-        PersistItem(guid);
-    }
-
-    private static uint[] ModuleArray(uint itemSdbId, IReadOnlyCollection<InventoryModule> modules)
-    {
-        if (modules.Count == 0)
-        {
-            return [];
-        }
-
-        var length = (int)modules.Max(module => module.SlotIndex) + 1;
-        if (modules.Any(module => module.SlotIndex >= FirstPlayerModuleSlot))
-        {
-            length = Math.Max(length, FirstPlayerModuleSlot + SDBInterface.GetItemModuleSlots(itemSdbId).Count);
-        }
-
-        var array = new uint[length];
-        foreach (var module in modules)
-        {
-            array[module.SlotIndex] = module.ModuleSdbId;
-        }
-
-        return array;
     }
 
     public uint[] GetItemModuleIds(ulong guid)
@@ -959,6 +928,28 @@ public class CharacterInventory
         _ = GRPCService.SendCommandAsync(InventoryCommands.SaveCurrentBattleframe(CharacterGuid, chassisId));
     }
 
+    private static uint[] ModuleArray(uint itemSdbId, IReadOnlyCollection<InventoryModule> modules)
+    {
+        if (modules.Count == 0)
+        {
+            return [];
+        }
+
+        var length = (int)modules.Max(module => module.SlotIndex) + 1;
+        if (modules.Any(module => module.SlotIndex >= FirstPlayerModuleSlot))
+        {
+            length = Math.Max(length, FirstPlayerModuleSlot + SDBInterface.GetItemModuleSlots(itemSdbId).Count);
+        }
+
+        var array = new uint[length];
+        foreach (var module in modules)
+        {
+            array[module.SlotIndex] = module.ModuleSdbId;
+        }
+
+        return array;
+    }
+
     private static int GetLoadoutConfigIndex(Loadout loadout, uint configId)
     {
         for (var index = 0; index < loadout.LoadoutConfigs.Length; index++)
@@ -1010,6 +1001,15 @@ public class CharacterInventory
         }
 
         return transform.Any(value => float.IsNaN(value) || float.IsInfinity(value));
+    }
+
+    private void SetItemModules(ulong guid, Item item, List<InventoryModule> modules)
+    {
+        _itemModules[guid] = modules;
+        item.Modules = ModuleArray(item.SdbId, modules);
+        _items[guid] = item;
+        SendItemUpdate(guid);
+        PersistItem(guid);
     }
 
     private bool CanSlot(ulong guid, LoadoutSlotType slot)

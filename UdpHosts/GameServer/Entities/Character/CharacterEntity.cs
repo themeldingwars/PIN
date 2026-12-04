@@ -75,11 +75,11 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     private readonly List<Context> _weaponModuleAbilities = new();
     private readonly List<uint> _ammoRiders = new();
     private readonly List<WeaponDamageType> _weaponDamageTypes = new();
-    private string _appliedEquipment;
-    private HashSet<uint> _appliedFrameAbilities = new();
     private readonly HashSet<uint> _monsterDefaultAbilities = new();
     private readonly Dictionary<uint, AbilityInput> _abilityInputs = [];
     private readonly Dictionary<PermissionFlagsData.CharacterPermissionFlags, Dictionary<(Context Source, uint CommandId), bool>> _permissionLayers = [];
+    private string _appliedEquipment;
+    private HashSet<uint> _appliedFrameAbilities = new();
     private PendingTeleport? _teleport;
     private Context _teleportHold;
     private uint? _nextHealthRegenAt;
@@ -343,7 +343,11 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         { AptitudeStat.EnergyRechargeRate,   1.0f },
     };
 
+    public IReadOnlyList<uint> AmmoRiders => _ammoRiders;
+
     internal MovementStateContainer MovementStateContainer { get; set; } = new();
+
+    private float MuzzleHeight => IsNpc ? AimHeights.Muzzle : AimHeights.Biped.Muzzle;
 
     public override string ToString()
     {
@@ -370,6 +374,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         {
             Character_ObserverView.ProcessDelayProp = ProcessDelay;
         }
+
         ApplyProgressionLevels(level, DefaultEliteLevel);
         _monsterTypeId = typeId;
         HoverHeight = Systems.Ai.NpcHover.HeightFor(typeId);
@@ -610,8 +615,6 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         RefreshWeaponModuleAbilities();
     }
 
-    public IReadOnlyList<uint> AmmoRiders => _ammoRiders;
-
     public void AddWeaponDamageType(WeaponDamageType entry)
     {
         _weaponDamageTypes.Add(entry);
@@ -640,48 +643,6 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         damageType = 0;
         multiplier = 1f;
         return false;
-    }
-
-    private static HashSet<uint> FrameAbilities(CharacterLoadout loadout)
-    {
-        var abilities = new HashSet<uint>();
-        foreach (var slot in new[] { AbilitySlotType.Ability1, AbilitySlotType.Ability2, AbilitySlotType.Ability3, AbilitySlotType.AbilityHKM })
-        {
-            var itemId = loadout.GetAbilityModuleIdBySlotIndex((byte)slot);
-            if (itemId != 0 && SDBInterface.GetAbilityModule(itemId)?.AbilityChainId is { } abilityId and not 0)
-            {
-                abilities.Add(abilityId);
-            }
-        }
-
-        return abilities;
-    }
-
-    private static string EquipmentSignature(CharacterLoadout loadout)
-    {
-        var items = string.Join(",", loadout.SlottedItems.OrderBy(pair => pair.Key).Select(pair => $"{(byte)pair.Key}={pair.Value}"));
-        var modules = string.Join(",", loadout.SlotModules.OrderBy(pair => pair.Key).Select(pair => $"{(byte)pair.Key}=[{string.Join(" ", pair.Value)}]"));
-        return $"{loadout.ChassisID}|{loadout.BackpackID}|{items}|{modules}|{string.Join(" ", loadout.Perks)}";
-    }
-
-    private void RemoveAbilityDeployables(IEnumerable<uint> abilityIds, string reason)
-    {
-        var abilities = abilityIds.ToHashSet();
-        if (abilities.Count == 0 || Shard?.Entities == null)
-        {
-            return;
-        }
-
-        var owned = Shard.Entities.Values
-            .OfType<DeployableEntity>()
-            .Where(deployable => ReferenceEquals(deployable.Owner, this) && abilities.Contains(deployable.AbilitySrcId))
-            .ToList();
-
-        foreach (var deployable in owned)
-        {
-            Logger.Debug("{Entity} {Reason}, removing {Deployable} from ability {AbilityId}", this, reason, deployable, deployable.AbilitySrcId);
-            Shard.EntityMan.Remove(deployable);
-        }
     }
 
     public void AddAmmoRider(uint ammoId)
@@ -721,17 +682,6 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
                 _weaponModuleAbilities.Add(context);
             }
         }
-    }
-
-    private void ResetWeaponModuleAbilities()
-    {
-        foreach (var context in _weaponModuleAbilities)
-        {
-            context.CurrentTime = Shard.CurrentTime;
-            Shard.Abilities.ResetAbility(context, context.ChainId);
-        }
-
-        _weaponModuleAbilities.Clear();
     }
 
     public uint BeginTeleport(Vector3 destination, bool holdMovement)
@@ -2644,21 +2594,6 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         return true;
     }
 
-    protected override void SetSinAcquiredBy(SinFactionsAcquiredByData? factions, SinTeamsAcquiredByData? teams)
-    {
-        if (Character_ObserverView != null)
-        {
-            Character_ObserverView.SinFactionsAcquiredByProp = factions;
-            Character_ObserverView.SinTeamsAcquiredByProp = teams;
-        }
-
-        if (Character_BaseController != null)
-        {
-            Character_BaseController.SinFactionsAcquiredByProp = factions;
-            Character_BaseController.SinTeamsAcquiredByProp = teams;
-        }
-    }
-
     public void SetHostilityInfo(HostilityInfoData newValue)
     {
         HostilityInfo = newValue;
@@ -2927,11 +2862,24 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         return scope.Minzoom != 0f && scope.Maxzoom != 0f && (alt.WeaponFlags & 0x20) != 0 ? scope : null;
     }
 
+    protected override void SetSinAcquiredBy(SinFactionsAcquiredByData? factions, SinTeamsAcquiredByData? teams)
+    {
+        if (Character_ObserverView != null)
+        {
+            Character_ObserverView.SinFactionsAcquiredByProp = factions;
+            Character_ObserverView.SinTeamsAcquiredByProp = teams;
+        }
+
+        if (Character_BaseController != null)
+        {
+            Character_BaseController.SinFactionsAcquiredByProp = factions;
+            Character_BaseController.SinTeamsAcquiredByProp = teams;
+        }
+    }
+
     private static Dictionary<MonsterVisualOptionType, List<uint>> GroupOptionsByType(IEnumerable<MonsterVisualOption> options)
         => options.GroupBy(o => (MonsterVisualOptionType)o.Type)
                     .ToDictionary(g => g.Key, g => g.Select(o => o.Value).ToList());
-
-    private float MuzzleHeight => IsNpc ? AimHeights.Muzzle : AimHeights.Biped.Muzzle;
 
     private static Vector3 CalculateProjectileOrigin(Vector3 position, Quaternion orientation, bool crouching, Vector3 aimDirection, float muzzleHeight)
     {
@@ -2969,6 +2917,28 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         var right = QuaternionEx.Transform(new Vector3(1f, 0f, 0f), QuaternionEx.Inverse(sample.Orientation));
         var direction = (forward * (sample.VerticalInput / magnitude)) + (right * (sample.HorizontalInput / magnitude));
         return Vector3.Normalize(direction) * speed;
+    }
+
+    private static HashSet<uint> FrameAbilities(CharacterLoadout loadout)
+    {
+        var abilities = new HashSet<uint>();
+        foreach (var slot in new[] { AbilitySlotType.Ability1, AbilitySlotType.Ability2, AbilitySlotType.Ability3, AbilitySlotType.AbilityHKM })
+        {
+            var itemId = loadout.GetAbilityModuleIdBySlotIndex((byte)slot);
+            if (itemId != 0 && SDBInterface.GetAbilityModule(itemId)?.AbilityChainId is { } abilityId and not 0)
+            {
+                abilities.Add(abilityId);
+            }
+        }
+
+        return abilities;
+    }
+
+    private static string EquipmentSignature(CharacterLoadout loadout)
+    {
+        var items = string.Join(",", loadout.SlottedItems.OrderBy(pair => pair.Key).Select(pair => $"{(byte)pair.Key}={pair.Value}"));
+        var modules = string.Join(",", loadout.SlotModules.OrderBy(pair => pair.Key).Select(pair => $"{(byte)pair.Key}=[{string.Join(" ", pair.Value)}]"));
+        return $"{loadout.ChassisID}|{loadout.BackpackID}|{items}|{modules}|{string.Join(" ", loadout.Perks)}";
     }
 
     private static void BuildWeaponSlotDetails(ActiveWeaponDetails[,] cache, int index, uint weaponId, StatsData[] weaponAttributes, float powerMultiplier)
@@ -3052,6 +3022,37 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         {
             result[range.AttributeId] = result.GetValueOrDefault(range.AttributeId) + range.Base;
         }
+    }
+
+    private void RemoveAbilityDeployables(IEnumerable<uint> abilityIds, string reason)
+    {
+        var abilities = abilityIds.ToHashSet();
+        if (abilities.Count == 0 || Shard?.Entities == null)
+        {
+            return;
+        }
+
+        var owned = Shard.Entities.Values
+            .OfType<DeployableEntity>()
+            .Where(deployable => ReferenceEquals(deployable.Owner, this) && abilities.Contains(deployable.AbilitySrcId))
+            .ToList();
+
+        foreach (var deployable in owned)
+        {
+            Logger.Debug("{Entity} {Reason}, removing {Deployable} from ability {AbilityId}", this, reason, deployable, deployable.AbilitySrcId);
+            Shard.EntityMan.Remove(deployable);
+        }
+    }
+
+    private void ResetWeaponModuleAbilities()
+    {
+        foreach (var context in _weaponModuleAbilities)
+        {
+            context.CurrentTime = Shard.CurrentTime;
+            Shard.Abilities.ResetAbility(context, context.ChainId);
+        }
+
+        _weaponModuleAbilities.Clear();
     }
 
     private void EndTeleport()
