@@ -101,7 +101,7 @@ public class CustomDBLoader
 
     public Dictionary<uint, AddAppendageHealthPoolCommandDef> LoadAddAppendageHealthPoolCommandDef()
     {
-        return LoadJSON<AddAppendageHealthPoolCommandDef>("./StaticDB/CustomData/Todo/aptgss_AddAppendageHealthPoolCommandDef.json")
+        return LoadJSON<AddAppendageHealthPoolCommandDef>("./StaticDB/CustomData/aptgss_AddAppendageHealthPoolCommandDef.json")
             .ToDictionary(row => row.Id);
     }
 
@@ -581,7 +581,7 @@ public class CustomDBLoader
 
     public Dictionary<uint, RegisterAbilityTriggerCommandDef> LoadRegisterAbilityTriggerCommandDef()
     {
-        return LoadJSON<RegisterAbilityTriggerCommandDef>("./StaticDB/CustomData/Todo/aptgss_RegisterAbilityTriggerCommandDef.json")
+        return LoadJSON<RegisterAbilityTriggerCommandDef>("./StaticDB/CustomData/aptgss_RegisterAbilityTriggerCommandDef.json")
             .ToDictionary(row => row.Id);
     }
 

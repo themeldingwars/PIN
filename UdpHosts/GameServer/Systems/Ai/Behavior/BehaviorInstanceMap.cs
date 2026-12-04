@@ -24,6 +24,10 @@ public static class BehaviorInstanceMap
     private const string _meleeHumanoid = "Arch_AdditiveMelee_Base(combatDist=1)";
     private const string _idle = "Stand";
     private const string _chosenShockTrooper = "Arch_MedRangedHumanoid_Base(triggerPullTime=1000,fireRestDuration=2850,shotInterval=125,combatDist=20)";
+    private const string _chosenJuggernaut = "Arch_MedRangedHumanoid_Base(triggerPullTime=1600,fireRestDuration=2000,combatDist=30)";
+    private const string _chosenAnnihilator = "Arch_MedRangedHumanoid_Base(triggerPullTime=2000,fireRestDuration=1000,combatDist=4)";
+    private const string _chosenSiegebreaker = "Arch_MedRangedHumanoid_Base(triggerPullTime=1500,fireRestDuration=1500,combatDist=15,am1Id=38709,am1MinDist=1,am1MaxDist=6,am1Cooldown=8000,am1Chance=0.5,am1Facing=true)";
+    private const string _chosenDefiler = "Arch_MedRangedHumanoid_Base(triggerPullTime=1500,fireRestDuration=1500,combatDist=25)";
     private const string _chosenFiend = "Arch_MedRangedHumanoid_Base(triggerPullTime=1000,fireRestDuration=2050,shotInterval=600,combatDist=20)";
 
     private static readonly Dictionary<uint, string> Definitions = new()
@@ -52,6 +56,12 @@ public static class BehaviorInstanceMap
 
         // Sniper rifles.
         [358] = _sniper,
+
+        // Chosen elites.
+        [223] = _chosenJuggernaut,
+        [249] = _chosenAnnihilator,
+        [234] = _chosenSiegebreaker,
+        [525] = _chosenDefiler,
 
         // Ranged creatures / spitters (creature medium, giant spider, mosquito, aranha spit, hovering).
         [119] = _rangedCreature,

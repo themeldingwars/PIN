@@ -145,19 +145,37 @@
   },
   {
     "id": 1312299,
-    "comment": ""
+    "comment": "Juggernaut shoulder pad armor, effect 9296",
+    "hardpoint": "HP_Main_ShoulderPad",
+    "pool_id": 98090103,
+    "damage_response": 30,
+    "health_from_register": true,
+    "depleted_effect": 9338,
+    "hit_material": 10040
   },
   {
     "id": 1315188,
-    "comment": ""
+    "comment": "Juggernaut broken shoulder pad, effect 10455",
+    "hardpoint": "HP_Main_ShoulderPad",
+    "pool_id": 98090103,
+    "damage_response": 20,
+    "hit_material": 10040
   },
   {
     "id": 1315197,
-    "comment": ""
+    "comment": "Juggernaut broken left breastplate, effect 10457",
+    "hardpoint": "HP_Main_BreastPlate_L",
+    "pool_id": 1926883162,
+    "damage_response": 0,
+    "hit_material": 10039
   },
   {
     "id": 1315207,
-    "comment": ""
+    "comment": "Juggernaut broken right breastplate, effect 10456",
+    "hardpoint": "HP_Main_BreastPlate_R",
+    "pool_id": 1564506759,
+    "damage_response": 0,
+    "hit_material": 10038
   },
   {
     "id": 1324577,
@@ -165,11 +183,23 @@
   },
   {
     "id": 1341882,
-    "comment": ""
+    "comment": "Juggernaut right breastplate armor, effect 9319",
+    "hardpoint": "HP_Main_BreastPlate_R",
+    "pool_id": 1564506759,
+    "damage_response": 30,
+    "health_from_register": true,
+    "depleted_effect": 9352,
+    "hit_material": 10038
   },
   {
     "id": 1341888,
-    "comment": ""
+    "comment": "Juggernaut left breastplate armor, effect 9318",
+    "hardpoint": "HP_Main_BreastPlate_L",
+    "pool_id": 1926883162,
+    "damage_response": 30,
+    "health_from_register": true,
+    "depleted_effect": 9351,
+    "hit_material": 10039
   },
   {
     "id": 1343213,
@@ -353,7 +383,10 @@
   },
   {
     "id": 1564076,
-    "comment": ""
+    "comment": "Juggernaut armored body, effect 9355",
+    "hardpoint": "",
+    "pool_id": 0,
+    "damage_response": 43
   },
   {
     "id": 1564081,

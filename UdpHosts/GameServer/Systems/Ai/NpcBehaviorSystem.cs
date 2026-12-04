@@ -371,7 +371,7 @@ public sealed class NpcBehaviorSystem
         var range = WeaponRange(npc);
 
         // The LOS raycast is done once per tick by the caller and passed in (also consumed by the movement system).
-        var inRange = range >= _rangedWeaponMinRange && dist <= range && los;
+        var inRange = (range >= _rangedWeaponMinRange || (combat.Style == BehaviorStyle.Ranged && range > 0f)) && dist <= range && los;
         var details = npc.GetActiveWeaponDetails();
         if (!combat.Cadence.SinglePress)
         {
