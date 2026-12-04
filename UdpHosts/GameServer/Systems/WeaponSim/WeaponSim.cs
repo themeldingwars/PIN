@@ -111,26 +111,9 @@ public class WeaponSim
             return;
         }
 
-        // TODO: Should we really load from weapon?
-        var attrsDict = entity.GetActiveWeaponDetails()?.Attributes;
-
-        float projectileSpeed = ammo.ProjectileSpeed;
-        if (ammo.ProjectileSpeedStat != 0 && attrsDict != null && attrsDict.TryGetValue(ammo.ProjectileSpeedStat, out var speedAttr))
-        {
-            projectileSpeed = speedAttr;
-        }
-
-        float impactRadius = ammo.ImpactRadius;
-        if (ammo.ImpactRadiusStat != 0 && attrsDict != null && attrsDict.TryGetValue(ammo.ImpactRadiusStat, out var impactAttr))
-        {
-            impactRadius = impactAttr;
-        }
-
-        float maxRadius = ammo.MaxRadius;
-        if (ammo.MaxRadiusStat != 0 && attrsDict != null && attrsDict.TryGetValue(ammo.MaxRadiusStat, out var maxRadiusAttr))
-        {
-            maxRadius = maxRadiusAttr;
-        }
+        float projectileSpeed = AbilityAmmoStat(entity, ammo.ProjectileSpeedStat, ammo.ProjectileSpeed);
+        float impactRadius = AbilityAmmoStat(entity, ammo.ImpactRadiusStat, ammo.ImpactRadius);
+        float maxRadius = AbilityAmmoStat(entity, ammo.MaxRadiusStat, ammo.MaxRadius);
 
         // Parabolic monster ammo needs a ballistic firing solution; a flat muzzle-to-chest aim drops into the ground.
         var preliminaryOrigin = entity.GetProjectileOrigin(time, localAimDir, shooterVelocity);
@@ -175,6 +158,17 @@ public class WeaponSim
         }
 
         _logger.Debug("Fired ability projectile ammo={AmmoType} range={Range} burst={Burst} entity={Entity} exec={ExecId}", pending.AmmoType, pending.Range, roundsToFire, entity.EntityId, pending.ExecutionId);
+    }
+
+    private static float AbilityAmmoStat(CharacterEntity entity, uint stat, float baseValue)
+    {
+        if (stat == 0)
+        {
+            return baseValue;
+        }
+
+        var value = entity.GetItemStat((ushort)stat);
+        return value > 0f ? value : baseValue;
     }
 
     public void RestockAmmo(CharacterEntity entity)
@@ -1370,7 +1364,8 @@ public class WeaponSim
         // the shot that emptied the clip. A press made during that down period must not
         // masquerade as an immediate shot. Clamp to >= 1 so a zero MsPerBurst cannot stall
         // the loop (client does the same).
-        uint spacing = Math.Max(Math.Max(1u, details.WeaponProfile.MsPerBurst), entity.IsPlayerControlled ? 0u : entity.NpcShotIntervalMs);
+        var fireRate = MathF.Max(0.01f, entity.GetCurrentStatModifierValue(AptitudeStat.FireRateModifier));
+        uint spacing = Math.Max(Math.Max(1u, (uint)MathF.Round(details.WeaponProfile.MsPerBurst * fireRate)), entity.IsPlayerControlled ? 0u : entity.NpcShotIntervalMs);
         fire.NextShotTime += spacing;
         if (fire.ShotsRemainingInBurst > 1)
         {
@@ -1579,7 +1574,8 @@ public class WeaponSim
 
         if (sim.Ammo.HasAmmo)
         {
-            int perShot = Math.Max(0, (int)weapon.AmmoPerBurst);
+            var consumption = MathF.Max(0f, entity.GetCurrentStatModifierValue(AptitudeStat.AmmoConsumption));
+            int perShot = Math.Max(0, (int)MathF.Round(weapon.AmmoPerBurst * consumption));
             if (sim.Ammo.Clip < perShot)
             {
                 return false;

@@ -10531,7 +10531,9 @@
 	},
 	{
 		"id": 1191908,
-		"comment": "Triggered by Ability 34755 - Remote Flashbang - Airburst\u0000 "
+		"comment": "Triggered by Ability 34755 - Remote Flashbang - Airburst\u0000 ",
+		"effect_id": 2816,
+		"remove_from_self": true
 	},
 	{
 		"id": 1191929,
@@ -13031,7 +13033,9 @@
 	},
 	{
 		"id": 1424175,
-		"comment": "Triggered by Effect 13523  "
+		"comment": "Triggered by Effect 13523  ",
+		"effect_id": 13524,
+		"remove_from_self": true
 	},
 	{
 		"id": 1424254,
@@ -13427,7 +13431,9 @@
 	},
 	{
 		"id": 1489702,
-		"comment": "Triggered by Effect 2843  "
+		"comment": "Triggered by Effect 2843  ",
+		"effect_id": 3161,
+		"remove_from_self": true
 	},
 	{
 		"id": 1489791,
@@ -14967,7 +14973,9 @@
 	},
 	{
 		"id": 1606802,
-		"comment": " through logic 1606805 - Triggered by Ability 34668 - Remote Explosive\u0000 "
+		"comment": " through logic 1606805 - Triggered by Ability 34668 - Remote Explosive\u0000 ",
+		"effect_id": 2816,
+		"remove_from_self": true
 	},
 	{
 		"id": 1606856,
@@ -15029,7 +15037,9 @@
 	},
 	{
 		"id": 1614912,
-		"comment": "Triggered by Effect 12337  "
+		"comment": "Triggered by Effect 12337  ",
+		"effect_id": 12305,
+		"remove_from_self": true
 	},
 	{
 		"id": 1615044,
@@ -15246,7 +15256,9 @@
 	},
 	{
 		"id": 1634361,
-		"comment": "Triggered by Ability 40118 - \u0000 "
+		"comment": "Triggered by Ability 40118 - \u0000 ",
+		"effect_id": 1176,
+		"remove_from_self": true
 	},
 	{
 		"id": 1634381,

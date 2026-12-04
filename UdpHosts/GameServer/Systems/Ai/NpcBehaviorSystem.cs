@@ -326,6 +326,11 @@ public sealed class NpcBehaviorSystem
     }
 
     // Nearest live player the NPC is allowed to attack, within the aggro radius.
+    private static bool IsHiddenFromNpcs(CharacterEntity character)
+    {
+        return character.GetCurrentStatModifierValue(Enums.AptitudeStat.SinVulnerability) <= 0f;
+    }
+
     private CharacterEntity? FindAggroTarget(CharacterEntity npc, NpcMovementComponent comp, float radius)
     {
         CharacterEntity? best = null;
@@ -342,7 +347,7 @@ public sealed class NpcBehaviorSystem
                 continue;
             }
 
-            if (player.NotTargetable)
+            if (player.NotTargetable || IsHiddenFromNpcs(player))
             {
                 continue;
             }
@@ -358,6 +363,7 @@ public sealed class NpcBehaviorSystem
         if (best == null && comp.ProvokedBy != 0 && _shard.CurrentTimeLong < comp.ProvokedUntil
             && _shard.Entities.TryGetValue(comp.ProvokedBy, out var provoker)
             && provoker is CharacterEntity { IsNpc: false, IsAlive: true, NotTargetable: false } attacker
+            && !IsHiddenFromNpcs(attacker)
             && _hostility.CanDamage(npc, attacker)
             && HorizontalDistance(npc.Position, attacker.Position) <= _provokedLeashDistance)
         {

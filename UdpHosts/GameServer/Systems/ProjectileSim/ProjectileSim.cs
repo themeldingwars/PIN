@@ -105,6 +105,30 @@ public class ProjectileSim
         SendDebugSpawn(entity, trace, origin, direction, projectileSpeed);
     }
 
+    public int DetonateProjectiles(ulong entityId, uint ammoId, uint time)
+    {
+        var count = 0;
+        foreach (var key in _activeProjectiles.Keys.ToArray())
+        {
+            if (key.EntityId != entityId || !_activeProjectiles.TryGetValue(key, out var projectile))
+            {
+                continue;
+            }
+
+            if (!projectile.IsAlive || projectile.Ammo?.Id != ammoId || projectile.DetonateReason != ProjectileHitReason.None)
+            {
+                continue;
+            }
+
+            projectile.DetonateReason = ProjectileHitReason.Airburst;
+            projectile.DetonateTime = time;
+            _activeProjectiles[key] = projectile;
+            count++;
+        }
+
+        return count;
+    }
+
     public void OnReportedHit(ulong shooterId, ushort traceRef, ushort fireShort, uint material)
     {
         _reportedHits[(shooterId, traceRef, fireShort)] = (material, _shard.CurrentTime);

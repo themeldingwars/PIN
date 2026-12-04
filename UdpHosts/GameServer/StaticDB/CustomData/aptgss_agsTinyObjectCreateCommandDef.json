@@ -2182,11 +2182,13 @@
   },
   {
     "id": 1590999,
-    "comment": ""
+    "comment": "",
+    "type": 324
   },
   {
     "id": 1591003,
-    "comment": ""
+    "comment": "",
+    "type": 324
   },
   {
     "id": 1591034,
@@ -2234,39 +2236,49 @@
   },
   {
     "id": 1619000,
-    "comment": ""
+    "comment": "",
+    "type": 111
   },
   {
     "id": 1623599,
-    "comment": ""
+    "comment": "",
+    "type": 471
   },
   {
     "id": 1623601,
-    "comment": ""
+    "comment": "",
+    "type": 470,
+    "type_by_creator": {"461": 472, "462": 476, "463": 474, "460": 478}
   },
   {
     "id": 1624910,
-    "comment": ""
+    "comment": "",
+    "type": 483
   },
   {
     "id": 1625071,
-    "comment": ""
+    "comment": "",
+    "type": 455
   },
   {
     "id": 1625072,
-    "comment": ""
+    "comment": "",
+    "type": 461
   },
   {
     "id": 1625073,
-    "comment": ""
+    "comment": "",
+    "type": 462
   },
   {
     "id": 1625074,
-    "comment": ""
+    "comment": "",
+    "type": 463
   },
   {
     "id": 1625075,
-    "comment": ""
+    "comment": "",
+    "type": 460
   },
   {
     "id": 1631446,

@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Numerics;
 using AeroMessages.GSS;
 using AeroMessages.GSS.Character.Event;
@@ -21,6 +22,11 @@ public class TeleportCommand : Command, ICommand
     public override void Execute(Context context, ref CommandResult result)
     {
         var destination = context.InitPosition;
+        var anchor = context.Targets.FirstOrDefault(target => !ReferenceEquals(target, context.Self));
+        if (anchor is IEntity entity && entity.EntityId != context.HitEntityId)
+        {
+            destination = anchor.Position;
+        }
 
         if (context.Self is CharacterEntity character)
         {
@@ -43,10 +49,10 @@ public class TeleportCommand : Command, ICommand
                 player.NetChannels[ChannelType.ReliableGss].SendMessage(forcedMove, character.EntityId);
             }
         }
-        else if (context.Self is BaseEntity entity)
+        else if (context.Self is BaseEntity self)
         {
-            entity.Position = destination;
-            context.Shard.Physics.UpdateEntity(entity);
+            self.Position = destination;
+            context.Shard.Physics.UpdateEntity(self);
         }
         else
         {

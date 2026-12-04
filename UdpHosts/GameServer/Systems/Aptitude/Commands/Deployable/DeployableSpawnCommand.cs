@@ -36,6 +36,8 @@ public class DeployableSpawnCommand : Command, ICommand
                 context.Shard.EntityMan.SetRemainingLifetime(entity, (uint)Params.Lifetime);
             }
 
+            context.Targets.Push(entity);
+
             result.SetPass();
             return;
         }

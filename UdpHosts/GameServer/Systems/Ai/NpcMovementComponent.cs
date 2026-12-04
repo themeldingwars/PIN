@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Numerics;
 using DotRecast.Detour.Crowd;
 using GameServer.Entities.Character;
+using GameServer.Enums;
 using GameServer.Navigation;
 using GameServer.Systems.Ai.Behavior;
 
@@ -135,7 +136,9 @@ public sealed class NpcMovementComponent
     public bool Walk { get; set; }
 
     /// <summary>Speed the NPC should move at, given its current gait (walk uses the base Normal speed).</summary>
-    public float TargetSpeed => Crouch ? Speeds.Crouch : (Sprint && !Walk) ? Speeds.Sprint : Speeds.Run;
+    public float TargetSpeed => (Crouch ? Speeds.Crouch : (Sprint && !Walk) ? Speeds.Sprint : Speeds.Run) * SpeedMultiplier;
+
+    public float SpeedMultiplier => Owner == null ? 1f : MathF.Max(0f, Owner.GetCurrentStatModifierValue(AptitudeStat.Speed));
 
     // --- Launch-investigation diagnostics (temporary) ---
     // Tracks the last assist action and the real body Z-velocity so a launch can be attributed to a cause.

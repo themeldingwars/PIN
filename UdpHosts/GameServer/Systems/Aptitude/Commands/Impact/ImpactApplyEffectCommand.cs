@@ -39,11 +39,11 @@ public class ImpactApplyEffectCommand : Command, ICommand
         {
             if (Params.UseFormer == 1)
             {
-                effectContext.Targets = context.FormerTargets;
+                effectContext.Targets = new AptitudeTargets(context.FormerTargets);
             }
             else
             {
-                effectContext.Targets = context.Targets;
+                effectContext.Targets = new AptitudeTargets(context.Targets);
             }
         }
 

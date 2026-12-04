@@ -954,7 +954,8 @@
     },
     {
         "id": 1191915,
-        "comment": "Triggered by Ability 34754 - Remote Flashbang - Impact\u0000 "
+        "comment": "Triggered by Ability 34754 - Remote Flashbang - Impact\u0000 ",
+        "deployable_type_id": 657
     },
     {
         "id": 1194946,
@@ -1424,7 +1425,8 @@
     },
     {
         "id": 1571910,
-        "comment": "Triggered by Ability 39424 - David's Magic Quick-Deploy Supply Station Impact\u0000 "
+        "comment": "Triggered by Ability 39424 - David's Magic Quick-Deploy Supply Station Impact\u0000 ",
+        "deployable_type_id": 3197
     },
     {
         "id": 1591184,
@@ -1436,7 +1438,8 @@
     },
     {
         "id": 1608828,
-        "comment": " through logic 1608834 - Triggered by Effect 14005  "
+        "comment": " through logic 1608834 - Triggered by Effect 14005  ",
+        "deployable_type_id": 1018
     },
     {
         "id": 1615540,
@@ -1456,7 +1459,8 @@
     },
     {
         "id": 1619534,
-        "comment": " through logic 1619537 - Triggered by Effect 2842  "
+        "comment": " through logic 1619537 - Triggered by Effect 2842  ",
+        "deployable_type_id": 633
     },
     {
         "id": 1630422,
@@ -1464,7 +1468,8 @@
     },
     {
         "id": 1634363,
-        "comment": "Triggered by Ability 40118 - \u0000 "
+        "comment": "Triggered by Ability 40118 - \u0000 ",
+        "deployable_type_id": 3689
     },
     {
         "id": 1635343,

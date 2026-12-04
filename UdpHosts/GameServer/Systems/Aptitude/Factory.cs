@@ -278,8 +278,8 @@ public class Factory
             //     return new AddPhysicsCommand(SDBInterface.GetAddPhysicsCommandDef(commandId));
             case CommandType.RequireReload:
                 return new RequireReloadCommand(SDBInterface.GetRequireReloadCommandDef(commandId));
-            // case CommandType.TargetByExists:
-            //     return new TargetByExistsCommand(CustomDBInterface.GetTargetByExistsCommandDef(commandId));
+            case CommandType.TargetByExists:
+                return new TargetByExistsCommand(CustomDBInterface.GetTargetByExistsCommandDef(commandId));
             case CommandType.InteractionType:
                 return new InteractionTypeCommand(SDBInterface.GetInteractionTypeCommandDef(commandId));
             case CommandType.TargetStackEmpty:
@@ -419,8 +419,8 @@ public class Factory
             //     return new SetHostilityCommand(CustomDBInterface.GetSetHostilityCommandDef(commandId));
             case CommandType.Teleport:
                 return new TeleportCommand(CustomDBInterface.GetTeleportCommandDef(commandId));
-            // case CommandType.TargetFromStatusEffect:
-            //     return new TargetFromStatusEffectCommand(SDBInterface.GetTargetFromStatusEffectCommandDef(commandId));
+            case CommandType.TargetFromStatusEffect:
+                return new TargetFromStatusEffectCommand(SDBInterface.GetTargetFromStatusEffectCommandDef(commandId));
             case CommandType.TemporaryEquipment:
                 return new TemporaryEquipmentCommand(CustomDBInterface.GetTemporaryEquipmentCommandDef(commandId));
             case CommandType.RequireDamageResponse:
@@ -487,8 +487,8 @@ public class Factory
                 return new LoadRegisterFromItemStatCommand(SDBInterface.GetLoadRegisterFromItemStatCommandDef(commandId));
             // case CommandType.HostilityHack:
             //     return new HostilityHackCommand(CustomDBInterface.GetHostilityHackCommandDef(commandId));
-            // case CommandType.DetonateProjectiles:
-            //     return new DetonateProjectilesCommand(SDBInterface.GetDetonateProjectilesCommandDef(commandId));
+            case CommandType.DetonateProjectiles:
+                return new DetonateProjectilesCommand(SDBInterface.GetDetonateProjectilesCommandDef(commandId));
             // case CommandType.RequireBulletHit:
             //     return new RequireBulletHitCommand(SDBInterface.GetRequireBulletHitCommandDef(commandId));
             case CommandType.LoadRegisterFromDamage:

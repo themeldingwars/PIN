@@ -396,7 +396,7 @@ public class EntityManager
         return Math.Max(1, (int)MathF.Round(info.StandardHealth * scaling.Health));
     }
 
-    public TinyObjectEntity SpawnTinyObject(uint type, Vector3 position, CharacterEntity container)
+    public TinyObjectEntity SpawnTinyObject(uint type, Vector3 position, CharacterEntity container, Context parent = null)
     {
         var containerIndex = container.GetFreeTinyIndex();
         if (containerIndex == BaseAptitudeEntity.InvalidIndex)
@@ -428,6 +428,10 @@ public class EntityManager
             {
                 InitTime = _shard.CurrentTime,
                 Initiator = container,
+                DamagePoints = parent?.DamagePoints ?? 0,
+                DamageType = parent?.DamageType ?? 0,
+                ScaleMultiplier = parent?.ScaleMultiplier ?? 0f,
+                SourceAbilityId = parent?.SourceAbilityId ?? 0,
             });
         }
 

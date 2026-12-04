@@ -320,6 +320,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     public Dictionary<AptitudeStat, float> BaseStatModifiers { get; set; } = new()
     {
         { AptitudeStat.Speed,         1.0f },
+        { AptitudeStat.SinVulnerability, 1.0f },
         { AptitudeStat.HealthRegen,   1.0f },
         { AptitudeStat.FireRateModifier,     1.0f },
         { AptitudeStat.ForwardSpeed,      1.0f },
