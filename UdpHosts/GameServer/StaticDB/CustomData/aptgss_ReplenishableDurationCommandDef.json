@@ -57,7 +57,9 @@
   },
   {
     "id": 768811,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 5077: the command right before loads item stat 1064 (Cryo Bomb Snare Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 769548,
@@ -77,7 +79,9 @@
   },
   {
     "id": 802131,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 2824: the command right before loads item stat 1482 (Poison Ball Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 807061,
@@ -85,7 +89,9 @@
   },
   {
     "id": 809974,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 8263: the command right before loads item stat 1089 (Raptor Specialty Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 825147,
@@ -169,7 +175,9 @@
   },
   {
     "id": 982641,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 3527: the command right before loads item stat 1079 (Nighthawk Specialty Cooldown), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 989759,
@@ -225,11 +233,15 @@
   },
   {
     "id": 1038679,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 3726: the command right before loads item stat 1083 (Powerfield Buff Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 1038742,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 3666: the command right before loads item stat 1083 (Powerfield Buff Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 1039824,
@@ -265,7 +277,8 @@
   },
   {
     "id": 1058222,
-    "comment": ""
+    "duration_ms": 10000,
+    "comment": "Confidence high. Effect 5487: measured in 44 replays as the lower edge of its lifetimes (1927 samples, 5th percentile 9.47s, plus the 0.5s that Power Surge shows the measurement reads low). It matches Power Surge's description, \"15% of their maximum health over 10 seconds\". The server never signals a replenish, so longer lifetimes are unseen refreshes."
   },
   {
     "id": 1058234,
@@ -277,11 +290,15 @@
   },
   {
     "id": 1059404,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 6076: the command right before loads item stat 1105 (Emergency Response Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 1059488,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 3993: the command right before loads item stat 1105 (Emergency Response Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 1059513,
@@ -301,7 +318,9 @@
   },
   {
     "id": 1063318,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 11103: the command right before loads item stat 1120 (Recluse Specialty Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 1064845,
@@ -345,7 +364,9 @@
   },
   {
     "id": 1080931,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 7343: the command right before loads item stat 1120 (Recluse Specialty Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 1081793,
@@ -373,31 +394,45 @@
   },
   {
     "id": 1084203,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 11349: the command right before loads item stat 1716 (Elemental Maelstrom Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 1084213,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 11348: the command right before loads item stat 1716 (Elemental Maelstrom Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 1084223,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 11347: the command right before loads item stat 1716 (Elemental Maelstrom Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 1084233,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 11346: the command right before loads item stat 1716 (Elemental Maelstrom Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 1084243,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 11345: the command right before loads item stat 1716 (Elemental Maelstrom Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 1084253,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 11343: the command right before loads item stat 1716 (Elemental Maelstrom Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 1085575,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 11369: the command right before loads item stat 1718 (Searing Flames Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 1095115,
@@ -417,11 +452,15 @@
   },
   {
     "id": 1107746,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 11303: the command right before loads item stat 1715 (Melding Infection Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 1107840,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 11296: the command right before loads item stat 1708 (Cryo Transmission Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 1108031,
@@ -533,7 +572,9 @@
   },
   {
     "id": 1152307,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 832: the command right before loads item stat 1730 (Resonating Bolts detonation duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 1152700,
@@ -577,7 +618,9 @@
   },
   {
     "id": 1174939,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 3630: the command right before loads item stat 1128 (Trailblaze Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 1175069,
@@ -661,7 +704,9 @@
   },
   {
     "id": 1198987,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 3933: the command right before loads item stat 1120 (Recluse Specialty Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 1199087,
@@ -669,7 +714,9 @@
   },
   {
     "id": 1199209,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 10924: the command right before loads item stat 1482 (Poison Ball Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 1199625,
@@ -677,7 +724,9 @@
   },
   {
     "id": 1200941,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 12148: the command right before loads item stat 1598 (Boomerang Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 1201272,
@@ -713,7 +762,9 @@
   },
   {
     "id": 1205253,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 11299: the command right before loads item stat 1712 (Dancing Flames Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 1205947,
@@ -729,7 +780,9 @@
   },
   {
     "id": 1210144,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 3704: the command right before loads item stat 978 (Firecat Specialty Debuff Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 1217011,
@@ -741,7 +794,9 @@
   },
   {
     "id": 1220668,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 3681: the command right before loads item stat 991 (Tigerclaw Energy Regen Buff Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 1222530,
@@ -753,7 +808,9 @@
   },
   {
     "id": 1224005,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 4833: the command right before loads item stat 1009 (Overclocking Station Station Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 1224185,
@@ -777,7 +834,9 @@
   },
   {
     "id": 1238196,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 12376: the command right before loads item stat 1782 (Nanite Ball Debuff Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 1238208,
@@ -785,7 +844,9 @@
   },
   {
     "id": 1238523,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 12415: the command right before loads item stat 1789 (Nanite Repair Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 1240337,
@@ -797,16 +858,19 @@
   },
   {
     "id": 1243725,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 12779: the command right before loads item stat 1482 (Poison Ball Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 1244475,
-    "comment": ""
+    "comment": "Confidence medium. Effect 12513 (muzzle particle of the Fluid Cannon and Phason Thrower burst ability 40266), update_frequency 500: 2026-12-03 replays, lifetimes start at 471-499 ms and step by 500 ms, so it ends on the first 500 ms update after the last replenish and the duration is under 470 ms.",
+    "duration_ms": 450
   },
   {
     "id": 1245624,
-    "comment": "Effect 460 duration chain, held while the heal beam replenishes it",
-    "duration_ms": 500
+    "comment": "Confidence high. Effect 460: 2026-12-02 replay slot analysis, lifetimes sit on its 100 ms update grid, the shortest are 200 ms, and it is removed a median 192 ms after the healer stops firing.",
+    "duration_ms": 150
   },
   {
     "id": 1248816,
@@ -846,7 +910,9 @@
   },
   {
     "id": 1259488,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 12876: the command right before loads item stat 1064 (Cryo Bomb Snare Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 1261332,
@@ -866,7 +932,9 @@
   },
   {
     "id": 1272320,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 12954: the command right before loads item stat 1782 (Nanite Ball Debuff Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 1272334,
@@ -874,7 +942,9 @@
   },
   {
     "id": 1272632,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 12949: the command right before loads item stat 1782 (Nanite Ball Debuff Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 1273146,
@@ -890,7 +960,9 @@
   },
   {
     "id": 1275741,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 3750: the command right before loads item stat 978 (Firecat Specialty Debuff Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 1278056,
@@ -1082,12 +1154,13 @@
   },
   {
     "id": 1342277,
-    "comment": "Effect 3622 duration chain, held while it keeps getting replenished",
-    "duration_ms": 500
+    "comment": "Confidence high. Effect 3622: 2026-12-02 replay slot analysis, lifetimes come in steps of 300 ms plus a multiple of the 250 ms updates of effect 12135 that replenish it, never shorter than 301 ms.",
+    "duration_ms": 300
   },
   {
     "id": 1343481,
-    "comment": ""
+    "comment": "Confidence medium. Effect 10468 (Juggernaut beam charge animation), refreshed by attack ability 39232 at the press, every 200ms held restamp and every shot, so it stays active through the whole firing sequence with shots 500ms apart. Removed a median 389ms (p25 249, p75 518) after the last shot on its 250ms update.",
+    "duration_ms": 500
   },
   {
     "id": 1343876,
@@ -1095,7 +1168,9 @@
   },
   {
     "id": 1344018,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 13613: the command right before loads item stat 1387 (Execution Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 1344666,
@@ -1103,7 +1178,9 @@
   },
   {
     "id": 1347770,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 6476: the command right before loads item stat 1598 (Boomerang Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 1350015,
@@ -1111,7 +1188,9 @@
   },
   {
     "id": 1351836,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 5747: the command right before loads item stat 1904 (Harden Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 1352621,
@@ -1183,7 +1262,9 @@
   },
   {
     "id": 1367530,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 13307: the command right before loads item stat 1863 (Biogoo Grenade Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 1367877,
@@ -1195,11 +1276,15 @@
   },
   {
     "id": 1368991,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 13830: the command right before loads item stat 1598 (Boomerang Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 1377502,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 13882: the command right before loads item stat 1598 (Boomerang Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 1378660,
@@ -1463,7 +1548,9 @@
   },
   {
     "id": 1520802,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 14922: the command right before loads item stat 1067 (SIN Beacon Debuff Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 1522807,
@@ -1495,7 +1582,9 @@
   },
   {
     "id": 1540209,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect None: the command right before loads item stat 109 (Triage Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 1540859,
@@ -1507,11 +1596,15 @@
   },
   {
     "id": 1544767,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect None: the command right before loads item stat 109 (Triage Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 1545107,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 6299: the command right before loads item stat 1387 (Execution Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 1549307,
@@ -1555,7 +1648,8 @@
   },
   {
     "id": 1563851,
-    "comment": ""
+    "comment": "Confidence high. Effect 8785 (Annihilator weapon burst): 2026-12-03 replays, 419 bursts, the burst ability replenishes it every 200 ms for 1.6 s of held trigger and it is removed 600-850 ms after the last replenish, a hard edge at 600 ms on its 250 ms update.",
+    "duration_ms": 600
   },
   {
     "id": 1563933,
@@ -1615,15 +1709,21 @@
   },
   {
     "id": 1578292,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 15210: the command right before loads item stat 1482 (Poison Ball Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 1579410,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 15266: the command right before loads item stat 1598 (Boomerang Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 1579559,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 15269: the command right before loads item stat 1598 (Boomerang Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 1582525,
@@ -1663,7 +1763,9 @@
   },
   {
     "id": 1593334,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 13944: the command right before loads item stat 1083 (Powerfield Buff Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 1596116,
@@ -1671,7 +1773,9 @@
   },
   {
     "id": 1596295,
-    "comment": ""
+    "duration_ms": 1000,
+    "duration_regop": 2,
+    "comment": "Confidence high. Effect 15326: the command right before loads item stat 1083 (Powerfield Buff Duration), so the duration is 1000 ms x the stat in seconds, the same way TimeDuration uses item stats."
   },
   {
     "id": 1601020,
@@ -1687,7 +1791,8 @@
   },
   {
     "id": 1604885,
-    "comment": ""
+    "comment": "Confidence high. Effect 2759 (NPC Sniper - Charging): 2026-12-03 replays, 2054 charges, the weapon attack ability replenishes it every 200 ms up to 1600 ms into the charge and it is removed a median 1101 ms (p75 1197) after the last replenish, on its 250 ms update.",
+    "duration_ms": 1000
   },
   {
     "id": 1605013,
@@ -1831,8 +1936,8 @@
   },
   {
     "id": 1634915,
-    "comment": "Effect 12135 duration chain, held while the heal beam keeps hitting",
-    "duration_ms": 500
+    "comment": "Confidence high. Effect 12135: 2026-12-02 replay slot analysis, the shortest lifetimes start at 410 ms, p1 419 ms.",
+    "duration_ms": 400
   },
   {
     "id": 1635347,

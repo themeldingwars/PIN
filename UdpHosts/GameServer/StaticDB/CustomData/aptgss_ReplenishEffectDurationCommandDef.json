@@ -5,11 +5,13 @@
   },
   {
     "id": 437319,
-    "comment": ""
+    "effect_id": 4503,
+    "comment": "Confidence high. Refreshes 4503, in effect 4434 update chain. Looked downstream: the very next command applies 4503."
   },
   {
     "id": 439522,
-    "comment": ""
+    "effect_id": 4344,
+    "comment": "Confidence high. Refreshes 4344, in effect 4341 update chain. Looked downstream: the very next command applies 4344."
   },
   {
     "id": 451449,
@@ -21,15 +23,18 @@
   },
   {
     "id": 466803,
-    "comment": ""
+    "effect_id": 4816,
+    "comment": "Confidence high. Refreshes 4816, in effect 4817 update chain. Looked downstream: the very next command applies 4816."
   },
   {
     "id": 466864,
-    "comment": ""
+    "effect_id": 4819,
+    "comment": "Confidence high. Refreshes 4819, in effect 4818 update chain. Looked downstream: the very next command applies 4819."
   },
   {
     "id": 494160,
-    "comment": ""
+    "effect_id": 5079,
+    "comment": "Confidence high. Refreshes 5079, in ability 36318 \"Plague Spreader Projectile - Impact\". Looked downstream: the very next command applies 5079."
   },
   {
     "id": 496145,
@@ -37,7 +42,8 @@
   },
   {
     "id": 546435,
-    "comment": ""
+    "effect_id": 3630,
+    "comment": "Confidence high. Refreshes 3630, in effect 3955 update chain. Looked downstream: the very next command applies 3630."
   },
   {
     "id": 557986,
@@ -45,7 +51,8 @@
   },
   {
     "id": 576777,
-    "comment": ""
+    "effect_id": 3993,
+    "comment": "Confidence high. Refreshes 3993, in effect 3969 apply chain. Looked upstream: the command right before applies 3993 and this is the last command."
   },
   {
     "id": 597769,
@@ -65,7 +72,8 @@
   },
   {
     "id": 600377,
-    "comment": ""
+    "effect_id": 4833,
+    "comment": "Confidence high. Refreshes 4833, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 4833."
   },
   {
     "id": 600477,
@@ -73,11 +81,13 @@
   },
   {
     "id": 669916,
-    "comment": ""
+    "effect_id": 3623,
+    "comment": "Confidence high. Refreshes 3623, in ability 36375 \"Imminent Threat - Apply increased damage taken \". Looked downstream: the very next command applies 3623."
   },
   {
     "id": 709414,
-    "comment": ""
+    "effect_id": 7283,
+    "comment": "Confidence high. Refreshes 7283, in ability 37553. Looked downstream: the very next command applies 7283."
   },
   {
     "id": 709558,
@@ -109,23 +119,28 @@
   },
   {
     "id": 779986,
-    "comment": ""
+    "effect_id": 7947,
+    "comment": "Confidence high. Refreshes 7947, in ability 37832 \"Basic Thermal Chamber Impact: 10%\". Looked downstream: the very next command applies 7947."
   },
   {
     "id": 791084,
-    "comment": ""
+    "effect_id": 8125,
+    "comment": "Confidence high. Refreshes 8125, in a nested chain (branch, proximity or trigger target). Looked upstream: the command right before applies 8125 and this is the last command."
   },
   {
     "id": 791246,
-    "comment": ""
+    "effect_id": 7206,
+    "comment": "Confidence high. Refreshes 7206, in effect 7205 update chain. Looked downstream: the very next command applies 7206."
   },
   {
     "id": 798655,
-    "comment": ""
+    "effect_id": 7303,
+    "comment": "Confidence high. Refreshes 7303, in effect 7302 update chain. Looked downstream: the very next command applies 7303."
   },
   {
     "id": 803500,
-    "comment": ""
+    "effect_id": 832,
+    "comment": "Confidence high. Refreshes 832, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 832."
   },
   {
     "id": 807048,
@@ -137,15 +152,18 @@
   },
   {
     "id": 811380,
-    "comment": ""
+    "effect_id": 5111,
+    "comment": "Confidence high. Refreshes 5111, in effect 5110 update chain. Looked downstream: the very next command applies 5111."
   },
   {
     "id": 812448,
-    "comment": ""
+    "effect_id": 5487,
+    "comment": "Confidence high. Refreshes 5487, in ability 36580 \"Power Surge - Apply healing effect\". Looked downstream: the very next command applies 5487."
   },
   {
     "id": 825157,
-    "comment": ""
+    "effect_id": 8382,
+    "comment": "Confidence high. Refreshes 8382, in ability 38070 \"Heal Spray Burst\". Looked downstream: the very next command applies 8382."
   },
   {
     "id": 846490,
@@ -153,7 +171,8 @@
   },
   {
     "id": 852674,
-    "comment": ""
+    "effect_id": 1397,
+    "comment": "Confidence high. Refreshes 1397, in ability 31315. Looked upstream: the command right before applies 1397 and this is the last command."
   },
   {
     "id": 852676,
@@ -165,11 +184,13 @@
   },
   {
     "id": 861252,
-    "comment": ""
+    "effect_id": 5774,
+    "comment": "Confidence high. Refreshes 5774, in ability 36812 \"Corpse Combustion - Check targets.\". Looked upstream: the command right before applies 5774 and this is the last command."
   },
   {
     "id": 863192,
-    "comment": ""
+    "effect_id": 8599,
+    "comment": "Confidence high. Refreshes 8599, in ability 38168. Looked downstream: the very next command applies 8599."
   },
   {
     "id": 874258,
@@ -197,7 +218,8 @@
   },
   {
     "id": 881210,
-    "comment": ""
+    "effect_id": 6311,
+    "comment": "Confidence high. Refreshes 6311, in effect 6310 update chain. Looked downstream: the very next command applies 6311."
   },
   {
     "id": 885136,
@@ -205,51 +227,63 @@
   },
   {
     "id": 888035,
-    "comment": ""
+    "effect_id": 3681,
+    "comment": "Confidence high. Refreshes 3681, in ability 35475 \"E-Tank (Tigerclaw Passive) - Grant energy regeneration\". Looked downstream: the very next command applies 3681."
   },
   {
     "id": 891702,
-    "comment": ""
+    "effect_id": 5683,
+    "comment": "Confidence high. Refreshes 5683, in ability 36734 \"Potent Toxins - Apply poison snare\". Looked downstream: the very next command applies 5683."
   },
   {
     "id": 900793,
-    "comment": ""
+    "effect_id": 9086,
+    "comment": "Confidence high. Refreshes 9086, in ability 38434. Looked upstream: the command right before applies 9086 and this is the last command."
   },
   {
     "id": 908265,
-    "comment": ""
+    "effect_id": 4577,
+    "comment": "Confidence high. Refreshes 4577, in effect 4578 update chain. Looked downstream: the very next command applies 4577."
   },
   {
     "id": 911627,
-    "comment": ""
+    "effect_id": 8623,
+    "comment": "Confidence high. Refreshes 8623, in ability 38185. Looked downstream: the very next command applies 8623."
   },
   {
     "id": 914258,
-    "comment": ""
+    "effect_id": 6411,
+    "comment": "Confidence high. Refreshes 6411, in ability 37170 \"Dynamic Relay (Passive) - Bonus Rate of Fire\". Looked downstream: the very next command applies 6411."
   },
   {
     "id": 914721,
-    "comment": ""
+    "effect_id": 6156,
+    "comment": "Confidence high. Refreshes 6156, in ability 37000 \"Rally (Passive) - Bonus Healing\". Looked downstream: the very next command applies 6156."
   },
   {
     "id": 915829,
-    "comment": ""
+    "effect_id": 5111,
+    "comment": "Confidence high. Refreshes 5111, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 5111."
   },
   {
     "id": 925433,
-    "comment": ""
+    "effect_id": 9474,
+    "comment": "Confidence high. Refreshes 9474, in ability 38608 \"Assault Nanites - Filter only friendly players, apply bonus Speed\". Looked downstream: the very next command applies 9474."
   },
   {
     "id": 925655,
-    "comment": ""
+    "effect_id": 9482,
+    "comment": "Confidence high. Refreshes 9482, in ability 38611 \"Repairing Nanites Proximity- Filter only friendly players, apply Bonus Jet\". Looked downstream: the very next command applies 9482."
   },
   {
     "id": 925796,
-    "comment": ""
+    "effect_id": 9478,
+    "comment": "Confidence high. Refreshes 9478, in effect 9479 update chain. Looked downstream: the very next command applies 9478."
   },
   {
     "id": 925838,
-    "comment": ""
+    "effect_id": 9485,
+    "comment": "Confidence high. Refreshes 9485, in ability 38614 \"Recon Nanites Proximity - Filter only friendly players, apply bonus damage\". Looked downstream: the very next command applies 9485."
   },
   {
     "id": 928424,
@@ -257,19 +291,23 @@
   },
   {
     "id": 930819,
-    "comment": ""
+    "effect_id": 6412,
+    "comment": "Confidence high. Refreshes 6412, in ability 37171 \"Dynamic Relay (Passive) - Bonus Shielding\". Looked downstream: the very next command applies 6412."
   },
   {
     "id": 938460,
-    "comment": ""
+    "effect_id": 8977,
+    "comment": "Confidence high. Refreshes 8977, in ability 38381 \"Melding Converter Activation - Trigger heal from melding damage\". Looked downstream: the very next command applies 8977."
   },
   {
     "id": 943024,
-    "comment": ""
+    "effect_id": 9748,
+    "comment": "Confidence high. Refreshes 9748, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 9748."
   },
   {
     "id": 957703,
-    "comment": ""
+    "effect_id": 9476,
+    "comment": "Confidence high. Refreshes 9476, in ability 38609 \"Ally Resilient Plating - Filter only friendly players, apply bonus Damage Reduction\". Looked downstream: the very next command applies 9476."
   },
   {
     "id": 963836,
@@ -277,7 +315,8 @@
   },
   {
     "id": 966363,
-    "comment": ""
+    "effect_id": 9478,
+    "comment": "Confidence high. Refreshes 9478, in ability 38612 \"Siphon Unit Proximity - Filter only friendly players, apply bonus Health\". Looked downstream: the very next command applies 9478."
   },
   {
     "id": 968418,
@@ -329,7 +368,8 @@
   },
   {
     "id": 998645,
-    "comment": ""
+    "effect_id": 10336,
+    "comment": "Confidence high. Refreshes 10336, in effect 10337 apply chain. Looked downstream: the very next command applies 10336."
   },
   {
     "id": 999621,
@@ -345,11 +385,13 @@
   },
   {
     "id": 999722,
-    "comment": ""
+    "effect_id": 10356,
+    "comment": "Confidence high. Refreshes 10356, in effect 10338 apply chain. Looked downstream: the very next command applies 10356."
   },
   {
     "id": 1000282,
-    "comment": ""
+    "effect_id": 10360,
+    "comment": "Confidence high. Refreshes 10360, in ability 39181 \"Bloody Rose - Damage Impact\". Looked downstream: the very next command applies 10360."
   },
   {
     "id": 1005789,
@@ -361,7 +403,8 @@
   },
   {
     "id": 1009208,
-    "comment": ""
+    "effect_id": 3523,
+    "comment": "Confidence high. Refreshes 3523, in effect 10460 update chain. Looked downstream: the very next command applies 3523."
   },
   {
     "id": 1010675,
@@ -369,11 +412,13 @@
   },
   {
     "id": 1011190,
-    "comment": ""
+    "effect_id": 10479,
+    "comment": "Confidence high. Refreshes 10479, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 10479."
   },
   {
     "id": 1014487,
-    "comment": ""
+    "effect_id": 10526,
+    "comment": "Confidence high. Refreshes 10526, in effect 10525 update chain. Looked upstream: the command right before applies 10526 and this is the last command."
   },
   {
     "id": 1023897,
@@ -381,7 +426,8 @@
   },
   {
     "id": 1024072,
-    "comment": ""
+    "effect_id": 10252,
+    "comment": "Confidence high. Refreshes 10252, in ability 39132 \"NPC - Chosen Healing Drone - Healing Gun lockon Impact ability\". Looked downstream: the very next command applies 10252."
   },
   {
     "id": 1024261,
@@ -397,19 +443,23 @@
   },
   {
     "id": 1034198,
-    "comment": ""
+    "effect_id": 10836,
+    "comment": "Confidence high. Refreshes 10836, in ability 39437 \"David's Magic BioInjector - Friendly Impact\". Looked downstream: the very next command applies 10836."
   },
   {
     "id": 1038005,
-    "comment": ""
+    "effect_id": 10725,
+    "comment": "Confidence high. Refreshes 10725, in ability 39396 \"Terror of the Huntsman AOE accuracy debuff applicator\". Looked downstream: the very next command applies 10725."
   },
   {
     "id": 1038402,
-    "comment": ""
+    "effect_id": 10496,
+    "comment": "Confidence high. Refreshes 10496, in ability 39249 \"NEW King Skiver Spit Attack Burst Ability\". Looked upstream: the command right before applies 10496 and this is the last command."
   },
   {
     "id": 1038495,
-    "comment": ""
+    "effect_id": 10835,
+    "comment": "Confidence high. Refreshes 10835, in ability 39438 \"David's Magic BioInjector - Hostile Impact\". Looked downstream: the very next command applies 10835."
   },
   {
     "id": 1039826,
@@ -417,7 +467,8 @@
   },
   {
     "id": 1040891,
-    "comment": ""
+    "effect_id": 10874,
+    "comment": "Confidence high. Refreshes 10874, in effect 10873 update chain. Looked upstream: the command right before applies 10874 and this is the last command."
   },
   {
     "id": 1040951,
@@ -425,7 +476,8 @@
   },
   {
     "id": 1043109,
-    "comment": ""
+    "effect_id": 2824,
+    "comment": "Confidence high. Refreshes 2824, in effect 10923 update chain. Looked upstream: the command right before applies 2824 and this is the last command."
   },
   {
     "id": 1043817,
@@ -433,35 +485,43 @@
   },
   {
     "id": 1054038,
-    "comment": ""
+    "effect_id": 10905,
+    "comment": "Confidence high. Refreshes 10905, in ability 39472 \"Blizzard Aranha Weapon Burst Ability\". Looked upstream: the command right before applies 10905 and this is the last command."
   },
   {
     "id": 1055929,
-    "comment": ""
+    "effect_id": 11022,
+    "comment": "Confidence high. Refreshes 11022, in ability 39513 \"BioHazard Aranha Weapon Burst Ability\". Looked upstream: the command right before applies 11022 and this is the last command."
   },
   {
     "id": 1056895,
-    "comment": ""
+    "effect_id": 10665,
+    "comment": "Confidence high. Refreshes 10665, in ability 39356 \"Giant Nautilus Weapon Burst Ability\". Looked upstream: the command right before applies 10665 and this is the last command."
   },
   {
     "id": 1057225,
-    "comment": ""
+    "effect_id": 10669,
+    "comment": "Confidence high. Refreshes 10669, in ability 39359. Looked upstream: the command right before applies 10669 and this is the last command."
   },
   {
     "id": 1057788,
-    "comment": ""
+    "effect_id": 10659,
+    "comment": "Confidence high. Refreshes 10659, in ability 39350 \"Storm Kestral Weapon Burst Ability\". Looked upstream: the command right before applies 10659 and this is the last command."
   },
   {
     "id": 1062274,
-    "comment": ""
+    "effect_id": 11088,
+    "comment": "Confidence high. Refreshes 11088, in ability 39538. Looked downstream: the very next command applies 11088."
   },
   {
     "id": 1062285,
-    "comment": ""
+    "effect_id": 11083,
+    "comment": "Confidence high. Refreshes 11083, in ability 39534. Looked downstream: the very next command applies 11083."
   },
   {
     "id": 1064195,
-    "comment": ""
+    "effect_id": 11102,
+    "comment": "Confidence high. Refreshes 11102, in ability 39544 \"David's Magic BioNeedler - Friendly Impact\". Looked downstream: the very next command applies 11102."
   },
   {
     "id": 1064841,
@@ -469,19 +529,23 @@
   },
   {
     "id": 1065139,
-    "comment": ""
+    "effect_id": 10315,
+    "comment": "Confidence high. Refreshes 10315, in effect 10316 update chain. Looked upstream: the command right before applies 10315 and this is the last command."
   },
   {
     "id": 1065947,
-    "comment": ""
+    "effect_id": 11129,
+    "comment": "Confidence high. Refreshes 11129, in ability 39555. Looked downstream: the very next command applies 11129."
   },
   {
     "id": 1068608,
-    "comment": ""
+    "effect_id": 8970,
+    "comment": "Confidence high. Refreshes 8970, in ability 38376 \"Feedback Circuits Activation - Store 20% of damage\". Looked upstream: the command right before applies 8970 and this is the last command."
   },
   {
     "id": 1069090,
-    "comment": ""
+    "effect_id": 10997,
+    "comment": "Confidence high. Refreshes 10997, in effect 10995 update chain. Looked upstream: the command right before applies 10997 and this is the last command."
   },
   {
     "id": 1069282,
@@ -493,19 +557,23 @@
   },
   {
     "id": 1079487,
-    "comment": ""
+    "effect_id": 11276,
+    "comment": "Confidence high. Refreshes 11276, in effect 11277 update chain. Looked downstream: the very next command applies 11276."
   },
   {
     "id": 1079971,
-    "comment": ""
+    "effect_id": 11249,
+    "comment": "Confidence high. Refreshes 11249, in ability 39629 \"Farraday Shackles Perk Activation\". Looked downstream: the very next command applies 11249."
   },
   {
     "id": 1080252,
-    "comment": ""
+    "effect_id": 11303,
+    "comment": "Confidence high. Refreshes 11303, in ability 39655 \"Melding Infection Perk Activation\". Looked downstream: the very next command applies 11303."
   },
   {
     "id": 1080491,
-    "comment": ""
+    "effect_id": 2824,
+    "comment": "Confidence high. Refreshes 2824, in a nested chain (branch, proximity or trigger target). Looked upstream: the command right before applies 2824 and this is the last command."
   },
   {
     "id": 1080531,
@@ -541,23 +609,28 @@
   },
   {
     "id": 1082573,
-    "comment": ""
+    "effect_id": 5077,
+    "comment": "Confidence high. Refreshes 5077, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 5077."
   },
   {
     "id": 1082582,
-    "comment": ""
+    "effect_id": 11323,
+    "comment": "Confidence high. Refreshes 11323, in ability 35106 \"Cryo Grenade - Impact\". Looked downstream: the very next command applies 11323."
   },
   {
     "id": 1083065,
-    "comment": ""
+    "effect_id": 11244,
+    "comment": "Confidence high. Refreshes 11244, in ability 39625 \"Cryocooled Magazine Perk Activation\". Looked downstream: the very next command applies 11244."
   },
   {
     "id": 1083501,
-    "comment": ""
+    "effect_id": 10924,
+    "comment": "Confidence high. Refreshes 10924, in ability 39482 \"David's Magic Poison Ball - Impact\". Looked downstream: the very next command applies 10924."
   },
   {
     "id": 1084184,
-    "comment": ""
+    "effect_id": 11296,
+    "comment": "Confidence high. Refreshes 11296, in ability 39649 \"Cryo Transmission Perk Activation\". Looked downstream: the very next command applies 11296."
   },
   {
     "id": 1084258,
@@ -565,11 +638,13 @@
   },
   {
     "id": 1085643,
-    "comment": ""
+    "effect_id": 11369,
+    "comment": "Confidence high. Refreshes 11369, in ability 39679 \"Searing Flames\". Looked downstream: the very next command applies 11369."
   },
   {
     "id": 1086293,
-    "comment": ""
+    "effect_id": 10479,
+    "comment": "Confidence high. Refreshes 10479, in ability 34670 \"Bio Needler - Impact\". Looked downstream: the very next command applies 10479."
   },
   {
     "id": 1089337,
@@ -577,7 +652,8 @@
   },
   {
     "id": 1092068,
-    "comment": ""
+    "effect_id": 3523,
+    "comment": "Confidence high. Refreshes 3523, in effect 7173 update chain. Looked downstream: the very next command applies 3523."
   },
   {
     "id": 1093230,
@@ -585,15 +661,18 @@
   },
   {
     "id": 1095472,
-    "comment": ""
+    "effect_id": 5939,
+    "comment": "Confidence high. Refreshes 5939, in ability 36888 \"SIN Precision - apply thermal signature.\". Looked downstream: the very next command applies 5939."
   },
   {
     "id": 1098499,
-    "comment": ""
+    "effect_id": 11322,
+    "comment": "Confidence high. Refreshes 11322, in ability 39665. Looked upstream: the command right before applies 11322 and this is the last command."
   },
   {
     "id": 1104981,
-    "comment": ""
+    "effect_id": 8312,
+    "comment": "Confidence high. Refreshes 8312, in effect 8290 update chain. Looked upstream: the command right before applies 8312 and this is the last command."
   },
   {
     "id": 1110818,
@@ -605,7 +684,8 @@
   },
   {
     "id": 1119264,
-    "comment": ""
+    "effect_id": 5846,
+    "comment": "Confidence high. Refreshes 5846, in effect 5845 update chain. Looked downstream: the very next command applies 5846."
   },
   {
     "id": 1124131,
@@ -613,23 +693,28 @@
   },
   {
     "id": 1127317,
-    "comment": ""
+    "effect_id": 11043,
+    "comment": "Confidence high. Refreshes 11043, in ability 39160 \"Generic NPC Draining Tesla Beam Impact Ability\". Looked upstream: the command right before applies 11043 and this is the last command."
   },
   {
     "id": 1128346,
-    "comment": ""
+    "effect_id": 11739,
+    "comment": "Confidence high. Refreshes 11739, in ability 39827. Looked upstream: the command right before applies 11739 and this is the last command."
   },
   {
     "id": 1131360,
-    "comment": ""
+    "effect_id": 8484,
+    "comment": "Confidence high. Refreshes 8484, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 8484."
   },
   {
     "id": 1133302,
-    "comment": ""
+    "effect_id": 9485,
+    "comment": "Confidence high. Refreshes 9485, in effect 9486 update chain. Looked downstream: the very next command applies 9485."
   },
   {
     "id": 1133310,
-    "comment": ""
+    "effect_id": 9474,
+    "comment": "Confidence high. Refreshes 9474, in effect 9475 update chain. Looked downstream: the very next command applies 9474."
   },
   {
     "id": 1141147,
@@ -637,11 +722,13 @@
   },
   {
     "id": 1142991,
-    "comment": ""
+    "effect_id": 11816,
+    "comment": "Confidence high. Refreshes 11816, in effect 11831 update chain. Looked upstream: the command right before applies 11816 and this is the last command."
   },
   {
     "id": 1143493,
-    "comment": ""
+    "effect_id": 10378,
+    "comment": "Confidence high. Refreshes 10378, in effect 10377 update chain. Looked upstream: the command right before applies 10378 and this is the last command."
   },
   {
     "id": 1144157,
@@ -649,31 +736,38 @@
   },
   {
     "id": 1144309,
-    "comment": ""
+    "effect_id": 4309,
+    "comment": "Confidence high. Refreshes 4309, in effect 4287 apply chain. Looked upstream: the command right before applies 4309 and this is the last command."
   },
   {
     "id": 1144606,
-    "comment": ""
+    "effect_id": 11842,
+    "comment": "Confidence high. Refreshes 11842, in effect 11841 update chain. Looked downstream: the very next command applies 11842."
   },
   {
     "id": 1145257,
-    "comment": ""
+    "effect_id": 11843,
+    "comment": "Confidence high. Refreshes 11843, in ability 39882. Looked upstream: the command right before applies 11843 and this is the last command."
   },
   {
     "id": 1149887,
-    "comment": ""
+    "effect_id": 832,
+    "comment": "Confidence high. Refreshes 832, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 832."
   },
   {
     "id": 1150390,
-    "comment": ""
+    "effect_id": 11859,
+    "comment": "Confidence high. Refreshes 11859, in ability 39887 \"Crab Spider Soldier Web Strings AoE Weapon Attack Ability\". Looked upstream: the command right before applies 11859 and this is the last command."
   },
   {
     "id": 1155452,
-    "comment": ""
+    "effect_id": 11326,
+    "comment": "Confidence high. Refreshes 11326, in ability 39667 \"Chaingun Slow Move Speed\". Looked downstream: the very next command applies 11326."
   },
   {
     "id": 1166433,
-    "comment": ""
+    "effect_id": 11307,
+    "comment": "Confidence high. Refreshes 11307, in a nested chain (branch, proximity or trigger target). Looked upstream: the command right before applies 11307 and this is the last command."
   },
   {
     "id": 1171749,
@@ -681,47 +775,58 @@
   },
   {
     "id": 1172742,
-    "comment": ""
+    "effect_id": 7216,
+    "comment": "Confidence high. Refreshes 7216, in ability 229. Looked downstream: the very next command applies 7216."
   },
   {
     "id": 1173651,
-    "comment": ""
+    "effect_id": 1046,
+    "comment": "Confidence high. Refreshes 1046, in ability 39936. Looked upstream: the command right before applies 1046 and this is the last command."
   },
   {
     "id": 1175141,
-    "comment": ""
+    "effect_id": 9279,
+    "comment": "Confidence high. Refreshes 9279, in ability 38532 \"Chosen Mosquito Bot Weapon Burst Ability\". Looked upstream: the command right before applies 9279 and this is the last command."
   },
   {
     "id": 1181723,
-    "comment": ""
+    "effect_id": 12161,
+    "comment": "Confidence high. Refreshes 12161, in ability 40024 \"PvP Chaingun Slow Move Speed\". Looked downstream: the very next command applies 12161."
   },
   {
     "id": 1182553,
-    "comment": ""
+    "effect_id": 12195,
+    "comment": "Confidence high. Refreshes 12195, in ability 40044. Looked downstream: the very next command applies 12195."
   },
   {
     "id": 1189550,
-    "comment": ""
+    "effect_id": 12231,
+    "comment": "Confidence high. Refreshes 12231, in a nested chain (branch, proximity or trigger target). Looked upstream: the command right before applies 12231 and this is the last command."
   },
   {
     "id": 1189563,
-    "comment": ""
+    "effect_id": 12231,
+    "comment": "Confidence high. Refreshes 12231, in a nested chain (branch, proximity or trigger target). Looked upstream: the command right before applies 12231 and this is the last command."
   },
   {
     "id": 1189573,
-    "comment": ""
+    "effect_id": 12231,
+    "comment": "Confidence high. Refreshes 12231, in a nested chain (branch, proximity or trigger target). Looked upstream: the command right before applies 12231 and this is the last command."
   },
   {
     "id": 1189622,
-    "comment": ""
+    "effect_id": 12231,
+    "comment": "Confidence high. Refreshes 12231, in a nested chain (branch, proximity or trigger target). Looked upstream: the command right before applies 12231 and this is the last command."
   },
   {
     "id": 1189682,
-    "comment": ""
+    "effect_id": 12231,
+    "comment": "Confidence high. Refreshes 12231, in effect 1492 update chain. Looked upstream: the command right before applies 12231 and this is the last command."
   },
   {
     "id": 1190724,
-    "comment": ""
+    "effect_id": 12231,
+    "comment": "Confidence high. Refreshes 12231, in a nested chain (branch, proximity or trigger target). Looked upstream: the command right before applies 12231 and this is the last command."
   },
   {
     "id": 1195881,
@@ -729,35 +834,43 @@
   },
   {
     "id": 1195883,
-    "comment": ""
+    "effect_id": 4832,
+    "comment": "Confidence high. Refreshes 4832, in ability 37108 \"Overclocking Station - Filter targets\". Looked downstream: the very next command applies 4832."
   },
   {
     "id": 1196279,
-    "comment": ""
+    "effect_id": 12195,
+    "comment": "Confidence high. Refreshes 12195, in effect 5269 update chain. Looked downstream: the very next command applies 12195."
   },
   {
     "id": 1196714,
-    "comment": ""
+    "effect_id": 12225,
+    "comment": "Confidence high. Refreshes 12225, in ability 40075 \"Shock Rail Static Charge\". Looked downstream: the very next command applies 12225."
   },
   {
     "id": 1198933,
-    "comment": ""
+    "effect_id": 2759,
+    "comment": "Confidence high. Refreshes 2759, in ability 34894. Looked upstream: the command right before applies 2759 and this is the last command."
   },
   {
     "id": 1198970,
-    "comment": ""
+    "effect_id": 3933,
+    "comment": "Confidence high. Refreshes 3933, in ability 35373 \"Recluse Ability Damage Dealt Ability\". Looked downstream: the very next command applies 3933."
   },
   {
     "id": 1199081,
-    "comment": ""
+    "effect_id": 10618,
+    "comment": "Confidence high. Refreshes 10618, in ability 39327 \"Melding Nightmare Weapon Burst Ability\". Looked upstream: the command right before applies 10618 and this is the last command."
   },
   {
     "id": 1200891,
-    "comment": ""
+    "effect_id": 9482,
+    "comment": "Confidence high. Refreshes 9482, in effect 4064 update chain. Looked downstream: the very next command applies 9482."
   },
   {
     "id": 1200932,
-    "comment": ""
+    "effect_id": 12148,
+    "comment": "Confidence high. Refreshes 12148, in effect 2557 apply chain. Looked downstream: the very next command applies 12148."
   },
   {
     "id": 1203306,
@@ -765,11 +878,13 @@
   },
   {
     "id": 1203441,
-    "comment": ""
+    "effect_id": 4101,
+    "comment": "Confidence high. Refreshes 4101, in effect 3830 update chain. Looked downstream: the very next command applies 4101."
   },
   {
     "id": 1203447,
-    "comment": ""
+    "effect_id": 9476,
+    "comment": "Confidence high. Refreshes 9476, in effect 3830 update chain. Looked downstream: the very next command applies 9476."
   },
   {
     "id": 1204977,
@@ -777,15 +892,18 @@
   },
   {
     "id": 1204980,
-    "comment": ""
+    "effect_id": 846,
+    "comment": "Confidence high. Refreshes 846, in ability 30889 \"Neutral Gravlift Pad (register)m Launch/Rise Method\". Looked downstream: the very next command applies 846."
   },
   {
     "id": 1205026,
-    "comment": ""
+    "effect_id": 12394,
+    "comment": "Confidence high. Refreshes 12394, in a nested chain (branch, proximity or trigger target). Looked upstream: the command right before applies 12394 and this is the last command."
   },
   {
     "id": 1205315,
-    "comment": ""
+    "effect_id": 12401,
+    "comment": "Confidence high. Refreshes 12401, in ability 40171. Looked downstream: the very next command applies 12401."
   },
   {
     "id": 1205781,
@@ -793,39 +911,48 @@
   },
   {
     "id": 1206208,
-    "comment": ""
+    "effect_id": 12412,
+    "comment": "Confidence high. Refreshes 12412, in a nested chain (branch, proximity or trigger target). Looked upstream: the command right before applies 12412 and this is the last command."
   },
   {
     "id": 1206420,
-    "comment": ""
+    "effect_id": 12416,
+    "comment": "Confidence high. Refreshes 12416, in ability 40186 \"Armored Culex Weapon Attack Ability\". Looked upstream: the command right before applies 12416 and this is the last command."
   },
   {
     "id": 1207282,
-    "comment": ""
+    "effect_id": 12424,
+    "comment": "Confidence high. Refreshes 12424, in ability 40032. Looked downstream: the very next command applies 12424."
   },
   {
     "id": 1208241,
-    "comment": ""
+    "effect_id": 12374,
+    "comment": "Confidence high. Refreshes 12374, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 12374."
   },
   {
     "id": 1213242,
-    "comment": ""
+    "effect_id": 3853,
+    "comment": "Confidence high. Refreshes 3853, in ability 35482 \"Accord Siphoning Plating (Biotech Passive) - Trigger\". Looked downstream: the very next command applies 3853."
   },
   {
     "id": 1215081,
-    "comment": ""
+    "effect_id": 3,
+    "comment": "Confidence high. Refreshes 3, in ability 3 \"Test Abilities\". Looked upstream: the command right before applies 3 and this is the last command."
   },
   {
     "id": 1217015,
-    "comment": ""
+    "effect_id": 12099,
+    "comment": "Confidence high. Refreshes 12099, in ability 35474 \"Bio Crossbow - Impact\". Looked downstream: the very next command applies 12099."
   },
   {
     "id": 1218017,
-    "comment": ""
+    "effect_id": 12513,
+    "comment": "Confidence high. Refreshes 12513, in ability 40266. Looked downstream: the very next command applies 12513."
   },
   {
     "id": 1220177,
-    "comment": ""
+    "effect_id": 12103,
+    "comment": "Confidence high. Refreshes 12103, in ability 40002 \"Trailblaze - Boost Proximity\". Looked downstream: the very next command applies 12103."
   },
   {
     "id": 1222044,
@@ -841,17 +968,18 @@
   },
   {
     "id": 1225053,
-    "comment": "Bio Rifle Heal Beam, refreshes effect 460",
-    "effect_id": 460
+    "effect_id": 460,
+    "comment": "Confidence high. Refreshes 460, in ability 30154. Looked downstream: the very next command applies 460."
   },
   {
     "id": 1225073,
-    "comment": "Bio Rifle Heal Beam, refreshes effect 460",
-    "effect_id": 460
+    "effect_id": 460,
+    "comment": "Confidence high. Refreshes 460, in ability 30792. Looked downstream: the very next command applies 460."
   },
   {
     "id": 1225517,
-    "comment": ""
+    "effect_id": 5090,
+    "comment": "Confidence high. Refreshes 5090, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 5090."
   },
   {
     "id": 1225520,
@@ -859,23 +987,28 @@
   },
   {
     "id": 1225522,
-    "comment": ""
+    "effect_id": 344,
+    "comment": "Confidence high. Refreshes 344, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 344."
   },
   {
     "id": 1234548,
-    "comment": ""
+    "effect_id": 5111,
+    "comment": "Confidence high. Refreshes 5111, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 5111."
   },
   {
     "id": 1235887,
-    "comment": ""
+    "effect_id": 10245,
+    "comment": "Confidence high. Refreshes 10245, in ability 39129. Looked downstream: the very next command applies 10245."
   },
   {
     "id": 1236871,
-    "comment": ""
+    "effect_id": 3960,
+    "comment": "Confidence high. Refreshes 3960, in effect 3961 update chain. Looked downstream: the very next command applies 3960."
   },
   {
     "id": 1240325,
-    "comment": ""
+    "effect_id": 12225,
+    "comment": "Confidence high. Refreshes 12225, in effect 12225 apply chain. Looked downstream: the very next command applies 12225."
   },
   {
     "id": 1240939,
@@ -883,15 +1016,18 @@
   },
   {
     "id": 1240947,
-    "comment": ""
+    "effect_id": 12176,
+    "comment": "Confidence high. Refreshes 12176, in ability 40193. Looked downstream: the very next command applies 12176."
   },
   {
     "id": 1243728,
-    "comment": ""
+    "effect_id": 12779,
+    "comment": "Confidence high. Refreshes 12779, in ability 40436 \"PvP Poison Ball - Impact\". Looked downstream: the very next command applies 12779."
   },
   {
     "id": 1249295,
-    "comment": ""
+    "effect_id": 8125,
+    "comment": "Confidence high. Refreshes 8125, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 8125."
   },
   {
     "id": 1250474,
@@ -899,11 +1035,13 @@
   },
   {
     "id": 1252822,
-    "comment": ""
+    "effect_id": 5111,
+    "comment": "Confidence high. Refreshes 5111, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 5111."
   },
   {
     "id": 1252857,
-    "comment": ""
+    "effect_id": 5111,
+    "comment": "Confidence high. Refreshes 5111, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 5111."
   },
   {
     "id": 1254249,
@@ -911,15 +1049,18 @@
   },
   {
     "id": 1255587,
-    "comment": ""
+    "effect_id": 11019,
+    "comment": "Confidence high. Refreshes 11019, in ability 39510 \"Spraying Aranha Weapon Burst Ability\". Looked upstream: the command right before applies 11019 and this is the last command."
   },
   {
     "id": 1255704,
-    "comment": ""
+    "effect_id": 12838,
+    "comment": "Confidence high. Refreshes 12838, in ability 40479 \"PvP Trailblaze - Boost Proximity\". Looked downstream: the very next command applies 12838."
   },
   {
     "id": 1259514,
-    "comment": ""
+    "effect_id": 12876,
+    "comment": "Confidence high. Refreshes 12876, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 12876."
   },
   {
     "id": 1259524,
@@ -927,15 +1068,18 @@
   },
   {
     "id": 1261851,
-    "comment": ""
+    "effect_id": 12890,
+    "comment": "Confidence high. Refreshes 12890, in ability 40507 \"PvP OverHealing Gun Lockon Impact ability\". Looked downstream: the very next command applies 12890."
   },
   {
     "id": 1261867,
-    "comment": ""
+    "effect_id": 12891,
+    "comment": "Confidence high. Refreshes 12891, in ability 40506. Looked downstream: the very next command applies 12891."
   },
   {
     "id": 1263396,
-    "comment": ""
+    "effect_id": 12891,
+    "comment": "Confidence high. Refreshes 12891, in ability 40505. Looked downstream: the very next command applies 12891."
   },
   {
     "id": 1267509,
@@ -947,15 +1091,18 @@
   },
   {
     "id": 1271957,
-    "comment": ""
+    "effect_id": 12949,
+    "comment": "Confidence high. Refreshes 12949, in ability 40536 \"PvP Healing Ball - Burst\". Looked downstream: the very next command applies 12949."
   },
   {
     "id": 1273104,
-    "comment": ""
+    "effect_id": 12926,
+    "comment": "Confidence high. Refreshes 12926, in ability 40540. Looked upstream: the command right before applies 12926 and this is the last command."
   },
   {
     "id": 1273591,
-    "comment": ""
+    "effect_id": 12965,
+    "comment": "Confidence high. Refreshes 12965, in effect 12961 update chain. Looked downstream: the very next command applies 12965."
   },
   {
     "id": 1274811,
@@ -963,12 +1110,13 @@
   },
   {
     "id": 1278719,
-    "comment": ""
+    "effect_id": 6155,
+    "comment": "Confidence high. Refreshes 6155, in ability 36999 \"Rally (Passive) - Bonus Damage\". Looked downstream: the very next command applies 6155."
   },
   {
     "id": 1278783,
-    "comment": "Heal beam impact (ability 30141), refreshes the heal effect 12135 on its targets",
-    "effect_id": 12135
+    "effect_id": 12135,
+    "comment": "Confidence high. Refreshes 12135, in ability 30141. Looked downstream: the very next command applies 12135."
   },
   {
     "id": 1279173,
@@ -980,19 +1128,23 @@
   },
   {
     "id": 1279617,
-    "comment": ""
+    "effect_id": 9464,
+    "comment": "Confidence high. Refreshes 9464, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 9464."
   },
   {
     "id": 1279683,
-    "comment": ""
+    "effect_id": 8492,
+    "comment": "Confidence high. Refreshes 8492, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 8492."
   },
   {
     "id": 1279855,
-    "comment": ""
+    "effect_id": 8492,
+    "comment": "Confidence high. Refreshes 8492, in effect 8496 update chain. Looked downstream: the very next command applies 8492."
   },
   {
     "id": 1280597,
-    "comment": ""
+    "effect_id": 12099,
+    "comment": "Confidence high. Refreshes 12099, in ability 40589 \"PvP Bio Crossbow - Impact\". Looked downstream: the very next command applies 12099."
   },
   {
     "id": 1281520,
@@ -1000,11 +1152,13 @@
   },
   {
     "id": 1282191,
-    "comment": ""
+    "effect_id": 13002,
+    "comment": "Confidence high. Refreshes 13002, in ability 39329 \"Melding Bomber Ammo Impact Effect\". Looked upstream: the command right before applies 13002 and this is the last command."
   },
   {
     "id": 1282421,
-    "comment": ""
+    "effect_id": 13029,
+    "comment": "Confidence high. Refreshes 13029, in effect 13030 update chain. Looked downstream: the very next command applies 13029."
   },
   {
     "id": 1286315,
@@ -1016,7 +1170,8 @@
   },
   {
     "id": 1290112,
-    "comment": ""
+    "effect_id": 9505,
+    "comment": "Confidence high. Refreshes 9505, in ability 39743 \"Apply Melding Corruption\". Looked downstream: the very next command applies 9505."
   },
   {
     "id": 1300208,
@@ -1028,11 +1183,13 @@
   },
   {
     "id": 1306337,
-    "comment": ""
+    "effect_id": 13192,
+    "comment": "Confidence high. Refreshes 13192, in effect 13193 update chain. Looked downstream: the very next command applies 13192."
   },
   {
     "id": 1308238,
-    "comment": ""
+    "effect_id": 13214,
+    "comment": "Confidence high. Refreshes 13214, in effect 13213 update chain. Looked downstream: the very next command applies 13214."
   },
   {
     "id": 1311402,
@@ -1040,55 +1197,68 @@
   },
   {
     "id": 1311404,
-    "comment": ""
+    "effect_id": 12434,
+    "comment": "Confidence high. Refreshes 12434, in ability 39989 \"Fuel ball impact\". Looked downstream: the very next command applies 12434."
   },
   {
     "id": 1311534,
-    "comment": ""
+    "effect_id": 3808,
+    "comment": "Confidence high. Refreshes 3808, in effect 13012 update chain. Looked downstream: the very next command applies 3808."
   },
   {
     "id": 1311558,
-    "comment": ""
+    "effect_id": 13228,
+    "comment": "Confidence high. Refreshes 13228, in effect 13224 update chain. Looked downstream: the very next command applies 13228."
   },
   {
     "id": 1311594,
-    "comment": ""
+    "effect_id": 3683,
+    "comment": "Confidence high. Refreshes 3683, in effect 13010 update chain. Looked downstream: the very next command applies 3683."
   },
   {
     "id": 1311606,
-    "comment": ""
+    "effect_id": 3719,
+    "comment": "Confidence high. Refreshes 3719, in effect 13011 update chain. Looked downstream: the very next command applies 3719."
   },
   {
     "id": 1311671,
-    "comment": ""
+    "effect_id": 3523,
+    "comment": "Confidence high. Refreshes 3523, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 3523."
   },
   {
     "id": 1311678,
-    "comment": ""
+    "effect_id": 12257,
+    "comment": "Confidence high. Refreshes 12257, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 12257."
   },
   {
     "id": 1311789,
-    "comment": ""
+    "effect_id": 3666,
+    "comment": "Confidence high. Refreshes 3666, in ability 39838 \"Power Field - Registered Target Filter\". Looked downstream: the very next command applies 3666."
   },
   {
     "id": 1311809,
-    "comment": ""
+    "effect_id": 3726,
+    "comment": "Confidence high. Refreshes 3726, in ability 38689 \"power field conduite charged - regestered target filter\". Looked downstream: the very next command applies 3726."
   },
   {
     "id": 1311900,
-    "comment": ""
+    "effect_id": 13237,
+    "comment": "Confidence high. Refreshes 13237, in ability 40729 \"Melding Elemental Prototype Weapon Module - Proc\". Looked downstream: the very next command applies 13237."
   },
   {
     "id": 1314167,
-    "comment": ""
+    "effect_id": 13253,
+    "comment": "Confidence high. Refreshes 13253, in effect 13251 update chain. Looked downstream: the very next command applies 13253."
   },
   {
     "id": 1315134,
-    "comment": ""
+    "effect_id": 10604,
+    "comment": "Confidence high. Refreshes 10604, in ability 39316 \"Raspernaut Weapon Burst Ability\". Looked upstream: the command right before applies 10604 and this is the last command."
   },
   {
     "id": 1317027,
-    "comment": ""
+    "effect_id": 13284,
+    "comment": "Confidence high. Refreshes 13284, in effect 13283 update chain. Looked upstream: the command right before applies 13284 and this is the last command."
   },
   {
     "id": 1317118,
@@ -1100,7 +1270,8 @@
   },
   {
     "id": 1318708,
-    "comment": ""
+    "effect_id": 13288,
+    "comment": "Confidence high. Refreshes 13288, in effect 13289 update chain. Looked upstream: the command right before applies 13288 and this is the last command."
   },
   {
     "id": 1318750,
@@ -1108,7 +1279,8 @@
   },
   {
     "id": 1318944,
-    "comment": ""
+    "effect_id": 13301,
+    "comment": "Confidence high. Refreshes 13301, in ability 40764. Looked upstream: the command right before applies 13301 and this is the last command."
   },
   {
     "id": 1319400,
@@ -1120,7 +1292,8 @@
   },
   {
     "id": 1326035,
-    "comment": ""
+    "effect_id": 13281,
+    "comment": "Confidence high. Refreshes 13281, in a nested chain (branch, proximity or trigger target). Looked upstream: the command right before applies 13281 and this is the last command."
   },
   {
     "id": 1327338,
@@ -1128,7 +1301,8 @@
   },
   {
     "id": 1331317,
-    "comment": ""
+    "effect_id": 3970,
+    "comment": "Confidence high. Refreshes 3970, in effect 3967 update chain. Looked downstream: the very next command applies 3970."
   },
   {
     "id": 1332068,
@@ -1136,11 +1310,13 @@
   },
   {
     "id": 1332313,
-    "comment": ""
+    "effect_id": 12401,
+    "comment": "Confidence high. Refreshes 12401, in ability 40845. Looked downstream: the very next command applies 12401."
   },
   {
     "id": 1333757,
-    "comment": ""
+    "effect_id": 11299,
+    "comment": "Confidence high. Refreshes 11299, in effect 11300 update chain. Looked downstream: the very next command applies 11299."
   },
   {
     "id": 1334677,
@@ -1156,7 +1332,8 @@
   },
   {
     "id": 1335953,
-    "comment": ""
+    "effect_id": 11857,
+    "comment": "Confidence high. Refreshes 11857, in effect 11858 update chain. Looked upstream: the command right before applies 11857 and this is the last command."
   },
   {
     "id": 1337381,
@@ -1164,19 +1341,23 @@
   },
   {
     "id": 1337383,
-    "comment": ""
+    "effect_id": 13504,
+    "comment": "Confidence high. Refreshes 13504, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 13504."
   },
   {
     "id": 1339224,
-    "comment": ""
+    "effect_id": 12626,
+    "comment": "Confidence high. Refreshes 12626, in a nested chain (branch, proximity or trigger target). Looked upstream: the command right before applies 12626 and this is the last command."
   },
   {
     "id": 1343474,
-    "comment": ""
+    "effect_id": 10468,
+    "comment": "Confidence high. Refreshes 10468, in ability 39232 \"Chosen Juggernaut Beam Weapon Effects\". Looked upstream: the command right before applies 10468 and this is the last command."
   },
   {
     "id": 1343905,
-    "comment": ""
+    "effect_id": 12423,
+    "comment": "Confidence high. Refreshes 12423, in effect 12178 apply chain. Looked downstream: the very next command applies 12423."
   },
   {
     "id": 1344003,
@@ -1184,7 +1365,8 @@
   },
   {
     "id": 1350036,
-    "comment": ""
+    "effect_id": 12424,
+    "comment": "Confidence high. Refreshes 12424, in ability 40928. Looked downstream: the very next command applies 12424."
   },
   {
     "id": 1350222,
@@ -1192,31 +1374,38 @@
   },
   {
     "id": 1350381,
-    "comment": ""
+    "effect_id": 12176,
+    "comment": "Confidence high. Refreshes 12176, in ability 40937 \"PvP Disruptor Rotary Cannon Impact\". Looked downstream: the very next command applies 12176."
   },
   {
     "id": 1352372,
-    "comment": ""
+    "effect_id": 13288,
+    "comment": "Confidence high. Refreshes 13288, in ability 40993 \"Monster Thermal Dodgeable Spit Ammo Impact Effects\". Looked upstream: the command right before applies 13288 and this is the last command."
   },
   {
     "id": 1352376,
-    "comment": ""
+    "effect_id": 13288,
+    "comment": "Confidence high. Refreshes 13288, in effect 8791 update chain. Looked upstream: the command right before applies 13288 and this is the last command."
   },
   {
     "id": 1352593,
-    "comment": ""
+    "effect_id": 13710,
+    "comment": "Confidence high. Refreshes 13710, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 13710."
   },
   {
     "id": 1352633,
-    "comment": ""
+    "effect_id": 10904,
+    "comment": "Confidence high. Refreshes 10904, in ability 39470 \"Freezing Aranha Weapon Burst Ability\". Looked downstream: the very next command applies 10904."
   },
   {
     "id": 1352644,
-    "comment": ""
+    "effect_id": 13689,
+    "comment": "Confidence high. Refreshes 13689, in effect 10903 update chain. Looked upstream: the command right before applies 13689 and this is the last command."
   },
   {
     "id": 1352913,
-    "comment": ""
+    "effect_id": 13689,
+    "comment": "Confidence high. Refreshes 13689, in ability 40997 \"Ice Aranha Cryo Dodgeable Spit Impact\". Looked upstream: the command right before applies 13689 and this is the last command."
   },
   {
     "id": 1353294,
@@ -1228,7 +1417,8 @@
   },
   {
     "id": 1356785,
-    "comment": ""
+    "effect_id": 13166,
+    "comment": "Confidence high. Refreshes 13166, in ability 35342 \"Eruption Rounds - Impact\". Looked downstream: the very next command applies 13166."
   },
   {
     "id": 1357980,
@@ -1236,11 +1426,13 @@
   },
   {
     "id": 1357987,
-    "comment": ""
+    "effect_id": 13767,
+    "comment": "Confidence high. Refreshes 13767, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 13767."
   },
   {
     "id": 1362429,
-    "comment": ""
+    "effect_id": 13151,
+    "comment": "Confidence high. Refreshes 13151, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 13151."
   },
   {
     "id": 1362625,
@@ -1248,11 +1440,13 @@
   },
   {
     "id": 1364028,
-    "comment": ""
+    "effect_id": 13151,
+    "comment": "Confidence high. Refreshes 13151, in effect 13147 apply chain. Looked downstream: the very next command applies 13151."
   },
   {
     "id": 1364910,
-    "comment": ""
+    "effect_id": 13789,
+    "comment": "Confidence high. Refreshes 13789, in effect 13797 update chain. Looked upstream: the command right before applies 13789 and this is the last command."
   },
   {
     "id": 1364915,
@@ -1260,39 +1454,48 @@
   },
   {
     "id": 1366548,
-    "comment": ""
+    "effect_id": 13197,
+    "comment": "Confidence high. Refreshes 13197, in effect 13198 update chain. Looked upstream: the command right before applies 13197 and this is the last command."
   },
   {
     "id": 1368949,
-    "comment": ""
+    "effect_id": 6476,
+    "comment": "Confidence high. Refreshes 6476, in effect 2556 remove chain. Looked downstream: the very next command applies 6476."
   },
   {
     "id": 1369009,
-    "comment": ""
+    "effect_id": 13830,
+    "comment": "Confidence high. Refreshes 13830, in effect 13828 remove chain. Looked downstream: the very next command applies 13830."
   },
   {
     "id": 1371132,
-    "comment": ""
+    "effect_id": 10530,
+    "comment": "Confidence high. Refreshes 10530, in ability 41090. Looked downstream: the very next command applies 10530."
   },
   {
     "id": 1372649,
-    "comment": ""
+    "effect_id": 13773,
+    "comment": "Confidence high. Refreshes 13773, in ability 41030 \"PvP Shock Rail Static Charge\". Looked downstream: the very next command applies 13773."
   },
   {
     "id": 1377523,
-    "comment": ""
+    "effect_id": 13830,
+    "comment": "Confidence high. Refreshes 13830, in effect 13881 apply chain. Looked downstream: the very next command applies 13830."
   },
   {
     "id": 1377543,
-    "comment": ""
+    "effect_id": 13882,
+    "comment": "Confidence high. Refreshes 13882, in effect 13880 apply chain. Looked downstream: the very next command applies 13882."
   },
   {
     "id": 1378708,
-    "comment": ""
+    "effect_id": 13381,
+    "comment": "Confidence high. Refreshes 13381, in effect 13380 update chain. Looked downstream: the very next command applies 13381."
   },
   {
     "id": 1378738,
-    "comment": ""
+    "effect_id": 13883,
+    "comment": "Confidence high. Refreshes 13883, in effect 13884 update chain. Looked downstream: the very next command applies 13883."
   },
   {
     "id": 1379083,
@@ -1308,43 +1511,53 @@
   },
   {
     "id": 1379358,
-    "comment": ""
+    "effect_id": 13897,
+    "comment": "Confidence high. Refreshes 13897, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 13897."
   },
   {
     "id": 1379376,
-    "comment": ""
+    "effect_id": 13896,
+    "comment": "Confidence high. Refreshes 13896, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 13896."
   },
   {
     "id": 1379385,
-    "comment": ""
+    "effect_id": 13895,
+    "comment": "Confidence high. Refreshes 13895, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 13895."
   },
   {
     "id": 1379492,
-    "comment": ""
+    "effect_id": 13898,
+    "comment": "Confidence high. Refreshes 13898, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 13898."
   },
   {
     "id": 1380024,
-    "comment": ""
+    "effect_id": 13288,
+    "comment": "Confidence high. Refreshes 13288, in effect 13299 update chain. Looked downstream: the very next command applies 13288."
   },
   {
     "id": 1382833,
-    "comment": ""
+    "effect_id": 11764,
+    "comment": "Confidence high. Refreshes 11764, in effect 10428 update chain. Looked upstream: the command right before applies 11764 and this is the last command."
   },
   {
     "id": 1382837,
-    "comment": ""
+    "effect_id": 10429,
+    "comment": "Confidence high. Refreshes 10429, in effect 10428 update chain. Looked downstream: the very next command applies 10429."
   },
   {
     "id": 1387382,
-    "comment": ""
+    "effect_id": 3853,
+    "comment": "Confidence high. Refreshes 3853, in ability 39825 \"Accord Siphoning Plating (Biotech Passive) - Ability Damage Trigger\". Looked downstream: the very next command applies 3853."
   },
   {
     "id": 1387422,
-    "comment": ""
+    "effect_id": 3853,
+    "comment": "Confidence high. Refreshes 3853, in ability 41208 \"Accord Siphoning Plating (Biotech Passive) - Signature Weapon Damage Trigger\". Looked downstream: the very next command applies 3853."
   },
   {
     "id": 1389854,
-    "comment": ""
+    "effect_id": 4225,
+    "comment": "Confidence high. Refreshes 4225, in effect 4223 update chain. Looked downstream: the very next command applies 4225."
   },
   {
     "id": 1390018,
@@ -1352,7 +1565,8 @@
   },
   {
     "id": 1391591,
-    "comment": ""
+    "effect_id": 14020,
+    "comment": "Confidence high. Refreshes 14020, in effect 14008 update chain. Looked downstream: the very next command applies 14020."
   },
   {
     "id": 1403609,
@@ -1360,35 +1574,43 @@
   },
   {
     "id": 1404908,
-    "comment": ""
+    "effect_id": 14111,
+    "comment": "Confidence high. Refreshes 14111, in ability 41224. Looked downstream: the very next command applies 14111."
   },
   {
     "id": 1404964,
-    "comment": ""
+    "effect_id": 5111,
+    "comment": "Confidence high. Refreshes 5111, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 5111."
   },
   {
     "id": 1405612,
-    "comment": ""
+    "effect_id": 5111,
+    "comment": "Confidence high. Refreshes 5111, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 5111."
   },
   {
     "id": 1405754,
-    "comment": ""
+    "effect_id": 5111,
+    "comment": "Confidence high. Refreshes 5111, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 5111."
   },
   {
     "id": 1405873,
-    "comment": ""
+    "effect_id": 14125,
+    "comment": "Confidence high. Refreshes 14125, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 14125."
   },
   {
     "id": 1407259,
-    "comment": ""
+    "effect_id": 14125,
+    "comment": "Confidence high. Refreshes 14125, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 14125."
   },
   {
     "id": 1407861,
-    "comment": ""
+    "effect_id": 12231,
+    "comment": "Confidence high. Refreshes 12231, in effect 13200 update chain. Looked upstream: the command right before applies 12231 and this is the last command."
   },
   {
     "id": 1409090,
-    "comment": ""
+    "effect_id": 14147,
+    "comment": "Confidence high. Refreshes 14147, in effect 14154 update chain. Looked downstream: the very next command applies 14147."
   },
   {
     "id": 1410686,
@@ -1396,7 +1618,8 @@
   },
   {
     "id": 1411987,
-    "comment": ""
+    "effect_id": 14184,
+    "comment": "Confidence high. Refreshes 14184, in ability 41291 \"Arch Scorcher Weapon Burst Ability\". Looked upstream: the command right before applies 14184 and this is the last command."
   },
   {
     "id": 1416080,
@@ -1404,11 +1627,13 @@
   },
   {
     "id": 1416376,
-    "comment": ""
+    "effect_id": 13288,
+    "comment": "Confidence high. Refreshes 13288, in effect 14229 update chain. Looked upstream: the command right before applies 13288 and this is the last command."
   },
   {
     "id": 1416710,
-    "comment": ""
+    "effect_id": 13288,
+    "comment": "Confidence high. Refreshes 13288, in effect 14231 apply chain. Looked upstream: the command right before applies 13288 and this is the last command."
   },
   {
     "id": 1416828,
@@ -1416,23 +1641,28 @@
   },
   {
     "id": 1418826,
-    "comment": ""
+    "effect_id": 14259,
+    "comment": "Confidence high. Refreshes 14259, in ability 41361. Looked upstream: the command right before applies 14259 and this is the last command."
   },
   {
     "id": 1420207,
-    "comment": ""
+    "effect_id": 14116,
+    "comment": "Confidence high. Refreshes 14116, in effect 14268 apply chain. Looked upstream: the command right before applies 14116 and this is the last command."
   },
   {
     "id": 1420637,
-    "comment": ""
+    "effect_id": 13002,
+    "comment": "Confidence high. Refreshes 13002, in ability 40105 \"Generic Shared Melding Ammo AoE Impact\". Looked upstream: the command right before applies 13002 and this is the last command."
   },
   {
     "id": 1421067,
-    "comment": ""
+    "effect_id": 13002,
+    "comment": "Confidence high. Refreshes 13002, in effect 12568 update chain. Looked upstream: the command right before applies 13002 and this is the last command."
   },
   {
     "id": 1428673,
-    "comment": ""
+    "effect_id": 14338,
+    "comment": "Confidence high. Refreshes 14338, in ability 41381. Looked upstream: the command right before applies 14338 and this is the last command."
   },
   {
     "id": 1430864,
@@ -1452,19 +1682,23 @@
   },
   {
     "id": 1432757,
-    "comment": ""
+    "effect_id": 13762,
+    "comment": "Confidence high. Refreshes 13762, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 13762."
   },
   {
     "id": 1432765,
-    "comment": ""
+    "effect_id": 13767,
+    "comment": "Confidence high. Refreshes 13767, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 13767."
   },
   {
     "id": 1434028,
-    "comment": ""
+    "effect_id": 8473,
+    "comment": "Confidence high. Refreshes 8473, in effect 5481 update chain. Looked downstream: the very next command applies 8473."
   },
   {
     "id": 1434033,
-    "comment": ""
+    "effect_id": 8474,
+    "comment": "Confidence high. Refreshes 8474, in effect 5481 update chain. Looked downstream: the very next command applies 8474."
   },
   {
     "id": 1434058,
@@ -1472,75 +1706,93 @@
   },
   {
     "id": 1436326,
-    "comment": ""
+    "effect_id": 14384,
+    "comment": "Confidence high. Refreshes 14384, in effect 14380 update chain. Looked downstream: the very next command applies 14384."
   },
   {
     "id": 1438393,
-    "comment": ""
+    "effect_id": 14413,
+    "comment": "Confidence high. Refreshes 14413, in effect 14410 update chain. Looked downstream: the very next command applies 14413."
   },
   {
     "id": 1440372,
-    "comment": ""
+    "effect_id": 14457,
+    "comment": "Confidence high. Refreshes 14457, in ability 41454 \"Generic Shared Weapon Firing Monitor Ability\". Looked upstream: the command right before applies 14457 and this is the last command."
   },
   {
     "id": 1440536,
-    "comment": ""
+    "effect_id": 8062,
+    "comment": "Confidence high. Refreshes 8062, in effect 12227 update chain. Looked downstream: the very next command applies 8062."
   },
   {
     "id": 1453303,
-    "comment": ""
+    "effect_id": 3750,
+    "comment": "Confidence high. Refreshes 3750, in ability 35614 \"Incinerator - Activated \". Looked downstream: the very next command applies 3750."
   },
   {
     "id": 1453706,
-    "comment": ""
+    "effect_id": 12052,
+    "comment": "Confidence high. Refreshes 12052, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 12052."
   },
   {
     "id": 1453722,
-    "comment": ""
+    "effect_id": 4127,
+    "comment": "Confidence high. Refreshes 4127, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 4127."
   },
   {
     "id": 1457425,
-    "comment": ""
+    "effect_id": 14547,
+    "comment": "Confidence high. Refreshes 14547, in ability 41500 \"Alpha Firecat Weapon Attack Ability\". Looked upstream: the command right before applies 14547 and this is the last command."
   },
   {
     "id": 1457721,
-    "comment": ""
+    "effect_id": 5111,
+    "comment": "Confidence high. Refreshes 5111, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 5111."
   },
   {
     "id": 1457751,
-    "comment": ""
+    "effect_id": 3729,
+    "comment": "Confidence high. Refreshes 3729, in ability 35483 \"Engi Sticky Nade - Impact \". Looked downstream: the very next command applies 3729."
   },
   {
     "id": 1458493,
-    "comment": ""
+    "effect_id": 10479,
+    "comment": "Confidence high. Refreshes 10479, in ability 41497. Looked downstream: the very next command applies 10479."
   },
   {
     "id": 1459516,
-    "comment": ""
+    "effect_id": 13288,
+    "comment": "Confidence high. Refreshes 13288, in ability 37728 \"Shared Firestorm Ammo Damage\". Looked upstream: the command right before applies 13288 and this is the last command."
   },
   {
     "id": 1459778,
-    "comment": ""
+    "effect_id": 13905,
+    "comment": "Confidence high. Refreshes 13905, in ability 41173. Looked downstream: the very next command applies 13905."
   },
   {
     "id": 1459782,
-    "comment": ""
+    "effect_id": 13906,
+    "comment": "Confidence high. Refreshes 13906, in ability 41174. Looked downstream: the very next command applies 13906."
   },
   {
     "id": 1462901,
-    "comment": ""
+    "effect_id": 14580,
+    "comment": "Confidence high. Refreshes 14580, in effect 13096 update chain. Looked upstream: the command right before applies 14580 and this is the last command."
   },
   {
     "id": 1462943,
-    "comment": ""
+    "effect_id": 14576,
+    "comment": "Confidence high. Refreshes 14576, in a nested chain (branch, proximity or trigger target). Looked upstream: the command right before applies 14576 and this is the last command."
   },
   {
     "id": 1468812,
-    "comment": ""
+    "effect_id": 3733,
+    "comment": "Confidence high. Refreshes 3733, in effect 14375 update chain. Looked downstream: the very next command applies 3733."
   },
   {
     "id": 1468817,
-    "comment": ""
+    "effect_id": 12111,
+    "comment": "Confidence high. Refreshes 12111, in effect 14375 update chain. Looked downstream: the very next command applies 12111."
   },
   {
     "id": 1471272,
@@ -1556,7 +1808,8 @@
   },
   {
     "id": 1480514,
-    "comment": ""
+    "effect_id": 12434,
+    "comment": "Confidence high. Refreshes 12434, in ability 40725 \"PvP Fuel ball impact\". Looked downstream: the very next command applies 12434."
   },
   {
     "id": 1482401,
@@ -1584,20 +1837,23 @@
   },
   {
     "id": 1492882,
-    "comment": ""
+    "effect_id": 12849,
+    "comment": "Confidence high. Refreshes 12849, in effect 12846 update chain. Looked downstream: the very next command applies 12849."
   },
   {
     "id": 1495610,
-    "comment": "Refreshes effect 3622 before reapplying it",
-    "effect_id": 3622
+    "effect_id": 3622,
+    "comment": "Confidence high. Refreshes 3622, in effect 12890 update chain. Looked downstream: the very next command applies 3622."
   },
   {
     "id": 1497048,
-    "comment": ""
+    "effect_id": 14464,
+    "comment": "Confidence high. Refreshes 14464, in a nested chain (branch, proximity or trigger target). Looked upstream: the command right before applies 14464 and this is the last command."
   },
   {
     "id": 1501872,
-    "comment": ""
+    "effect_id": 14116,
+    "comment": "Confidence high. Refreshes 14116, in a nested chain (branch, proximity or trigger target). Looked upstream: the command right before applies 14116 and this is the last command."
   },
   {
     "id": 1501874,
@@ -1605,7 +1861,8 @@
   },
   {
     "id": 1505438,
-    "comment": ""
+    "effect_id": 3098,
+    "comment": "Confidence high. Refreshes 3098, in effect 11324 update chain. Looked downstream: the very next command applies 3098."
   },
   {
     "id": 1507431,
@@ -1617,27 +1874,33 @@
   },
   {
     "id": 1513882,
-    "comment": ""
+    "effect_id": 13269,
+    "comment": "Confidence high. Refreshes 13269, in effect 13267 update chain. Looked downstream: the very next command applies 13269."
   },
   {
     "id": 1515519,
-    "comment": ""
+    "effect_id": 14870,
+    "comment": "Confidence high. Refreshes 14870, in effect 14869 update chain. Looked downstream: the very next command applies 14870."
   },
   {
     "id": 1515744,
-    "comment": ""
+    "effect_id": 14870,
+    "comment": "Confidence high. Refreshes 14870, in effect 14871 update chain. Looked downstream: the very next command applies 14870."
   },
   {
     "id": 1517979,
-    "comment": ""
+    "effect_id": 14891,
+    "comment": "Confidence high. Refreshes 14891, in ability 41730. Looked upstream: the command right before applies 14891 and this is the last command."
   },
   {
     "id": 1518181,
-    "comment": ""
+    "effect_id": 14849,
+    "comment": "Confidence high. Refreshes 14849, in ability 41225 \"Chemical Vampire Needle Ammo Impact\". Looked upstream: the command right before applies 14849 and this is the last command."
   },
   {
     "id": 1520824,
-    "comment": ""
+    "effect_id": 14922,
+    "comment": "Confidence high. Refreshes 14922, in effect 14920 update chain. Looked downstream: the very next command applies 14922."
   },
   {
     "id": 1522800,
@@ -1645,11 +1908,13 @@
   },
   {
     "id": 1524572,
-    "comment": ""
+    "effect_id": 14916,
+    "comment": "Confidence high. Refreshes 14916, in ability 41743. Looked upstream: the command right before applies 14916 and this is the last command."
   },
   {
     "id": 1530904,
-    "comment": ""
+    "effect_id": 14091,
+    "comment": "Confidence high. Refreshes 14091, in effect 14039 update chain. Looked upstream: the command right before applies 14091 and this is the last command."
   },
   {
     "id": 1533484,
@@ -1657,59 +1922,73 @@
   },
   {
     "id": 1533486,
-    "comment": ""
+    "effect_id": 3733,
+    "comment": "Confidence high. Refreshes 3733, in effect 3732 update chain. Looked downstream: the very next command applies 3733."
   },
   {
     "id": 1533491,
-    "comment": ""
+    "effect_id": 12111,
+    "comment": "Confidence high. Refreshes 12111, in effect 3732 update chain. Looked downstream: the very next command applies 12111."
   },
   {
     "id": 1534603,
-    "comment": ""
+    "effect_id": 3098,
+    "comment": "Confidence high. Refreshes 3098, in effect 14788 update chain. Looked downstream: the very next command applies 3098."
   },
   {
     "id": 1536306,
-    "comment": ""
+    "effect_id": 14890,
+    "comment": "Confidence high. Refreshes 14890, in effect 14891 update chain. Looked upstream: the command right before applies 14890 and this is the last command."
   },
   {
     "id": 1537736,
-    "comment": ""
+    "effect_id": 14975,
+    "comment": "Confidence high. Refreshes 14975, in effect 14974 update chain. Looked downstream: the very next command applies 14975."
   },
   {
     "id": 1539383,
-    "comment": ""
+    "effect_id": 3861,
+    "comment": "Confidence high. Refreshes 3861, in ability 35591 \"Overseer - Find/filter nearby deployables\". Looked downstream: the very next command applies 3861."
   },
   {
     "id": 1539742,
-    "comment": ""
+    "effect_id": 6476,
+    "comment": "Confidence high. Refreshes 6476, in effect 12152 apply chain. Looked downstream: the very next command applies 6476."
   },
   {
     "id": 1540269,
-    "comment": ""
+    "effect_id": 14147,
+    "comment": "Confidence high. Refreshes 14147, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 14147."
   },
   {
     "id": 1541434,
-    "comment": ""
+    "effect_id": 14039,
+    "comment": "Confidence high. Refreshes 14039, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 14039."
   },
   {
     "id": 1541506,
-    "comment": ""
+    "effect_id": 14091,
+    "comment": "Confidence high. Refreshes 14091, in effect 15022 update chain. Looked upstream: the command right before applies 14091 and this is the last command."
   },
   {
     "id": 1542912,
-    "comment": ""
+    "effect_id": 14147,
+    "comment": "Confidence high. Refreshes 14147, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 14147."
   },
   {
     "id": 1543412,
-    "comment": ""
+    "effect_id": 14150,
+    "comment": "Confidence high. Refreshes 14150, in ability 41278 \"PvP Bastion - Regulation Sticky Grenade - Impact\". Looked downstream: the very next command applies 14150."
   },
   {
     "id": 1543489,
-    "comment": ""
+    "effect_id": 14241,
+    "comment": "Confidence high. Refreshes 14241, in effect 14226 update chain. Looked downstream: the very next command applies 14241."
   },
   {
     "id": 1544268,
-    "comment": ""
+    "effect_id": 4060,
+    "comment": "Confidence high. Refreshes 4060, in effect 3759 update chain. Looked downstream: the very next command applies 4060."
   },
   {
     "id": 1544653,
@@ -1721,11 +2000,13 @@
   },
   {
     "id": 1544667,
-    "comment": ""
+    "effect_id": 15022,
+    "comment": "Confidence high. Refreshes 15022, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 15022."
   },
   {
     "id": 1544812,
-    "comment": ""
+    "effect_id": 12376,
+    "comment": "Confidence high. Refreshes 12376, in ability 34815 \"Healing Ball - Burst\". Looked downstream: the very next command applies 12376."
   },
   {
     "id": 1545091,
@@ -1737,11 +2018,13 @@
   },
   {
     "id": 1550112,
-    "comment": ""
+    "effect_id": 13002,
+    "comment": "Confidence high. Refreshes 13002, in ability 41815. Looked upstream: the command right before applies 13002 and this is the last command."
   },
   {
     "id": 1551473,
-    "comment": ""
+    "effect_id": 15092,
+    "comment": "Confidence high. Refreshes 15092, in ability 41816. Looked downstream: the very next command applies 15092."
   },
   {
     "id": 1555134,
@@ -1749,7 +2032,8 @@
   },
   {
     "id": 1556748,
-    "comment": ""
+    "effect_id": 12231,
+    "comment": "Confidence high. Refreshes 12231, in a nested chain (branch, proximity or trigger target). Looked upstream: the command right before applies 12231 and this is the last command."
   },
   {
     "id": 1557139,
@@ -1765,31 +2049,38 @@
   },
   {
     "id": 1560808,
-    "comment": ""
+    "effect_id": 15108,
+    "comment": "Confidence high. Refreshes 15108, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 15108."
   },
   {
     "id": 1560811,
-    "comment": ""
+    "effect_id": 15145,
+    "comment": "Confidence high. Refreshes 15145, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 15145."
   },
   {
     "id": 1560824,
-    "comment": ""
+    "effect_id": 15145,
+    "comment": "Confidence high. Refreshes 15145, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 15145."
   },
   {
     "id": 1560828,
-    "comment": ""
+    "effect_id": 15108,
+    "comment": "Confidence high. Refreshes 15108, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 15108."
   },
   {
     "id": 1560980,
-    "comment": ""
+    "effect_id": 3733,
+    "comment": "Confidence high. Refreshes 3733, in effect 15165 update chain. Looked downstream: the very next command applies 3733."
   },
   {
     "id": 1560985,
-    "comment": ""
+    "effect_id": 12111,
+    "comment": "Confidence high. Refreshes 12111, in effect 15165 update chain. Looked downstream: the very next command applies 12111."
   },
   {
     "id": 1561090,
-    "comment": ""
+    "effect_id": 13002,
+    "comment": "Confidence high. Refreshes 13002, in effect 15138 update chain. Looked upstream: the command right before applies 13002 and this is the last command."
   },
   {
     "id": 1562265,
@@ -1801,27 +2092,33 @@
   },
   {
     "id": 1563845,
-    "comment": ""
+    "effect_id": 10761,
+    "comment": "Confidence high. Refreshes 10761, in effect 8785 update chain. Looked downstream: the very next command applies 10761."
   },
   {
     "id": 1563927,
-    "comment": ""
+    "effect_id": 10761,
+    "comment": "Confidence high. Refreshes 10761, in effect 10954 update chain. Looked downstream: the very next command applies 10761."
   },
   {
     "id": 1563948,
-    "comment": ""
+    "effect_id": 11555,
+    "comment": "Confidence high. Refreshes 11555, in effect 11322 update chain. Looked downstream: the very next command applies 11555."
   },
   {
     "id": 1563970,
-    "comment": ""
+    "effect_id": 11555,
+    "comment": "Confidence high. Refreshes 11555, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 11555."
   },
   {
     "id": 1563986,
-    "comment": ""
+    "effect_id": 10761,
+    "comment": "Confidence high. Refreshes 10761, in effect 11843 update chain. Looked downstream: the very next command applies 10761."
   },
   {
     "id": 1564012,
-    "comment": ""
+    "effect_id": 7910,
+    "comment": "Confidence high. Refreshes 7910, in effect 13409 update chain. Looked downstream: the very next command applies 7910."
   },
   {
     "id": 1564249,
@@ -1829,11 +2126,13 @@
   },
   {
     "id": 1566938,
-    "comment": ""
+    "effect_id": 14815,
+    "comment": "Confidence high. Refreshes 14815, in a nested chain (branch, proximity or trigger target). Looked upstream: the command right before applies 14815 and this is the last command."
   },
   {
     "id": 1566947,
-    "comment": ""
+    "effect_id": 14815,
+    "comment": "Confidence high. Refreshes 14815, in effect 14816 update chain. Looked upstream: the command right before applies 14815 and this is the last command."
   },
   {
     "id": 1567909,
@@ -1841,15 +2140,18 @@
   },
   {
     "id": 1567990,
-    "comment": ""
+    "effect_id": 14091,
+    "comment": "Confidence high. Refreshes 14091, in effect 14079 update chain. Looked upstream: the command right before applies 14091 and this is the last command."
   },
   {
     "id": 1570032,
-    "comment": ""
+    "effect_id": 10588,
+    "comment": "Confidence high. Refreshes 10588, in effect 10587 update chain. Looked upstream: the command right before applies 10588 and this is the last command."
   },
   {
     "id": 1571672,
-    "comment": ""
+    "effect_id": 15243,
+    "comment": "Confidence high. Refreshes 15243, in effect 15244 update chain. Looked downstream: the very next command applies 15243."
   },
   {
     "id": 1572519,
@@ -1857,11 +2159,13 @@
   },
   {
     "id": 1573914,
-    "comment": ""
+    "effect_id": 10245,
+    "comment": "Confidence high. Refreshes 10245, in ability 39440. Looked downstream: the very next command applies 10245."
   },
   {
     "id": 1579626,
-    "comment": ""
+    "effect_id": 15269,
+    "comment": "Confidence high. Refreshes 15269, in effect 15264 remove chain. Looked downstream: the very next command applies 15269."
   },
   {
     "id": 1579898,
@@ -1869,7 +2173,8 @@
   },
   {
     "id": 1582894,
-    "comment": ""
+    "effect_id": 13228,
+    "comment": "Confidence high. Refreshes 13228, in effect 13226 update chain. Looked downstream: the very next command applies 13228."
   },
   {
     "id": 1585819,
@@ -1877,15 +2182,18 @@
   },
   {
     "id": 1585893,
-    "comment": ""
+    "effect_id": 5111,
+    "comment": "Confidence high. Refreshes 5111, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 5111."
   },
   {
     "id": 1586533,
-    "comment": ""
+    "effect_id": 15291,
+    "comment": "Confidence high. Refreshes 15291, in effect 15290 update chain. Looked downstream: the very next command applies 15291."
   },
   {
     "id": 1587089,
-    "comment": ""
+    "effect_id": 14150,
+    "comment": "Confidence high. Refreshes 14150, in ability 41917. Looked downstream: the very next command applies 14150."
   },
   {
     "id": 1588368,
@@ -1901,19 +2209,23 @@
   },
   {
     "id": 1590345,
-    "comment": ""
+    "effect_id": 11251,
+    "comment": "Confidence high. Refreshes 11251, in effect 15307 update chain. Looked upstream: the command right before applies 11251 and this is the last command."
   },
   {
     "id": 1592505,
-    "comment": ""
+    "effect_id": 15313,
+    "comment": "Confidence high. Refreshes 15313, in ability 41939. Looked downstream: the very next command applies 15313."
   },
   {
     "id": 1592511,
-    "comment": ""
+    "effect_id": 15312,
+    "comment": "Confidence high. Refreshes 15312, in ability 41939. Looked downstream: the very next command applies 15312."
   },
   {
     "id": 1595809,
-    "comment": ""
+    "effect_id": 11326,
+    "comment": "Confidence high. Refreshes 11326, in ability 41945. Looked downstream: the very next command applies 11326."
   },
   {
     "id": 1596430,
@@ -1937,7 +2249,8 @@
   },
   {
     "id": 1599102,
-    "comment": ""
+    "effect_id": 15210,
+    "comment": "Confidence high. Refreshes 15210, in ability 41869 \"[PROTO] Poison Ball - Impact\". Looked downstream: the very next command applies 15210."
   },
   {
     "id": 1605009,
@@ -1965,15 +2278,18 @@
   },
   {
     "id": 1606971,
-    "comment": ""
+    "effect_id": 15260,
+    "comment": "Confidence high. Refreshes 15260, in ability 41904. Looked downstream: the very next command applies 15260."
   },
   {
     "id": 1606977,
-    "comment": ""
+    "effect_id": 15259,
+    "comment": "Confidence high. Refreshes 15259, in ability 41904. Looked downstream: the very next command applies 15259."
   },
   {
     "id": 1607057,
-    "comment": ""
+    "effect_id": 1600,
+    "comment": "Confidence high. Refreshes 1600, in effect 1601 update chain. Looked upstream: the command right before applies 1600 and this is the last command."
   },
   {
     "id": 1609629,
@@ -1981,7 +2297,8 @@
   },
   {
     "id": 1610569,
-    "comment": ""
+    "effect_id": 1909,
+    "comment": "Confidence high. Refreshes 1909, in effect 14875 update chain. Looked downstream: the very next command applies 1909."
   },
   {
     "id": 1613827,
@@ -1993,11 +2310,13 @@
   },
   {
     "id": 1617981,
-    "comment": ""
+    "effect_id": 15409,
+    "comment": "Confidence high. Refreshes 15409, in ability 41989. Looked upstream: the command right before applies 15409 and this is the last command."
   },
   {
     "id": 1618744,
-    "comment": ""
+    "effect_id": 15408,
+    "comment": "Confidence high. Refreshes 15408, in effect 15409 update chain. Looked upstream: the command right before applies 15408 and this is the last command."
   },
   {
     "id": 1618963,
@@ -2005,7 +2324,8 @@
   },
   {
     "id": 1620297,
-    "comment": ""
+    "effect_id": 15422,
+    "comment": "Confidence high. Refreshes 15422, in effect 15421 update chain. Looked upstream: the command right before applies 15422 and this is the last command."
   },
   {
     "id": 1620310,
@@ -2029,11 +2349,13 @@
   },
   {
     "id": 1627548,
-    "comment": ""
+    "effect_id": 8785,
+    "comment": "Confidence high. Refreshes 8785, in ability 38264. Looked upstream: the command right before applies 8785 and this is the last command."
   },
   {
     "id": 1630316,
-    "comment": ""
+    "effect_id": 10761,
+    "comment": "Confidence high. Refreshes 10761, in effect 15459 update chain. Looked downstream: the very next command applies 10761."
   },
   {
     "id": 1630629,
@@ -2045,35 +2367,43 @@
   },
   {
     "id": 1632121,
-    "comment": ""
+    "effect_id": 15269,
+    "comment": "Confidence high. Refreshes 15269, in effect 15270 apply chain. Looked downstream: the very next command applies 15269."
   },
   {
     "id": 1634387,
-    "comment": ""
+    "effect_id": 11346,
+    "comment": "Confidence high. Refreshes 11346, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 11346."
   },
   {
     "id": 1634390,
-    "comment": ""
+    "effect_id": 11348,
+    "comment": "Confidence high. Refreshes 11348, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 11348."
   },
   {
     "id": 1634393,
-    "comment": ""
+    "effect_id": 11345,
+    "comment": "Confidence high. Refreshes 11345, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 11345."
   },
   {
     "id": 1634396,
-    "comment": ""
+    "effect_id": 11347,
+    "comment": "Confidence high. Refreshes 11347, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 11347."
   },
   {
     "id": 1634399,
-    "comment": ""
+    "effect_id": 11343,
+    "comment": "Confidence high. Refreshes 11343, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 11343."
   },
   {
     "id": 1634402,
-    "comment": ""
+    "effect_id": 11349,
+    "comment": "Confidence high. Refreshes 11349, in a nested chain (branch, proximity or trigger target). Looked downstream: the very next command applies 11349."
   },
   {
     "id": 1634427,
-    "comment": ""
+    "effect_id": 7519,
+    "comment": "Confidence high. Refreshes 7519, in ability 37647 \"Rebel Pyro Flamethrower Burst Ability\". Looked upstream: the command right before applies 7519 and this is the last command."
   },
   {
     "id": 1634432,
@@ -2081,16 +2411,18 @@
   },
   {
     "id": 1634434,
-    "comment": ""
+    "effect_id": 13288,
+    "comment": "Confidence high. Refreshes 13288, in effect 7519 update chain. Looked downstream: the very next command applies 13288."
   },
   {
     "id": 1634909,
-    "comment": "Effect 12135 update chain, refreshes effect 3622 before reapplying it",
-    "effect_id": 3622
+    "effect_id": 3622,
+    "comment": "Confidence high. Refreshes 3622, in effect 12135 update chain. Looked downstream: the very next command applies 3622."
   },
   {
     "id": 1635010,
-    "comment": ""
+    "effect_id": 15223,
+    "comment": "Confidence high. Refreshes 15223, in effect 10810 update chain. Looked upstream: the command right before applies 15223 and this is the last command."
   },
   {
     "id": 1635184,
@@ -2098,18 +2430,22 @@
   },
   {
     "id": 1635233,
-    "comment": ""
+    "effect_id": 1909,
+    "comment": "Confidence high. Refreshes 1909, in effect 2137 update chain. Looked downstream: the very next command applies 1909."
   },
   {
     "id": 1635452,
-    "comment": ""
+    "effect_id": 15545,
+    "comment": "Confidence high. Refreshes 15545, in effect 14588 update chain. Looked upstream: the command right before applies 15545 and this is the last command."
   },
   {
     "id": 1635489,
-    "comment": ""
+    "effect_id": 15548,
+    "comment": "Confidence high. Refreshes 15548, in ability 42087. Looked downstream: the very next command applies 15548."
   },
   {
     "id": 1635495,
-    "comment": ""
+    "effect_id": 15539,
+    "comment": "Confidence high. Refreshes 15539, in ability 42086. Looked upstream: the command right before applies 15539 and this is the last command."
   }
 ]
