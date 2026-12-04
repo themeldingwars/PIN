@@ -668,7 +668,8 @@ public sealed class NpcBehaviorSystem
     private void CastAbility(CharacterEntity npc, CharacterEntity target, uint abilityId, int slot)
     {
         var time = _shard.CurrentTime;
-        _shard.Abilities.HandleActivateAbility(_shard, npc, abilityId, time, new AptitudeTargets(target));
+
+        _shard.Abilities.HandleActivateAbility(_shard, npc, abilityId, time, new AptitudeTargets(target), initiate: context => context.DamagePoints = npc.GetActiveWeaponDetails()?.WeaponProfile.DamagePerRound ?? 0);
 
         _logger.Debug(
             "[Behavior] npc={EntityId} cast am{Slot}Id={AbilityId} -> target={TargetId}",
