@@ -12,7 +12,13 @@ public class HitFeedback
 {
     private readonly Shard _shard;
     private readonly ILogger _logger;
+    private const DamageResponseFlags SameTime = (DamageResponseFlags)2;
+
     private readonly EntityManager.EntityManager _entityMan;
+    private ulong _lastDealer;
+    private ulong _lastTarget;
+    private byte _lastDamageType;
+    private ulong _lastTime = ulong.MaxValue;
 
     public HitFeedback(Shard shard)
     {
@@ -40,6 +46,17 @@ public class HitFeedback
         {
             damageFlags |= DamageResponseFlags.Critical;
         }
+
+        var dealerId = source?.EntityId ?? 0;
+        if (_lastTime == _shard.CurrentTime && _lastDealer == dealerId && _lastTarget == target.EntityId && _lastDamageType == damageType)
+        {
+            damageFlags |= SameTime;
+        }
+
+        _lastTime = _shard.CurrentTime;
+        _lastDealer = dealerId;
+        _lastTarget = target.EntityId;
+        _lastDamageType = damageType;
 
         DamageHitStruct damageData = new()
         {
