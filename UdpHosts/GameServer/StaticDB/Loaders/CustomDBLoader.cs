@@ -317,7 +317,7 @@ public class CustomDBLoader
 
     public Dictionary<uint, TargetByNPCCommandDef> LoadTargetByNPCCommandDef()
     {
-        return LoadJSON<TargetByNPCCommandDef>("./StaticDB/CustomData/Todo/aptgss_agsTargetByNPCCommandDef.json")
+        return LoadJSON<TargetByNPCCommandDef>("./StaticDB/CustomData/aptgss_agsTargetByNPCCommandDef.json")
             .ToDictionary(row => row.Id);
     }
 
