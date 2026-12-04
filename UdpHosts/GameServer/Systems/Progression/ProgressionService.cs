@@ -47,6 +47,7 @@ public class ProgressionService
         _shard = shard;
         _rules = rules;
         MaxFrameLevel = ResolveMaxFrameLevel();
+        Elite = new EliteService(shard);
 
         eventBus.Subscribe<CharacterDiedEvent>(OnCharacterDied);
         eventBus.Subscribe<DeployableDestroyedEvent>(OnDeployableDestroyed);
@@ -54,6 +55,8 @@ public class ProgressionService
 
     /// <summary>The highest battleframe level the dbitems::FrameProgressionLevel curve runs out to.</summary>
     public uint MaxFrameLevel { get; }
+
+    public EliteService Elite { get; }
 
     /// <summary>
     ///     The XP cost of advancing out of one battleframe level, from dbitems::FrameProgressionLevel.
@@ -478,7 +481,17 @@ public class ProgressionService
             frame.Level++;
         }
 
-        return ApplyProgressionChange(player, chassisId, previousLevel, frame.Level);
+        var eliteXp = 0ul;
+
+        if (frame.Level >= MaxFrameLevel)
+        {
+            eliteXp = frame.CurrentXp;
+            frame.CurrentXp = 0;
+        }
+
+        var update = ApplyProgressionChange(player, chassisId, previousLevel, frame.Level);
+        Elite.AddXp(player, chassisId, eliteXp);
+        return update;
     }
 
     /// <summary>

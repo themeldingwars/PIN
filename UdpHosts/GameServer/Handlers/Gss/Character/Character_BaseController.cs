@@ -27,6 +27,25 @@ public static class Character_BaseController
 {
     private static readonly ILogger _logger = Log.ForContext(typeof(Character_BaseController));
 
+    [MessageID(GssCharacterCommand.SelectEliteLevelsAward)]
+    public static void SelectEliteLevelsAward(NetworkClient client, IShard shard, IPlayer player, ulong entityId, GamePacket packet)
+    {
+        var request = packet.Unpack<SelectEliteLevelsAward>();
+        shard.Progression.Elite.SelectAward((INetworkPlayer)client, request.Index);
+    }
+
+    [MessageID(GssCharacterCommand.RerollEliteLevelsAwardList)]
+    public static void RerollEliteLevelsAwardList(NetworkClient client, IShard shard, IPlayer player, ulong entityId, GamePacket packet)
+    {
+        shard.Progression.Elite.Reroll((INetworkPlayer)client);
+    }
+
+    [MessageID(GssCharacterCommand.RevertAllEliteLevelsUpgrades)]
+    public static void RevertAllEliteLevelsUpgrades(NetworkClient client, IShard shard, IPlayer player, ulong entityId, GamePacket packet)
+    {
+        shard.Progression.Elite.Revert((INetworkPlayer)client);
+    }
+
     [MessageID(GssCharacterCommand.RequestTransfer)]
     public static void RequestTransfer(NetworkClient client, IShard shard, IPlayer player, ulong entityId, GamePacket packet)
     {
@@ -674,20 +693,7 @@ public static class Character_BaseController
         var progression = player.Battleframes.Get(chassisId);
         var channel = client.NetChannels[ChannelType.ReliableGss];
 
-        channel.SendMessage(
-            new EliteLevels_InitFrame
-            {
-                Frame = new EliteFrameInfoSingle
-                {
-                    ChassisId = chassisId,
-                    EliteRank = character.EliteLevel,
-                    EliteXP = (uint)(progression?.CurrentEliteXp ?? 0),
-                    ElitePoints = progression?.ElitePoints ?? 0,
-                    AvailableUpgrades = [],
-                    PreviousUpgrades = [.. (progression?.PreviousUpgrades ?? []).Select(upgrade => new ElitePreviousUpgradeInfo { UpgradeId = upgrade.UpgradeId, Count = upgrade.Count })],
-                },
-            },
-            character.EntityId);
+        shard.Progression.Elite.SendInitFrame(client, player, chassisId);
 
         character.SetWeaponIndex(new WeaponIndexData
         {

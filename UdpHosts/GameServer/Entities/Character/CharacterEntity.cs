@@ -901,8 +901,8 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
 
     public EliteBonuses GetEliteBonuses(uint chassisId)
     {
-        var upgrades = Player?.Battleframes?.Get(chassisId)?.PreviousUpgrades;
-        return EliteBonuses.From(upgrades, Shard.Admin.GetEliteBonuses(Player));
+        var frame = Player?.Battleframes?.Get(chassisId);
+        return EliteBonuses.From(frame?.PreviousUpgrades);
     }
 
     public void ApplyProgressionXp(ulong currentXp)

@@ -71,6 +71,8 @@ public interface ISDBLoader
     Dictionary<uint, ItemModule> LoadItemModule();
     Dictionary<uint, EliteLevelsUpgradeTable> LoadEliteLevelsUpgradeTable();
     Dictionary<uint, float[]> LoadEliteLevelsTableEntries();
+    Dictionary<uint, EliteLevelsSelectionTable[]> LoadEliteLevelsSelectionTable();
+    Dictionary<uint, EliteLevelsItemTable> LoadEliteLevelsItemTable();
     Dictionary<uint, CarryableObject> LoadCarryableObject();
     Dictionary<uint, Weapons> LoadWeapons();
     Dictionary<uint, WeaponTemplates> LoadWeaponTemplates();

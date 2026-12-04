@@ -312,6 +312,19 @@ public class StaticDBLoader : ISDBLoader
         .ToDictionary(group => group.Key, group => group.OrderBy(row => row.UpgradeLevel).Select(row => row.Bonus).ToArray());
     }
 
+    public Dictionary<uint, EliteLevelsSelectionTable[]> LoadEliteLevelsSelectionTable()
+    {
+        return LoadStaticDB<EliteLevelsSelectionTable>("dbelitelevels::EliteLevelsSelectionTable")
+        .GroupBy(row => row.TableId)
+        .ToDictionary(group => group.Key, group => group.ToArray());
+    }
+
+    public Dictionary<uint, EliteLevelsItemTable> LoadEliteLevelsItemTable()
+    {
+        return LoadStaticDB<EliteLevelsItemTable>("dbelitelevels::EliteLevelsItemTable")
+        .ToDictionary(row => row.Id);
+    }
+
     public Dictionary<uint, List<BattleframeVisuals>> LoadBattleframeVisuals()
     {
         return LoadStaticDB<BattleframeVisuals>("dbitems::BattleframeVisuals")

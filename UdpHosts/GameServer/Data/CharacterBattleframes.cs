@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using GameServer.Entities.Character;
 using GameServer.GRPC;
 using Serilog;
@@ -132,6 +133,33 @@ public class CharacterBattleframes
         _ = GRPCService.SendCommandAsync(InventoryCommands.SaveBattleframeXp(_characterGuid, frame));
     }
 
+    public void PersistElite(uint chassisId)
+    {
+        if (GetPersisted(chassisId) is { } frame)
+        {
+            _ = GRPCService.SendCommandAsync(InventoryCommands.SaveBattleframeEliteXp(_characterGuid, frame));
+        }
+    }
+
+    public void PersistUpgrades(uint chassisId)
+    {
+        if (GetPersisted(chassisId) is not { } frame)
+        {
+            return;
+        }
+
+        var upgrades = frame.PreviousUpgrades.ToList();
+        _ = PersistUpgradesAsync(chassisId, upgrades);
+    }
+
+    public void PersistAvailableUpgrades(uint chassisId)
+    {
+        if (GetPersisted(chassisId) is { } frame)
+        {
+            _ = GRPCService.SendCommandAsync(InventoryCommands.SaveBattleframeAvailableUpgrades(_characterGuid, chassisId, frame.AvailableUpgrades.ToList()));
+        }
+    }
+
     /// <summary>
     /// Replace the whole map with the persisted progression of the character. An empty list is valid and means
     /// the character owns no battleframes yet.
@@ -207,6 +235,29 @@ public class CharacterBattleframes
         CurrentChassisId = chassisId;
 
         character.ApplyProgressionXp(Get(chassisId)?.CurrentXp ?? 0);
+    }
+
+    private BattleframeProgression GetPersisted(uint chassisId)
+    {
+        var frame = Get(chassisId);
+
+        if (frame == null || frame.Placeholder)
+        {
+            _logger.Debug("Not saving the elite progression of chassis {ChassisId} for {CharacterId:X16}: the frame is a placeholder", chassisId, _characterGuid);
+            return null;
+        }
+
+        return frame;
+    }
+
+    private async Task PersistUpgradesAsync(uint chassisId, List<BattleframeUpgrade> upgrades)
+    {
+        await GRPCService.SendCommandAsync(InventoryCommands.ClearBattleframeUpgrades(_characterGuid, chassisId));
+
+        foreach (var upgrade in upgrades)
+        {
+            await GRPCService.SendCommandAsync(InventoryCommands.SaveBattleframeUpgrade(_characterGuid, chassisId, upgrade));
+        }
     }
 
     private BattleframeProgression AddPlaceholderFrame(uint chassisId)

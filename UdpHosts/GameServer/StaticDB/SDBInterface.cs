@@ -81,6 +81,8 @@ public class SDBInterface
     private static Dictionary<uint, ItemModule> _itemModule;
     private static Dictionary<uint, EliteLevelsUpgradeTable> _eliteLevelsUpgradeTable;
     private static Dictionary<uint, float[]> _eliteLevelsTableEntries;
+    private static Dictionary<uint, EliteLevelsSelectionTable[]> _eliteLevelsSelectionTable;
+    private static Dictionary<uint, EliteLevelsItemTable> _eliteLevelsItemTable;
     private static Dictionary<uint, CarryableObject> _carryableObject;
     private static Dictionary<uint, Weapons> _weapons;
     private static Dictionary<uint, WeaponTemplates> _weaponTemplates;
@@ -376,6 +378,8 @@ public class SDBInterface
         _itemModule = loader.LoadItemModule();
         _eliteLevelsUpgradeTable = loader.LoadEliteLevelsUpgradeTable();
         _eliteLevelsTableEntries = loader.LoadEliteLevelsTableEntries();
+        _eliteLevelsSelectionTable = loader.LoadEliteLevelsSelectionTable();
+        _eliteLevelsItemTable = loader.LoadEliteLevelsItemTable();
         _carryableObject = loader.LoadCarryableObject();
         _weapons = loader.LoadWeapons();
         _weaponTemplates = loader.LoadWeaponTemplates();
@@ -690,6 +694,8 @@ public class SDBInterface
     public static EliteLevelsUpgradeTable GetEliteLevelsUpgrade(uint id) => _eliteLevelsUpgradeTable.GetValueOrDefault(id);
     public static IEnumerable<EliteLevelsUpgradeTable> GetEliteLevelsUpgrades() => _eliteLevelsUpgradeTable.Values;
     public static float[] GetEliteLevelsTableEntries(uint tableId) => _eliteLevelsTableEntries.GetValueOrDefault(tableId) ?? [];
+    public static EliteLevelsSelectionTable[] GetEliteLevelsSelections(uint tableId) => _eliteLevelsSelectionTable.GetValueOrDefault(tableId) ?? [];
+    public static EliteLevelsItemTable GetEliteLevelsItem(uint id) => _eliteLevelsItemTable.GetValueOrDefault(id);
     public static CarryableObject GetCarryableObject(uint id) => _carryableObject.GetValueOrDefault(id);
     public static Weapons GetWeapon(uint id) => _weapons.GetValueOrDefault(id);
     public static WeaponTemplates GetWeaponTemplate(uint id) => _weaponTemplates.GetValueOrDefault(id);

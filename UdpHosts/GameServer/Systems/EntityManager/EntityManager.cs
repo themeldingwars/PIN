@@ -1436,23 +1436,7 @@ public class EntityManager
                     player.NetChannels[ChannelType.ReliableGss].SendControllerKeyframe(combatController, entity.EntityId, player.PlayerId);
                     player.NetChannels[ChannelType.ReliableGss].SendControllerKeyframe(effectsController, entity.EntityId, player.PlayerId);
                     player.NetChannels[ChannelType.ReliableGss].SendControllerKeyframe(missionController, entity.EntityId, player.PlayerId);
-                    player.NetChannels[ChannelType.ReliableGss].SendMessage(new EliteLevels_InitAllFrames()
-                    {
-                        CurrentFrame_Id = chassisId,
-                        Frames = [
-                            new ()
-                            {
-                                ChassisId_1 = chassisId,
-                                ChassisId_2 = chassisId,
-                                EliteRank = character.EliteLevel,
-                                EliteXP = (uint)(progression?.CurrentEliteXp ?? 0),
-                                ElitePoints = progression?.ElitePoints ?? 0,
-                                AvailableUpgrades = [],
-                                PreviousUpgrades = [.. (progression?.PreviousUpgrades ?? []).Select(upgrade => new ElitePreviousUpgradeInfo { UpgradeId = upgrade.UpgradeId, Count = upgrade.Count })]
-                            },
-                        ]
-                    },
-                    entity.EntityId);
+                    _shard.Progression.Elite.SendInitAll(player, chassisId);
                     player.NetChannels[ChannelType.ReliableGss].SendMessage(new CharacterLoaded(), entity.EntityId);
                     _shard.Progression.SendXpRefresh(player, chassisId);
 

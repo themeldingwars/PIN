@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using AeroMessages.GSS.Character;
@@ -7,13 +8,14 @@ using GameServer.Data;
 using GameServer.Protocol;
 using GameServer.StaticDB;
 using GameServer.StaticDB.Records.dbelitelevels;
+using GameServer.Systems.Progression;
 
 namespace GameServer.Systems.Admin.Commands;
 
-[ServerCommand("Set elite upgrades and bonuses on your current battleframe, in memory only", "elite list [all] | elite set <upgrade id|name> <level> | elite add <category|attribute> <value> | elite clear", "elite")]
+[ServerCommand("Set the elite rank, xp, points and upgrade levels of your current battleframe", "elite list [all] | elite rank <rank> [xp] | elite xp <amount> | elite points <points> | elite set <upgrade id|name> <level> | elite clear", "elite")]
 public class EliteServerCommand : ProgressionServerCommand
 {
-    private const string Usage = "Usage: elite list [all] | elite set <upgrade id|name> <level> | elite add <category|attribute> <value> | elite clear";
+    private const string Usage = "Usage: elite list [all] | elite rank <rank> [xp] | elite xp <amount> | elite points <points> | elite set <upgrade id|name> <level> | elite clear";
 
     public override void Execute(string[] parameters, ServerCommandContext context)
     {
@@ -44,24 +46,48 @@ public class EliteServerCommand : ProgressionServerCommand
                 }
 
                 return;
+            case "rank":
+                if (parameters.Length < 2 || !uint.TryParse(parameters[1], out var rank) || (parameters.Length > 2 && !ulong.TryParse(parameters[2], out _)))
+                {
+                    SourceFeedback("Usage: elite rank <rank> [xp]", context);
+                    return;
+                }
+
+                context.Shard.Progression.Elite.SetRank(player, progression.ChassisId, rank, parameters.Length > 2 ? ulong.Parse(parameters[2]) : 0);
+                List(player, progression, context);
+                return;
+            case "xp":
+                if (parameters.Length != 2 || !ulong.TryParse(parameters[1], out var xp))
+                {
+                    SourceFeedback("Usage: elite xp <amount>", context);
+                    return;
+                }
+
+                context.Shard.Progression.Elite.AddXp(player, progression.ChassisId, xp);
+                List(player, progression, context);
+                return;
+            case "points":
+                if (parameters.Length != 2 || !uint.TryParse(parameters[1], out var points))
+                {
+                    SourceFeedback("Usage: elite points <points>", context);
+                    return;
+                }
+
+                context.Shard.Progression.Elite.SetPoints(player, progression.ChassisId, points);
+                List(player, progression, context);
+                return;
             case "set":
                 if (!Set(parameters, progression, context))
                 {
                     return;
                 }
 
-                break;
-            case "add":
-                if (!Add(parameters, player, context))
-                {
-                    return;
-                }
-
+                player.Battleframes.PersistUpgrades(progression.ChassisId);
                 break;
             case "clear":
                 progression.PreviousUpgrades.Clear();
-                context.Service.ClearEliteBonuses(player);
-                SourceFeedback("Cleared all elite upgrades and bonuses", context);
+                player.Battleframes.PersistUpgrades(progression.ChassisId);
+                SourceFeedback("Cleared all elite upgrades", context);
                 break;
             default:
                 SourceFeedback(Usage, context);
@@ -69,7 +95,7 @@ public class EliteServerCommand : ProgressionServerCommand
         }
 
         character.ApplyLoadout(character.CurrentLoadout);
-        SendUpgradesChanged(player, progression);
+        context.Shard.Progression.Elite.SendUpgradesChanged(player, progression, true);
         List(player, progression, context);
     }
 
@@ -94,18 +120,6 @@ public class EliteServerCommand : ProgressionServerCommand
         }
 
         return upgrade.ItemAttribute != 0 ? $"attribute {upgrade.ItemAttribute}" : "no stat";
-    }
-
-    private static void SendUpgradesChanged(INetworkPlayer player, BattleframeProgression progression)
-    {
-        player.NetChannels[ChannelType.ReliableGss].SendMessage(
-            new EliteLevels_UpgradesChanged
-            {
-                ElitePoints = progression.ElitePoints,
-                PreviousUpgrades = [.. progression.PreviousUpgrades.Select(upgrade => new ElitePreviousUpgradeInfo { UpgradeId = upgrade.UpgradeId, Count = upgrade.Count })],
-                Success = 1,
-            },
-            player.CharacterEntity.EntityId);
     }
 
     private bool Set(string[] parameters, BattleframeProgression progression, ServerCommandContext context)
@@ -141,25 +155,6 @@ public class EliteServerCommand : ProgressionServerCommand
         return true;
     }
 
-    private bool Add(string[] parameters, INetworkPlayer player, ServerCommandContext context)
-    {
-        if (parameters.Length != 3 || !ushort.TryParse(parameters[1], out var id) || !float.TryParse(parameters[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var value))
-        {
-            SourceFeedback("Usage: elite add <category|attribute> <value>", context);
-            return false;
-        }
-
-        if (!EliteBonuses.IsCategory(id) && SDBInterface.GetAttributeDefinition(id) == null)
-        {
-            SourceFeedback($"{id} is neither an attribute category nor an item attribute", context);
-            return false;
-        }
-
-        context.Service.AddEliteBonus(player, id, value);
-        SourceFeedback($"Added {value.ToString(CultureInfo.InvariantCulture)} to {(EliteBonuses.IsCategory(id) ? "category" : "attribute")} {id}", context);
-        return true;
-    }
-
     private void List(INetworkPlayer player, BattleframeProgression progression, ServerCommandContext context)
     {
         var upgrades = progression.PreviousUpgrades
@@ -167,11 +162,9 @@ public class EliteServerCommand : ProgressionServerCommand
             .Select(pair => pair.upgrade == null
                 ? $"{pair.taken.UpgradeId} x{pair.taken.Count}"
                 : $"{pair.upgrade.Name} ({pair.upgrade.Id}) level {pair.taken.Count}: {EliteBonuses.GetUpgradeBonus(pair.upgrade, pair.taken.Count).ToString("0.###", CultureInfo.InvariantCulture)} to {FormatTarget(pair.upgrade)}");
-        var extras = (context.Service.GetEliteBonuses(player) ?? new System.Collections.Generic.Dictionary<ushort, float>())
-            .Select(pair => $"{(EliteBonuses.IsCategory(pair.Key) ? "category" : "attribute")} {pair.Key}: {pair.Value.ToString("0.###", CultureInfo.InvariantCulture)}");
-
-        var lines = upgrades.Concat(extras).ToList();
-        SourceFeedback(lines.Count == 0 ? "No elite upgrades or bonuses" : $"Elite rank {player.CharacterEntity.EliteLevel}, {progression.ElitePoints} points\n{string.Join('\n', lines)}", context);
+        var lines = upgrades.ToList();
+        var header = $"Elite rank {progression.EliteLevel}, {progression.CurrentEliteXp}/{EliteService.GetRankCost(progression.EliteLevel)} xp, {progression.ElitePoints} points, {progression.AvailableUpgrades.Count} awards on offer";
+        SourceFeedback(lines.Count == 0 ? $"{header}\nNo elite upgrades" : $"{header}\n{string.Join('\n', lines)}", context);
     }
 
     private void ListAll(ServerCommandContext context)

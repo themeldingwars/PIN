@@ -16,7 +16,7 @@ public class EliteBonuses
 
     public bool IsEmpty => CategoryPercents.Count == 0 && Attributes.Count == 0;
 
-    public static EliteBonuses From(IEnumerable<BattleframeUpgrade> upgrades, IReadOnlyDictionary<ushort, float> extraBonuses)
+    public static EliteBonuses From(IEnumerable<BattleframeUpgrade> upgrades)
     {
         var bonuses = new EliteBonuses();
         foreach (var taken in upgrades ?? [])
@@ -36,11 +36,6 @@ public class EliteBonuses
             {
                 bonuses.Add((ushort)upgrade.ItemAttribute, bonus);
             }
-        }
-
-        foreach (var (id, value) in extraBonuses ?? new Dictionary<ushort, float>())
-        {
-            bonuses.Add(id, value);
         }
 
         return bonuses;
