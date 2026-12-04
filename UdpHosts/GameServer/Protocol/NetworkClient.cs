@@ -217,33 +217,22 @@ public class NetworkClient : INetworkClient
         SendDatagram(packet);
     }
 
-    public void SendAck(ChannelType forChannel, ushort forSequenceNumber, DateTime? received = null)
+    public void SendAck(ChannelType forChannel, ushort nextSequenceNumber, byte[] selectiveAcks)
     {
-        if (forChannel != ChannelType.Matrix && forChannel != ChannelType.ReliableGss)
-        {
-            return;
-        }
-
         if (Logger.IsEnabled(LogEventLevel.Verbose))
         {
-            if (received != null)
-            {
-                Logger.Verbose("<-- {Channel} Ack for {SeqNum} on {ForChannel} after {ElapsedTime}ms.", ChannelType.Control, forSequenceNumber, forChannel, (DateTime.UtcNow - received.Value).TotalMilliseconds);
-            }
-            else
-            {
-                Logger.Verbose("<-- {Channel} Ack for {SeqNum} on {ForChannel}.", ChannelType.Control, forSequenceNumber, forChannel);
-            }
+            Logger.Verbose("<-- {Channel} Ack up to {SeqNum} and {Selective} past the gap on {ForChannel}.", ChannelType.Control, (ushort)(nextSequenceNumber - 1), selectiveAcks.Length / 2, forChannel);
         }
 
-        var nextSeqNum = unchecked((ushort)(forSequenceNumber + 1));
+        // AckForNum is cumulative, the client forgets every frame up to it
+        var lastInOrder = unchecked((ushort)(nextSequenceNumber - 1));
         if (forChannel == ChannelType.Matrix)
         {
-            NetChannels[ChannelType.Control].SendMessage(new MatrixAck { NextSeqNum = nextSeqNum, AckForNum = forSequenceNumber });
+            NetChannels[ChannelType.Control].SendMessage(new MatrixAck { NextSeqNum = nextSequenceNumber, AckForNum = lastInOrder, AdditionalAcks = selectiveAcks });
         }
         else
         {
-            NetChannels[ChannelType.Control].SendMessage(new GSSAck { NextSeqNum = nextSeqNum, AckForNum = forSequenceNumber });
+            NetChannels[ChannelType.Control].SendMessage(new GSSAck { NextSeqNum = nextSequenceNumber, AckForNum = lastInOrder, AdditionalAcks = selectiveAcks });
         }
     }
 
