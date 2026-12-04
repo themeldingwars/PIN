@@ -13,6 +13,9 @@ namespace GameServer.Handlers.Matrix;
 /// </summary>
 public static class Matrix
 {
+    // KeyframeRequest's ChecksumStatus: 0 no checksum, 1 differs, 2 matches
+    private const byte _checksumMatches = 2;
+
     private static readonly ILogger _logger = Log.ForContext(typeof(Matrix));
 
     [MessageID(MatrixMessage.Login)]
@@ -56,6 +59,13 @@ public static class Matrix
         {
             byte typecode = (byte)(request.Entity & 0x00000000000000FFul);
             var entityId = request.Entity & 0xffffffffffffff00;
+
+            // The client says its copy is in sync, live answered 36 of 18'374 of these in the 2016-11-15 capture
+            if (request.ChecksumStatus == _checksumMatches && shard.Entities.ContainsKey(entityId))
+            {
+                continue;
+            }
+
             shard.EntityMan.KeyframeRequest(client, player, entityId, typecode, request.Checksum);
         }
     }
