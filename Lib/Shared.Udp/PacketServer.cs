@@ -24,6 +24,9 @@ public abstract class PacketServer : IPacketSender
     private const int _sioUdpConnReset = unchecked((int)0x9800000C);
 
     private readonly ManualResetEventSlim _stopped = new(false);
+    private SocketError _lastSendError;
+    private DateTime _lastSendErrorLogged;
+    private int _suppressedSendErrors;
     private PosixSignalRegistration _sigterm;
 
     protected PacketServer(ushort port, ILogger logger)
@@ -229,10 +232,26 @@ public abstract class PacketServer : IPacketSender
             }
             catch (SocketException ex)
             {
-                Logger.Error(ex, "Failed to send a datagram");
+                LogSendError(ex);
             }
 
             _ = Thread.Yield();
         }
+    }
+
+    // An unreachable endpoint fails every datagram sent to it, at tick rate
+    private void LogSendError(SocketException ex)
+    {
+        var now = DateTime.UtcNow;
+        if (ex.SocketErrorCode == _lastSendError && now - _lastSendErrorLogged < TimeSpan.FromSeconds(10))
+        {
+            _suppressedSendErrors++;
+            return;
+        }
+
+        Logger.Error(ex, "Failed to send a datagram, {Suppressed} more failed since the last report", _suppressedSendErrors);
+        _lastSendError = ex.SocketErrorCode;
+        _lastSendErrorLogged = now;
+        _suppressedSendErrors = 0;
     }
 }
