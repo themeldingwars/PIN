@@ -572,7 +572,7 @@ public partial class PhysicsEngine
         _pendingPhysicsCommands.Enqueue(new PhysicsCommand(PhysicsOp.Remove, entity));
     }
 
-    public SegmentRaycastHit SegmentRayCast(Vector3 from, Vector3 to, ulong ignoreEntityId, bool ignoreNpcs = false)
+    public SegmentRaycastHit SegmentRayCast(Vector3 from, Vector3 to, ulong ignoreEntityId, bool ignoreNpcs = false, ulong ignoreSecondEntityId = 0)
     {
         AssertSimulationThread();
 
@@ -589,6 +589,8 @@ public partial class PhysicsEngine
         hitHandler.T = distance;
         hitHandler.AvoidSourceBody = ignoreEntityId != 0;
         hitHandler.SourceBody = _entityIdToBody.GetValueOrDefault(ignoreEntityId);
+        hitHandler.AvoidSecondBody = ignoreSecondEntityId != 0 && _entityIdToBody.ContainsKey(ignoreSecondEntityId);
+        hitHandler.SecondBody = _entityIdToBody.GetValueOrDefault(ignoreSecondEntityId);
         hitHandler.IgnoreNpcs = ignoreNpcs;
         hitHandler.Engine = ignoreNpcs ? this : null;
 
@@ -1376,6 +1378,8 @@ public partial class PhysicsEngine
         public CollidableReference HitCollidable;
         public bool AvoidSourceBody;
         public BodyHandle SourceBody;
+        public bool AvoidSecondBody;
+        public BodyHandle SecondBody;
         public bool IgnoreNpcs;
         public PhysicsEngine? Engine;
         public Vector3 Normal;
@@ -1388,6 +1392,11 @@ public partial class PhysicsEngine
             {
                 var bodyHandle = collidable.BodyHandle;
                 if (AvoidSourceBody && bodyHandle.Equals(SourceBody))
+                {
+                    return false;
+                }
+
+                if (AvoidSecondBody && bodyHandle.Equals(SecondBody))
                 {
                     return false;
                 }
@@ -1408,6 +1417,11 @@ public partial class PhysicsEngine
             {
                 var bodyHandle = collidable.BodyHandle;
                 if (AvoidSourceBody && bodyHandle.Equals(SourceBody))
+                {
+                    return false;
+                }
+
+                if (AvoidSecondBody && bodyHandle.Equals(SecondBody))
                 {
                     return false;
                 }

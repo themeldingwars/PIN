@@ -36,6 +36,9 @@ public sealed class DeployableEntity : BaseAptitudeEntity, IAptitudeTarget
     public uint AbilitySrcId { get; set; }
     public uint GibVisualsID { get; set; }
     public float Scale { get; set; }
+    public byte Level { get; private set; }
+    public byte ScalingLevel { get; private set; }
+    public float TurretDamageMultiplier { get; set; } = 1f;
     public int MaxHealth { get; private set; }
     public int CurrentHealth { get; private set; }
     public bool IsDead { get; private set; }
@@ -168,6 +171,14 @@ public sealed class DeployableEntity : BaseAptitudeEntity, IAptitudeTarget
         Deployable_ObserverView.MaxHealthProp = MaxHealth;
     }
 
+    public void SetLevel(byte level, byte scalingLevel)
+    {
+        Level = level;
+        ScalingLevel = scalingLevel;
+        Deployable_ObserverView.LevelProp = level;
+        Deployable_ObserverView.ScalingLevelProp = scalingLevel;
+    }
+
     public void SetCurrentHealth(int newValue)
     {
         CurrentHealth = Math.Min(Math.Max(0, newValue), MaxHealth);
@@ -249,8 +260,8 @@ public sealed class DeployableEntity : BaseAptitudeEntity, IAptitudeTarget
             ConstructedTimeProp = ConstructedTime,
             CurrentHealthPctProp = 100,
             MaxHealthProp = MaxHealth,
-            LevelProp = 0,
-            ScalingLevelProp = 0,
+            LevelProp = Level,
+            ScalingLevelProp = ScalingLevel,
             GibVisualsIDProp = GibVisualsID,
             HostilityInfoProp = HostilityInfo,
             AttachedToProp = new EntityId { Backing = 0 },

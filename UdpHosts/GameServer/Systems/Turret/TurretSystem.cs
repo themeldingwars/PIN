@@ -6,6 +6,7 @@ using AeroMessages.GSS.Turret.Event;
 using GameServer.Entities.Character;
 using GameServer.Entities.Deployable;
 using GameServer.Entities.Turret;
+using GameServer.Enums;
 using GameServer.Physics;
 using GameServer.StaticDB;
 using GameServer.StaticDB.Records.dbitems;
@@ -91,6 +92,18 @@ public sealed class TurretSystem
 
             TickTurret(turret, dt);
         }
+    }
+
+    public void FirePlayerShot(TurretEntity turret, CharacterEntity gunner, uint time, Vector3 aim)
+    {
+        var profile = ResolveProfile(turret.Type);
+        if (profile == null || aim.LengthSquared() <= 0f)
+        {
+            return;
+        }
+
+        var rounds = (byte)Math.Max(1, (int)profile.Weapon.RoundsPerBurst);
+        FireRounds(turret, gunner, profile, MuzzlePosition(turret, profile), aim, rounds, time);
     }
 
     private static Vector3 MuzzlePosition(TurretEntity turret, TurretWeaponProfile profile)
@@ -317,16 +330,26 @@ public sealed class TurretSystem
 
     private void FireBurst(TurretEntity turret, TurretGunnerState state, TurretWeaponProfile profile, Vector3 origin, Vector3 aim, byte rounds)
     {
-        var gunner = turret.NpcGunner;
-        var weapon = profile.Weapon;
-        var ammo = profile.Ammo;
         var time = _shard.CurrentTime;
 
         // The ObserverView burst pair is the client's "this turret started shooting" signal, mirroring the CombatView
         // stamp WeaponSim writes for an NPC character.
         turret.SetFireBurst(time);
-        turret.SetFireEnd(time + Math.Max(1u, weapon.MsBurstDuration));
+        turret.SetFireEnd(time + Math.Max(1u, profile.Weapon.MsBurstDuration));
+        FireRounds(turret, turret.NpcGunner, profile, origin, aim, rounds, time);
 
+        _logger.Debug(
+            "Turret {Turret} fired {Rounds} round(s) at {Target} (dist {Distance})",
+            turret.EntityId,
+            rounds,
+            state.Target?.EntityId,
+            Vector3.Distance(origin, state.Target?.Position ?? origin));
+    }
+
+    private void FireRounds(TurretEntity turret, CharacterEntity gunner, TurretWeaponProfile profile, Vector3 origin, Vector3 aim, byte rounds, uint time)
+    {
+        var weapon = profile.Weapon;
+        var ammo = profile.Ammo;
         var aimForward = Vector3.Normalize(aim);
         var aimRight = Vector3.Normalize(Vector3.Cross(aimForward, Vector3.UnitZ));
         var aimUp = Vector3.Normalize(Vector3.Cross(aimRight, aimForward));
@@ -339,6 +362,7 @@ public sealed class TurretSystem
             HaveShooterVelocity = 0,
         });
 
+        var damage = RoundDamage(turret, gunner, profile);
         for (byte round = 0; round < rounds; round++)
         {
             PRNG.PRNG.Spread(time, 0, round, aimForward, aimRight, aimUp, weapon.StartingSpread, Vector3.Zero, 0, out var direction);
@@ -353,15 +377,24 @@ public sealed class TurretSystem
                 ammo.ProjectileSpeed,
                 ammo.ImpactRadius,
                 ammo.MaxRadius,
-                weapon.DamagePerRound);
+                damage,
+                fireTime: time,
+                headshotMult: weapon.HeadshotMult,
+                ignoreEntityId: turret.Parent.EntityId);
+        }
+    }
+
+    private static int RoundDamage(TurretEntity turret, CharacterEntity gunner, TurretWeaponProfile profile)
+    {
+        var deployable = turret.Parent as DeployableEntity;
+        var multiplier = deployable?.TurretDamageMultiplier ?? 1f;
+        var level = deployable is { Level: > 0 } ? deployable.Level : gunner?.EffectiveLevel ?? 0;
+        if (level == 0 || SDBInterface.GetMonsterScaling(level) is not { } scaling)
+        {
+            return (int)MathF.Round(profile.Weapon.DamagePerRound * multiplier);
         }
 
-        _logger.Debug(
-            "Turret {Turret} fired {Rounds} round(s) at {Target} (dist {Distance})",
-            turret.EntityId,
-            rounds,
-            state.Target?.EntityId,
-            Vector3.Distance(origin, state.Target?.Position ?? origin));
+        return (int)MathF.Round(scaling.Damage * profile.CreatureDamageModifier * multiplier);
     }
 
     private CharacterEntity FindTarget(TurretEntity turret, Vector3 muzzle, float range)
@@ -438,6 +471,7 @@ public sealed class TurretSystem
             MuzzleY = row.PhysicalOrigin.y,
             MuzzleZ = row.PhysicalOrigin.z,
             ClipSize = info.Main.BaseClipSize > 0 ? info.Main.BaseClipSize : (ushort)Math.Max(1, (int)info.Main.MaxAmmo),
+            CreatureDamageModifier = SDBInterface.GetItemAttributeRange(row.WeaponId).TryGetValue((ushort)ItemAttributeId.CreatureWeaponDamageModifier, out var modifier) ? modifier.Base : 1f,
         };
 
         _profiles[turretTypeId] = profile;
@@ -475,6 +509,7 @@ public sealed class TurretSystem
         public float MuzzleY;
         public float MuzzleZ;
         public ushort ClipSize;
+        public float CreatureDamageModifier;
     }
 
     private sealed class TurretGunnerState

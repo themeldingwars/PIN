@@ -22,6 +22,7 @@ using GameServer.Systems.Population;
 using GameServer.Systems.Progression;
 using GameServer.Systems.ProjectileSim;
 using GameServer.Systems.SystemEvents;
+using GameServer.Systems.Turret;
 using GameServer.Systems.WeaponSim;
 using Serilog;
 using Shared.Content.Spawns;
@@ -51,6 +52,7 @@ public interface IShard : IPacketSender
     PopulationDirector Population { get; }
     AbilitySystem Abilities { get; }
     ProjectileSim ProjectileSim { get; }
+    TurretSystem TurretSim { get; }
     WeaponSim WeaponSim { get; }
     ChatService Chat { get; }
     AdminService Admin { get; }

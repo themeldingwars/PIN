@@ -9,6 +9,7 @@ namespace GameServer.Systems.ProjectileSim;
 public struct ActiveProjectile
 {
     public ulong EntityId;
+    public ulong IgnoreEntityId;
     public uint TraceId;
     public AmmoFlags.SimulationMode Type;
     public Ammo Ammo;

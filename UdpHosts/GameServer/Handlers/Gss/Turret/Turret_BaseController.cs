@@ -60,6 +60,15 @@ public static class Turret_BaseController
     [MessageID(GssTurretCommand.FireWeaponProjectile)]
     public static void FireWeaponProjectile(NetworkClient client, IShard shard, IPlayer player, ulong entityId, GamePacket packet)
     {
-        // TODO: implement - unpack FireWeaponProjectile and route the turret's shot through the WeaponSim.
+        var fire = packet.Unpack<FireWeaponProjectile>();
+        if (!shard.Entities.TryGetValue(entityId & 0xffffffffffffff00, out var entity)
+            || entity is not TurretEntity turret
+            || turret.ControllingPlayer != player
+            || player.CharacterEntity is not { } gunner)
+        {
+            return;
+        }
+
+        shard.TurretSim.FirePlayerShot(turret, gunner, fire.Time, fire.Aim);
     }
 }

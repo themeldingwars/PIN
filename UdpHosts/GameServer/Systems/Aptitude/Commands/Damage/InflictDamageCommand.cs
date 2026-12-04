@@ -68,7 +68,7 @@ public class InflictDamageCommand : Command, ICommand
         }
 
         // TODO: Frominitiatorpos
-        Vector3 sourcePosition = QueryPose.LiveBodyPosition(context);
+        Vector3 sourcePosition = context.InitTime == context.CurrentTime ? context.InitBodyPosition : QueryPose.LiveBodyPosition(context);
 
         foreach (IAptitudeTarget target in context.Targets)
         {
@@ -78,7 +78,7 @@ public class InflictDamageCommand : Command, ICommand
                 continue;
             }
 
-            float distance = Vector3.Distance(sourcePosition, entity.Position);
+            float distance = Vector3.Distance(sourcePosition, entity.EntityId == context.HitEntityId ? context.InitBodyPosition : entity.Position);
             int damage = TaperByDistance(amount, distance, pointblankRange, splashRange);
             if (damage <= 0)
             {
