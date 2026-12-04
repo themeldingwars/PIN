@@ -257,8 +257,8 @@ public class Factory
             //     return new RequireLineOfSightCommand(SDBInterface.GetRequireLineOfSightCommandDef(commandId));
             // case CommandType.CopyInitiationPosition:
             //     return new CopyInitiationPositionCommand(SDBInterface.GetCopyInitiationPositionCommandDef(commandId));
-            // case CommandType.RequireLevel:
-            //     return new RequireLevelCommand(SDBInterface.GetRequireLevelCommandDef(commandId));
+            case CommandType.RequireLevel:
+                return new RequireLevelCommand(SDBInterface.GetRequireLevelCommandDef(commandId));
             case CommandType.RequireJumped:
                 return new RequireJumpedCommand(SDBInterface.GetRequireJumpedCommandDef(commandId));
             // case CommandType.RequireProjectileSlope:
@@ -307,8 +307,8 @@ public class Factory
                 return new ModifyPermissionCommand(CustomDBInterface.GetModifyPermissionCommandDef(commandId));
             case CommandType.RequirePermission:
                 return new RequirePermissionCommand(SDBInterface.GetRequirePermissionCommandDef(commandId));
-            // case CommandType.TargetPassengers:
-            //     return new TargetPassengersCommand(SDBInterface.GetTargetPassengersCommandDef(commandId));
+            case CommandType.TargetPassengers:
+                return new TargetPassengersCommand(SDBInterface.GetTargetPassengersCommandDef(commandId));
             // case CommandType.TargetSquadmates:
             //     return new TargetSquadmatesCommand(SDBInterface.GetTargetSquadmatesCommandDef(commandId));
             // case CommandType.SlotAbility:
@@ -704,10 +704,10 @@ public class Factory
             //     return new RemoveClientStatusEffectCommand(SDBInterface.GetRemoveClientStatusEffectCommandDef(commandId));
             // case CommandType.RequireItemDurability:
             //     return new RequireItemDurabilityCommand(SDBInterface.GetRequireItemDurabilityCommandDef(commandId));
-            // case CommandType.RequireEliteLevel:
-            //     return new RequireEliteLevelCommand(SDBInterface.GetRequireEliteLevelCommandDef(commandId));
-            // case CommandType.RequireCAISState:
-            //     return new RequireCAISStateCommand(SDBInterface.GetRequireCAISStateCommandDef(commandId));
+            case CommandType.RequireEliteLevel:
+                return new RequireEliteLevelCommand(SDBInterface.GetRequireEliteLevelCommandDef(commandId));
+            case CommandType.RequireCAISState:
+                return new RequireCAISStateCommand(SDBInterface.GetRequireCAISStateCommandDef(commandId));
             // case CommandType.InflictHitFeedback:
             //     return new InflictHitFeedbackCommand(CustomDBInterface.GetInflictHitFeedbackCommandDef(commandId));
             // case CommandType.RepositionClones:

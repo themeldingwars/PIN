@@ -27,7 +27,7 @@ public class RequireCAISStateCommand : Command, ICommand
             return;
         }
 
-        var state = character.Character_BaseController.CAISStatusProp.State;
+        var state = character.Character_BaseController?.CAISStatusProp.State ?? CAISStatusData.CAISState.None;
 
         if (Params.None == 1)
         {

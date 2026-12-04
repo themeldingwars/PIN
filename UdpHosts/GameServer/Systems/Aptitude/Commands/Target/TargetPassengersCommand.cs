@@ -1,4 +1,5 @@
-﻿using GameServer.Entities.Character;
+﻿using System.Collections.Generic;
+using System.Linq;
 using GameServer.Entities.Vehicle;
 using GameServer.StaticDB.Records.aptfs;
 
@@ -16,57 +17,47 @@ public class TargetPassengersCommand : Command, ICommand
 
     public override void Execute(Context context, ref CommandResult result)
     {
-        if (context.Self is not VehicleEntity vehicle)
-        {
-            Logger.Warning("{Command} {CommandId} fails because self is not a Vehicle. If this is happening, we should investigate why.", nameof(TargetPassengersCommand), Params.Id);
+        var occupants = new List<IAptitudeTarget>();
 
-            result.SetFail();
-            return;
+        if (context.Self is VehicleEntity vehicle)
+        {
+            foreach (var seat in vehicle.Occupants.Values)
+            {
+                if (seat.Occupant is IAptitudeTarget occupant && !occupants.Any(o => o.EntityId == occupant.EntityId))
+                {
+                    occupants.Add(occupant);
+                }
+            }
         }
 
-        context.FormerTargets = new AptitudeTargets(context.Targets);
-
-        var targets = new AptitudeTargets();
-
-        if (Params.Filter == 1)
+        if (Params.Filter != 0)
         {
+            var current = context.Targets;
             context.Targets = new AptitudeTargets();
 
-            foreach (var target in context.FormerTargets)
+            foreach (var occupant in occupants)
             {
-                if (target is not CharacterEntity character)
+                if (current.Any(t => t.EntityId == occupant.EntityId))
                 {
-                    continue;
+                    context.Targets.Push(occupant);
                 }
-
-                if (character.AttachedToEntity != vehicle
-                    || vehicle.ControllingPlayer == character.Player)
-                {
-                    continue;
-                }
-
-                targets.Push(target);
             }
         }
         else
         {
-            foreach (var occupant in vehicle.Occupants.Values)
+            foreach (var occupant in occupants)
             {
-                if (occupant.Occupant != vehicle.ControllingPlayer.CharacterEntity)
-                {
-                    context.Targets.Push((IAptitudeTarget)occupant.Occupant);
-                }
+                context.Targets.Push(occupant);
             }
         }
 
-        if (Params.FailNone == 1 && context.Targets.Count == 0)
+        if (Params.FailNone != 0 && context.Targets.Count == 0)
         {
             result.SetFail();
             return;
         }
 
         result.SetPass();
-        return;
     }
 
     public override void Reset(Context context)

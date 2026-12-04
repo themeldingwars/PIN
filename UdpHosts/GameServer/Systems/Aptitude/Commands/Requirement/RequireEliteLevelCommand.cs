@@ -22,7 +22,7 @@ public class RequireEliteLevelCommand : Command, ICommand
 
         if (target is CharacterEntity character)
         {
-            cmdResult = character.Character_BaseController.EliteLevelProp >= Params.Level;
+            cmdResult = character.EliteLevel >= Params.Level;
         }
         else
         {
