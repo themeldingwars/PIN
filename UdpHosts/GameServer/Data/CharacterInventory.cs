@@ -27,6 +27,9 @@ public readonly record struct InventoryModule(uint SlotIndex, uint ModuleSdbId);
 public class CharacterInventory
 {
     public const uint PveConfigId = 0;
+    public const byte FirstPlayerModuleSlot = 3;
+    private const uint CreditsSdbId = 30101;
+    private const uint UnslotCreditsPerItemLevel = 25;
     public const uint PvpConfigId = 1;
 
     private static readonly ILogger _logger = Log.ForContext<CharacterEntity>();
@@ -121,7 +124,7 @@ public class CharacterInventory
                 Unk5 = 0,
                 Attributes = [],
                 Quality = 0,
-                Modules = [.. modules.Select(m => m.ModuleSdbId)],
+                Modules = ModuleArray(remote.SdbId, modules),
             };
 
             _itemModules[remote.Guid] = modules;
@@ -302,6 +305,141 @@ public class CharacterInventory
         refData.PerksPvE = [.. pveConfig.Perks ?? []];
 
         return refData;
+    }
+
+    public bool SlotModules(ulong guid, IReadOnlyList<(uint ModuleSdbId, byte SlotIndex)> requested, out List<InventoryModule> slotted)
+    {
+        slotted = [];
+        if (!_items.TryGetValue(guid, out var item) || requested.Count == 0)
+        {
+            _logger.Warning("SlotModules: item {ItemGuid:X16} not found or nothing requested", guid);
+            return false;
+        }
+
+        var slotIndexes = SDBInterface.GetItemModuleSlots(item.SdbId).Select(slot => (byte)(FirstPlayerModuleSlot + slot.SlotIndex)).ToHashSet();
+        var modules = _itemModules.GetValueOrDefault(guid, []).ToList();
+        foreach (var (moduleSdbId, slotIndex) in requested)
+        {
+            if (!slotIndexes.Contains(slotIndex) || modules.Any(module => module.SlotIndex == slotIndex && module.ModuleSdbId != 0))
+            {
+                _logger.Warning("SlotModules: item {ItemGuid:X16} ({SdbId}) has no free module slot {SlotIndex}", guid, item.SdbId, slotIndex);
+                return false;
+            }
+
+            if (SDBInterface.GetItemModule(moduleSdbId) is not { IsPlayerUsable: 1 })
+            {
+                _logger.Warning("SlotModules: {ModuleSdbId} is not a slottable module", moduleSdbId);
+                return false;
+            }
+        }
+
+        foreach (var group in requested.GroupBy(entry => entry.ModuleSdbId))
+        {
+            if (GetResourceQuantity(group.Key) < group.Count())
+            {
+                _logger.Warning("SlotModules: not enough of module {ModuleSdbId} ({Have} < {Need})", group.Key, GetResourceQuantity(group.Key), group.Count());
+                return false;
+            }
+        }
+
+        foreach (var (moduleSdbId, slotIndex) in requested)
+        {
+            ConsumeResource(moduleSdbId, 1);
+            modules.RemoveAll(module => module.SlotIndex == slotIndex);
+            var module = new InventoryModule(slotIndex, moduleSdbId);
+            modules.Add(module);
+            slotted.Add(module);
+        }
+
+        SetItemModules(guid, item, modules);
+        return true;
+    }
+
+    public bool UnslotAllModules(ulong guid, out uint cost)
+    {
+        cost = 0;
+        if (!_items.TryGetValue(guid, out var item))
+        {
+            _logger.Warning("UnslotAllModules: item {ItemGuid:X16} not found", guid);
+            return false;
+        }
+
+        var modules = _itemModules.GetValueOrDefault(guid, []);
+        var removed = modules.Where(module => module.SlotIndex >= FirstPlayerModuleSlot && module.ModuleSdbId != 0).ToList();
+        if (removed.Count == 0)
+        {
+            return true;
+        }
+
+        var ranks = removed.Sum(module => SDBInterface.GetTier(SDBInterface.GetRootItem(module.ModuleSdbId)?.TierId ?? 0)?.Tier ?? 0);
+        cost = (uint)(ranks * (SDBInterface.GetRootItem(item.SdbId)?.Level ?? 0) * UnslotCreditsPerItemLevel);
+        if (cost > 0 && !ConsumeResource(CreditsSdbId, cost))
+        {
+            _logger.Information("UnslotAllModules: item {ItemGuid:X16} costs {Cost} credits, which the player doesn't have", guid, cost);
+            return false;
+        }
+
+        foreach (var module in removed)
+        {
+            AddResource(module.ModuleSdbId, 1);
+        }
+
+        SetItemModules(guid, item, [.. modules.Where(module => !removed.Contains(module))]);
+        return true;
+    }
+
+    public bool RefreshEquippedModules(ulong guid)
+    {
+        if (_character?.CurrentLoadout == null || !_items.TryGetValue(guid, out var item) || !_loadouts.TryGetValue(_character.SelectedLoadout, out var loadout))
+        {
+            return false;
+        }
+
+        var configIndex = GetLoadoutConfigIndex(loadout, PveConfigId);
+        if (configIndex < 0)
+        {
+            return false;
+        }
+
+        var changed = false;
+        foreach (var entry in loadout.LoadoutConfigs[configIndex].Items.Where(entry => entry.ItemGUID == guid))
+        {
+            _character.CurrentLoadout.SetSlot((LoadoutSlotType)entry.SlotIndex, item.SdbId, GetItemModuleIds(guid));
+            changed = true;
+        }
+
+        return changed;
+    }
+
+    private void SetItemModules(ulong guid, Item item, List<InventoryModule> modules)
+    {
+        _itemModules[guid] = modules;
+        item.Modules = ModuleArray(item.SdbId, modules);
+        _items[guid] = item;
+        SendItemUpdate(guid);
+        PersistItem(guid);
+    }
+
+    private static uint[] ModuleArray(uint itemSdbId, IReadOnlyCollection<InventoryModule> modules)
+    {
+        if (modules.Count == 0)
+        {
+            return [];
+        }
+
+        var length = (int)modules.Max(module => module.SlotIndex) + 1;
+        if (modules.Any(module => module.SlotIndex >= FirstPlayerModuleSlot))
+        {
+            length = Math.Max(length, FirstPlayerModuleSlot + SDBInterface.GetItemModuleSlots(itemSdbId).Count);
+        }
+
+        var array = new uint[length];
+        foreach (var module in modules)
+        {
+            array[module.SlotIndex] = module.ModuleSdbId;
+        }
+
+        return array;
     }
 
     public uint[] GetItemModuleIds(ulong guid)

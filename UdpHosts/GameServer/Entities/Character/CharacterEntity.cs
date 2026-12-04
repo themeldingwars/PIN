@@ -2194,6 +2194,36 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         return true;
     }
 
+    public bool SlotItemModules(ulong guid, IReadOnlyList<(uint ModuleSdbId, byte SlotIndex)> modules, out List<InventoryModule> slotted)
+    {
+        if (!Player.Inventory.SlotModules(guid, modules, out slotted))
+        {
+            return false;
+        }
+
+        if (Player.Inventory.RefreshEquippedModules(guid))
+        {
+            ApplyLoadout(CurrentLoadout);
+        }
+
+        return true;
+    }
+
+    public bool UnslotAllItemModules(ulong guid, out uint cost)
+    {
+        if (!Player.Inventory.UnslotAllModules(guid, out cost))
+        {
+            return false;
+        }
+
+        if (Player.Inventory.RefreshEquippedModules(guid))
+        {
+            ApplyLoadout(CurrentLoadout);
+        }
+
+        return true;
+    }
+
     public bool EquipVisualBySdbId(int loadoutId, LoadoutVisualType visualSlot, LoadoutSlotType slot, uint sdbId, uint configId)
     {
         if (!Player.Inventory.EquipVisualBySdbId(loadoutId, visualSlot, slot, sdbId, configId))

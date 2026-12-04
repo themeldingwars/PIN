@@ -581,6 +581,41 @@ public static class Character_BaseController
         shard.Chat.CharacterPerformTextChat(client, character, query);
     }
 
+    [MessageID(GssCharacterCommand.SlotModuleRequest)]
+    public static void SlotModuleRequest(NetworkClient client, IShard shard, IPlayer player, ulong entityId, GamePacket packet)
+    {
+        var request = packet.Unpack<SlotModuleRequest>();
+        var requested = (request.Modules ?? []).Select(module => (module.SdbId, module.SlotIdx)).ToList();
+        var success = player.CharacterEntity.SlotItemModules(request.ItemGUID, requested, out var slotted);
+        _logger.Information(
+            "SlotModule of {CharacterId:X}: item {ItemGuid:X16} modules {Modules} {Result}",
+            player.CharacterId,
+            request.ItemGUID,
+            string.Join(", ", requested.Select(module => $"{module.SdbId}@{module.SlotIdx}")),
+            success ? "slotted" : "refused");
+
+        client.NetChannels[ChannelType.ReliableGss].SendMessage(
+            new SlotModuleResponse
+            {
+                ItemGUID = request.ItemGUID,
+                Slotted = [.. slotted.Select(module => new SlotModuleResponseData { ModuleSdbId = module.ModuleSdbId, SlotIndex = (byte)module.SlotIndex })],
+                Success = (sbyte)(success ? 1 : 0),
+            },
+            entityId);
+    }
+
+    [MessageID(GssCharacterCommand.UnslotAllModulesRequest)]
+    public static void UnslotAllModulesRequest(NetworkClient client, IShard shard, IPlayer player, ulong entityId, GamePacket packet)
+    {
+        var request = packet.Unpack<UnslotAllModulesRequest>();
+        var success = player.CharacterEntity.UnslotAllItemModules(request.ItemGUID, out var cost);
+        _logger.Information("UnslotAllModules of {CharacterId:X}: item {ItemGuid:X16} for {Cost} credits {Result}", player.CharacterId, request.ItemGUID, cost, success ? "unslotted" : "refused");
+
+        client.NetChannels[ChannelType.ReliableGss].SendMessage(
+            new UnslotAllModulesResponse { ItemGUID = request.ItemGUID, Success = (sbyte)(success ? 1 : 0) },
+            entityId);
+    }
+
     [MessageID(GssCharacterCommand.SlotGearRequest)]
     public static void SlotGearRequest(NetworkClient client, IShard shard, IPlayer player, ulong entityId, GamePacket packet)
     {

@@ -88,6 +88,8 @@ public class SDBInterface
     private static Dictionary<uint, WeaponTemplates> _weaponTemplates;
     private static Dictionary<uint, WeaponTemplateModifiers> _weaponTemplateModifiers;
     private static Dictionary<uint, List<WeaponSlot>> _weaponSlot;
+    private static Dictionary<uint, List<ItemModuleSlots>> _itemModuleSlots;
+    private static Dictionary<uint, TierRecord> _tier;
     private static Dictionary<uint, WeaponScope> _weaponScope;
     private static Dictionary<uint, WeaponUnderbarrel> _weaponUnderbarrel;
     private static Dictionary<uint, Ammo> _ammo;
@@ -385,6 +387,8 @@ public class SDBInterface
         _weaponTemplates = loader.LoadWeaponTemplates();
         _weaponTemplateModifiers = loader.LoadWeaponTemplateModifiers();
         _weaponSlot = loader.LoadWeaponSlot();
+        _itemModuleSlots = loader.LoadItemModuleSlots();
+        _tier = loader.LoadTier();
         _weaponScope = loader.LoadWeaponScope();
         _weaponUnderbarrel = loader.LoadWeaponUnderbarrel();
         _ammo = loader.LoadAmmo();
@@ -702,6 +706,8 @@ public class SDBInterface
     public static WeaponTemplates GetWeaponTemplate(uint id) => _weaponTemplates.GetValueOrDefault(id);
     public static WeaponTemplateModifiers GetWeaponTemplateModifiers(uint id) => _weaponTemplateModifiers.GetValueOrDefault(id);
     public static List<WeaponSlot> GetWeaponSlots(uint weaponId) => _weaponSlot.GetValueOrDefault(weaponId);
+    public static List<ItemModuleSlots> GetItemModuleSlots(uint itemId) => _itemModuleSlots.GetValueOrDefault(itemId) ?? [];
+    public static TierRecord GetTier(uint id) => _tier.GetValueOrDefault(id);
     public static WeaponScope GetWeaponScope(uint id) => _weaponScope.GetValueOrDefault(id);
     public static WeaponUnderbarrel GetWeaponUnderbarrel(uint id) => _weaponUnderbarrel.GetValueOrDefault(id);
     public static Ammo GetAmmo(uint id) => _ammo.GetValueOrDefault(id);

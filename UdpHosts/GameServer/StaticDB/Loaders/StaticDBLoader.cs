@@ -1562,6 +1562,19 @@ public class StaticDBLoader : ISDBLoader
             .ToDictionary(row => row.WeaponId);
     }
 
+    public Dictionary<uint, List<ItemModuleSlots>> LoadItemModuleSlots()
+    {
+        return LoadStaticDB<ItemModuleSlots>("dbitems::ItemModuleSlots")
+            .GroupBy(row => row.ItemId)
+            .ToDictionary(g => g.Key, g => g.OrderBy(row => row.SlotIndex).ToList());
+    }
+
+    public Dictionary<uint, TierRecord> LoadTier()
+    {
+        return LoadStaticDB<TierRecord>("dbitems::Tier")
+            .ToDictionary(row => row.Id);
+    }
+
     public Dictionary<uint, List<WeaponSlot>> LoadWeaponSlot()
     {
         return LoadStaticDB<WeaponSlot>("dbitems::WeaponSlot")

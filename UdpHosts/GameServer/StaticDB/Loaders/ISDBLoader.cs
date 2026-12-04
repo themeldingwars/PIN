@@ -78,6 +78,8 @@ public interface ISDBLoader
     Dictionary<uint, WeaponTemplates> LoadWeaponTemplates();
     Dictionary<uint, WeaponTemplateModifiers> LoadWeaponTemplateModifiers();
     Dictionary<uint, List<WeaponSlot>> LoadWeaponSlot();
+    Dictionary<uint, List<ItemModuleSlots>> LoadItemModuleSlots();
+    Dictionary<uint, TierRecord> LoadTier();
     Dictionary<uint, WeaponScope> LoadWeaponScope();
     Dictionary<uint, WeaponUnderbarrel> LoadWeaponUnderbarrel();
     Dictionary<uint, Ammo> LoadAmmo();
