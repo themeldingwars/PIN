@@ -67,9 +67,54 @@ public class TagfileLoader
         }
     }
 
+    public List<(StaticDescription[] Statics, uint Material)> ProcessRagdollBodies(byte[] hkxBytes)
+    {
+        var bodies = new List<(StaticDescription[] Statics, uint Material)>();
+        try
+        {
+            var parser = new TagfileDictionaryParser();
+            var tagfileObjects = TagfileObjectConverter.Convert(parser.ParseAsync(hkxBytes).Result, out _);
+            var asset = new TagfileAsset { VertBlocks = [], IndiceBlocks = [], TagfileObjects = tagfileObjects };
+            var layer = asset as ITagfileExternalStorage;
+            foreach (var ragdoll in tagfileObjects.Values.OfType<HkaRagdollInstance>())
+            {
+                foreach (var bodyId in ragdoll.RigidBodies)
+                {
+                    if (layer.GetTagfileObject(bodyId) is HkpRigidBody body)
+                    {
+                        bodies.Add((ProcessContainer(body, ref layer), ShapeMaterial(layer.GetTagfileObject(body.Collidable.Shape), ref layer)));
+                    }
+                }
+            }
+        }
+        catch (Exception e)
+        {
+            _logger.Error("ProcessRagdollBodies Failed {exceptionMessage} ({exceptionType})", e.Message, e.GetType().Name);
+        }
+
+        return bodies;
+    }
+
     public StaticDescription[] ProcessObject(BaseTagfileObject obj, ref ITagfileExternalStorage layer)
     {
         return ProcessTagObject(obj, ref layer);
+    }
+
+    private static uint ShapeMaterial(BaseTagfileObject? shape, ref ITagfileExternalStorage layer)
+    {
+        return shape switch
+        {
+            HkpConvexTranslateShapeObject translate => translate.UserData != 0 ? translate.UserData : ShapeMaterial(layer.GetTagfileObject(translate.ChildShape), ref layer),
+            HkpTransformShapeObject transform => transform.UserData != 0 ? transform.UserData : ShapeMaterial(layer.GetTagfileObject(transform.ChildShape), ref layer),
+            HkpConvexTransformShapeObject transform => transform.UserData != 0 ? transform.UserData : ShapeMaterial(layer.GetTagfileObject(transform.ChildShape), ref layer),
+            HkpBoxShapeObject box => box.UserData,
+            HkpSphereShapeObject sphere => sphere.UserData,
+            HkpCapsuleShapeObject capsule => capsule.UserData,
+            HkpCylinderShapeObject cylinder => cylinder.UserData,
+            HkpConvexVerticesShapeObject vertices => vertices.UserData,
+            HkpListShapeObject list => list.UserData,
+            _ => 0,
+        };
     }
 
     private StaticDescription[] ProcessTagObject(BaseTagfileObject? obj, ref ITagfileExternalStorage layer)

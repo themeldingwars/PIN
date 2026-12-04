@@ -7,4 +7,5 @@ public readonly record struct DamageInfo(
     int DamageAmount,
     byte DamageType,
     bool Crit,
-    DamageOrigin Origin = DamageOrigin.Weapon);
+    DamageOrigin Origin = DamageOrigin.Weapon,
+    uint HitMaterial = 0);

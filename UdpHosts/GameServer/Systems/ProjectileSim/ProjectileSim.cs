@@ -18,12 +18,14 @@ namespace GameServer.Systems.ProjectileSim;
 public class ProjectileSim
 {
     private const float ThinRadius = 0.1f;
+    private const uint _reportedHitRetentionMs = 3000;
     private const uint _maxCatchUpMs = 1000;
 
     private readonly Shard _shard;
     private readonly Serilog.ILogger _logger;
     private readonly DebugProjectileHitCallbacks? _debugCallbacks;
     private readonly ConcurrentDictionary<(ulong EntityId, uint TraceId), ActiveProjectile> _activeProjectiles;
+    private readonly ConcurrentDictionary<(ulong ShooterId, ushort TraceRef, ushort FireShort), (uint Material, uint ReceivedAt)> _reportedHits = new();
 
     public ProjectileSim(Shard shard, DebugProjectileHitCallbacks? debugCallbacks = null)
     {
@@ -68,6 +70,7 @@ public class ProjectileSim
             CurrentPosition = origin,
             PreviousPosition = origin,
             StartTime = startTime,
+            FireTime = fireTime ?? startTime,
             LifetimeMs = lifetimeMs,
             Range = range,
             BouncesRemaining = ammo.MaxBounces,
@@ -96,8 +99,14 @@ public class ProjectileSim
         SendDebugSpawn(entity, trace, origin, direction, projectileSpeed);
     }
 
+    public void OnReportedHit(ulong shooterId, ushort traceRef, ushort fireShort, uint material)
+    {
+        _reportedHits[(shooterId, traceRef, fireShort)] = (material, _shard.CurrentTime);
+    }
+
     public void Tick(double deltaTime, ulong currentTime, CancellationToken ct)
     {
+        PruneReportedHits((uint)currentTime);
         var keys = _activeProjectiles.Keys.ToArray();
 
         foreach (var key in keys)
@@ -200,11 +209,18 @@ public class ProjectileSim
                             SendProjectileHitReported(shooter, projectile.TraceId, (uint)currentTime);
                         }
 
-                        _shard.Physics.HandleProjectileImpact(source, projectile.TraceId, hit, projectile.ImpactRadius, projectile.Damage, projectile.DamageType, projectile.IsAbilityProjectile, dealDamage: projectile.Ammo.AbilityId == 0, headshotMult: projectile.HeadshotMult);
+                        var reportedMaterial = TakeReportedMaterial(projectile);
+                        _shard.Physics.HandleProjectileImpact(source, projectile.TraceId, hit, projectile.ImpactRadius, projectile.Damage, projectile.DamageType, projectile.IsAbilityProjectile, dealDamage: projectile.Ammo.AbilityId == 0, headshotMult: projectile.HeadshotMult, reportedMaterial: reportedMaterial);
 
                         if (projectile.Ammo.AbilityId != 0)
                         {
-                            ActivateProjectileAbility(source, projectile, ProjectileHitReason.Impact, projectile.Ammo.AbilityId, (uint)currentTime, TargetsFor(hit.HitEntityId), hit.HitPosition, _shard.Physics.IsCriticalHit(hit));
+                            var (hitMaterial, critical) = _shard.Physics.ResolveHitShape(hit, reportedMaterial);
+                            if (_shard.Entities.TryGetValue(hit.HitEntityId, out var hitEntity) && hitEntity is CharacterEntity armored && armored.HasIntactArmor(hitMaterial))
+                            {
+                                critical = false;
+                            }
+
+                            ActivateProjectileAbility(source, projectile, ProjectileHitReason.Impact, projectile.Ammo.AbilityId, (uint)currentTime, TargetsFor(hit.HitEntityId), hit.HitPosition, critical, hitMaterial, hit.HitEntityId);
                         }
                     }
                 }
@@ -294,6 +310,22 @@ public class ProjectileSim
         }
 
         return proj.Direction.LengthSquared() > 1e-8f ? Vector3.Normalize(proj.Direction) : -Vector3.UnitZ;
+    }
+
+    private uint TakeReportedMaterial(ActiveProjectile projectile)
+    {
+        return _reportedHits.TryRemove((projectile.EntityId, (ushort)projectile.TraceId, (ushort)projectile.FireTime), out var report) ? report.Material : 0;
+    }
+
+    private void PruneReportedHits(uint now)
+    {
+        foreach (var (key, report) in _reportedHits)
+        {
+            if (unchecked(now - report.ReceivedAt) > _reportedHitRetentionMs)
+            {
+                _reportedHits.TryRemove(key, out _);
+            }
+        }
     }
 
     private uint GetStartTime(uint? fireTime)
@@ -470,7 +502,7 @@ public class ProjectileSim
         _shard.Physics.HandleProjectileImpact(source, proj.TraceId, hit, splashRadius, proj.Damage, proj.DamageType, proj.IsAbilityProjectile, headshotMult: proj.HeadshotMult);
     }
 
-    private void ActivateProjectileAbility(CharacterEntity source, ActiveProjectile proj, ProjectileHitReason reason, uint abilityId, uint time, AptitudeTargets targets, Vector3 position, bool critical = false)
+    private void ActivateProjectileAbility(CharacterEntity source, ActiveProjectile proj, ProjectileHitReason reason, uint abilityId, uint time, AptitudeTargets targets, Vector3 position, bool critical = false, uint hitMaterial = 0, ulong hitEntityId = 0)
     {
         _logger.Debug("Projectile trace={Trace} {Reason} activating ability {AbilityId} for {Source} at {Position} with {TargetCount} targets, critical={Critical}", proj.TraceId, reason, abilityId, source, position, targets.Count, critical);
 
@@ -494,6 +526,8 @@ public class ProjectileSim
                 context.DamageType = damageType;
                 context.ScaleMultiplier = scaleMultiplier;
                 context.Critical = critical;
+                context.HitMaterial = hitMaterial;
+                context.HitEntityId = hitEntityId;
                 context.InitBodyPosition = position;
                 context.InitAimOrigin = position;
                 context.InitAimDirection = direction;

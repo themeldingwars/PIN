@@ -13,7 +13,8 @@ public readonly record struct ProjectileHitEvent(
     float DamageMod = -1f,
     bool IsAbilityProjectile = false,
     bool IsSplash = false,
-    float HeadshotMult = 1f);
+    float HeadshotMult = 1f,
+    uint HitMaterial = 0);
 
 public readonly record struct ImpactHitEvent(
     IEntity Target,
@@ -32,4 +33,5 @@ public readonly record struct InflictDamageEvent(
     DamageOrigin Origin = DamageOrigin.Ability,
     uint AbilityId = 0,
     uint CommandId = 0,
-    bool Crit = false);
+    bool Crit = false,
+    uint HitMaterial = 0);

@@ -55,7 +55,7 @@ public class CombatSim
         var damageResponse = target.DamageResponse;
         var multiplier = SDBInterface.GetDamageResponseDamageType(damageResponse, evt.DamageType) ?? 1f;
         int damageAmount = (int)(evt.DamageAmount * multiplier);
-        if (!_damage.ApplyDamage(target, damageAmount, source, new DamageInfo(damageAmount, evt.DamageType, evt.Crit, evt.Origin)))
+        if (!_damage.ApplyDamage(target, damageAmount, source, new DamageInfo(damageAmount, evt.DamageType, evt.Crit, evt.Origin, evt.HitMaterial)))
         {
             return;
         }
@@ -94,20 +94,28 @@ public class CombatSim
             return;
         }
 
+        var headShot = evt.HeadShot;
+        var crit = evt.Crit;
+        if (target is CharacterEntity armored && armored.HasIntactArmor(evt.HitMaterial))
+        {
+            headShot = false;
+            crit = false;
+        }
+
         // A projectile spawned by an ability chain is ability damage even though it arrives as an impact.
         DamageOrigin origin = evt.IsAbilityProjectile ? DamageOrigin.Ability : DamageOrigin.Weapon;
         var dmg = evt.DamageAmount;
-        if ((evt.HeadShot || evt.Crit) && evt.HeadshotMult > 0)
+        if ((headShot || crit) && evt.HeadshotMult > 0)
         {
             dmg = (int)MathF.Round(dmg * evt.HeadshotMult);
         }
 
-        if (!_damage.ApplyDamage(target, dmg, source, new DamageInfo(dmg, evt.DamageType, evt.HeadShot || evt.Crit, origin)))
+        if (!_damage.ApplyDamage(target, dmg, source, new DamageInfo(dmg, evt.DamageType, headShot || crit, origin, evt.HitMaterial)))
         {
             return;
         }
 
-        _feedback.SendHitFeedback(target, source, dmg, evt.DamageType, evt.HeadShot, evt.Crit);
+        _feedback.SendHitFeedback(target, source, dmg, evt.DamageType, headShot, crit);
         if (source is CharacterEntity sourceChar && sourceChar.IsPlayerControlled && sourceChar.Player.Preferences.DebugWeapon != 0)
         {
             _eventBus.Enqueue(new DebugChatDirectMessageEvent($"You hit {evt.ShapeName} of {target}", sourceChar.Player));

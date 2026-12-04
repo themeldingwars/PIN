@@ -47,6 +47,16 @@ public static class Turret_BaseController
         turret.SetFireEnd(fireEnd.Time);
     }
 
+    [MessageID(GssTurretCommand.ReportProjectileHit)]
+    public static void ReportProjectileHit(NetworkClient client, IShard shard, IPlayer player, ulong entityId, GamePacket packet)
+    {
+        var report = packet.Unpack<ReportProjectileHit>();
+        if (player.CharacterEntity is { } gunner)
+        {
+            shard.ProjectileSim.OnReportedHit(gunner.EntityId, report.TraceRef, report.ShortTime, report.PhysicsMaterialId);
+        }
+    }
+
     [MessageID(GssTurretCommand.FireWeaponProjectile)]
     public static void FireWeaponProjectile(NetworkClient client, IShard shard, IPlayer player, ulong entityId, GamePacket packet)
     {

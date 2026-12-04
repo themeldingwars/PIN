@@ -42,6 +42,7 @@ public partial class PhysicsEngine
     private const int _coneBaseSegments = 12;
     private const float _queryMinDistance = 1e-3f;
     private const float _sweepNudgeDistance = 1e-3f;
+    private const float _ragdollCritDepth = 0.8f;
     private const float _sweepMinimumProgression = 1e-3f;
     private const float _sweepConvergenceThreshold = 1e-4f;
     private const int _sweepMaximumIterations = 8;
@@ -608,6 +609,12 @@ public partial class PhysicsEngine
             hitResult.HitEntityId = hitHandler.HitCollidable.Mobility != CollidableMobility.Static
                 ? _bodyToEntityId.GetValueOrDefault(hitHandler.HitCollidable.BodyHandle)
                 : 0;
+
+            hitResult.SurfaceChildIndex = hitHandler.ChildIndex;
+            if (hitResult.HitEntityId != 0)
+            {
+                PreferRagdollCritChild(ref hitResult, from, direction, distance);
+            }
         }
 
         return hitResult;
@@ -633,7 +640,7 @@ public partial class PhysicsEngine
         return handler.Hit ? origin.Z - handler.T : null;
     }
 
-    public void HandleProjectileImpact(CharacterEntity source, uint trace, SegmentRaycastHit hit, float impactRadius, float damage, byte damageType, bool isAbilityProjectile = false, bool dealDamage = true, float headshotMult = 1f)
+    public void HandleProjectileImpact(CharacterEntity source, uint trace, SegmentRaycastHit hit, float impactRadius, float damage, byte damageType, bool isAbilityProjectile = false, bool dealDamage = true, float headshotMult = 1f, uint reportedMaterial = 0)
     {
         DebugProjectileHitCallbacks?.SendDebugProjectileImpact(source, trace, hit.HitPosition, hit.Normal);
 
@@ -641,7 +648,7 @@ public partial class PhysicsEngine
         {
             if (hit.HitEntityId != 0)
             {
-                TryEmitDirectHit(source, trace, hit.Collidable, hit.ChildIndex, hit.HitPosition, hit.HitEntityId, 0, damageType, isAbilityProjectile, dealDamage: false);
+                TryEmitDirectHit(source, trace, hit, 0, damageType, isAbilityProjectile, dealDamage: false, reportedMaterial: reportedMaterial);
             }
 
             return;
@@ -655,7 +662,7 @@ public partial class PhysicsEngine
 
         if (hit.HitEntityId != 0)
         {
-            bool emittedDirectHit = TryEmitDirectHit(source, trace, hit.Collidable, hit.ChildIndex, hit.HitPosition, hit.HitEntityId, damageAmount, damageType, isAbilityProjectile, headshotMult: headshotMult);
+            bool emittedDirectHit = TryEmitDirectHit(source, trace, hit, damageAmount, damageType, isAbilityProjectile, headshotMult: headshotMult, reportedMaterial: reportedMaterial);
             if (!emittedDirectHit)
             {
                 EmitGenericProjectileHit(hit.HitEntityId, damageAmount, damageType, source.EntityId, isAbilityProjectile, isSplash: false);
@@ -768,6 +775,29 @@ public partial class PhysicsEngine
         return results;
     }
 
+    public (uint Material, bool Critical) ResolveHitShape(SegmentRaycastHit hit, uint reportedMaterial)
+    {
+        AssertSimulationThread();
+
+        if (hit.HitEntityId == 0 || (hit.Collidable.Mobility != CollidableMobility.Kinematic && hit.Collidable.Mobility != CollidableMobility.Dynamic))
+        {
+            return (0, false);
+        }
+
+        if (!TryGetActivePoseShapeData(hit.Collidable, hit.ChildIndex, out var poseShapeData))
+        {
+            return (0, false);
+        }
+
+        if (reportedMaterial != 0 && poseShapeData.Material != reportedMaterial)
+        {
+            poseShapeData = ResolveReportedShape(hit.Collidable, hit, poseShapeData, reportedMaterial);
+        }
+
+        var critical = poseShapeData.ShapeFlags.Headshot || SDBInterface.GetPhysicsMaterial((uint)poseShapeData.Material)?.IsCritHit == 1;
+        return ((uint)poseShapeData.Material, critical);
+    }
+
     public bool IsCriticalHit(SegmentRaycastHit hit)
     {
         AssertSimulationThread();
@@ -793,12 +823,7 @@ public partial class PhysicsEngine
 
         var body = Simulation.Bodies[collidable.BodyHandle];
         var shape = body.Collidable.Shape;
-        if (!_poseCompoundToAssetId.TryGetValue(shape, out var poseId))
-        {
-            return false;
-        }
-
-        if (!_assetIdToPoseCompoundData.TryGetValue(poseId, out var poseData))
+        if (!_poseCompoundData.TryGetValue(shape, out var poseData))
         {
             return false;
         }
@@ -871,6 +896,8 @@ public partial class PhysicsEngine
             points.Add(center + (((side * MathF.Cos(angle)) + (up * MathF.Sin(angle))) * radius));
         }
     }
+
+    private static bool IsRagdollCrit(ActivePoseShapeData data) => data.ShapeFlags.RagdollQueryOnly && !string.IsNullOrEmpty(data.HitTagType);
 
     /// <summary>
     ///     Splash damage's target gather: a broadphase AABB pass followed by a sphere-vs-bounds test. It stays
@@ -1086,8 +1113,123 @@ public partial class PhysicsEngine
         Simulation.Bodies.Remove(bodyHandle);
     }
 
-    private bool TryEmitDirectHit(CharacterEntity source, uint trace, CollidableReference collidable, int childIndex, Vector3 hitPosition, ulong hitEntityId, int damageAmount, byte damageType, bool isAbilityProjectile, bool dealDamage = true, float headshotMult = 1f)
+    private ActivePoseShapeData ResolveReportedShape(CollidableReference collidable, SegmentRaycastHit hit, ActivePoseShapeData serverShape, uint reportedMaterial)
     {
+        var shape = Simulation.Bodies[collidable.BodyHandle].Collidable.Shape;
+        if (!_poseCompoundData.TryGetValue(shape, out var poseData))
+        {
+            return serverShape;
+        }
+
+        ActivePoseShapeData? match = null;
+        foreach (var (_, data) in poseData)
+        {
+            if (data.Material == reportedMaterial && (match == null || (IsRagdollCrit(data) && !IsRagdollCrit(match.Value))))
+            {
+                match = data;
+            }
+        }
+
+        if (match is { } reported)
+        {
+            _logger.Debug("Reported hit material {Material} moves the hit from {ServerShape} to {ReportedShape}", reportedMaterial, serverShape.Name, reported.Name);
+            return reported;
+        }
+
+        if (IsRagdollCrit(serverShape) && hit.SurfaceChildIndex != hit.ChildIndex && poseData.TryGetValue(hit.SurfaceChildIndex, out var surface))
+        {
+            _logger.Debug("Reported hit material {Material} is not on {ServerShape}, falling back to {SurfaceShape}", reportedMaterial, serverShape.Name, surface.Name);
+            return surface;
+        }
+
+        return serverShape;
+    }
+
+    private void PreferRagdollCritChild(ref SegmentRaycastHit hit, Vector3 from, Vector3 direction, float distance)
+    {
+        var body = Simulation.Bodies[hit.Collidable.BodyHandle];
+        var shape = body.Collidable.Shape;
+        if (shape.Type != Compound.TypeId || !_poseCompoundData.TryGetValue(shape, out var poseData))
+        {
+            return;
+        }
+
+        if (poseData.TryGetValue(hit.ChildIndex, out var current) && IsRagdollCrit(current))
+        {
+            return;
+        }
+
+        ref var compound = ref Simulation.Shapes.GetShape<Compound>(shape.Index);
+        var bodyPose = body.Pose;
+        var limit = MathF.Min(distance, hit.T + _ragdollCritDepth);
+        var bestT = float.MaxValue;
+        var bestChild = -1;
+        var bestNormal = Vector3.Zero;
+        for (var i = 0; i < compound.ChildCount; i++)
+        {
+            if (!poseData.TryGetValue(i, out var data) || !IsRagdollCrit(data))
+            {
+                continue;
+            }
+
+            ref var child = ref compound.Children[i];
+            var childPose = new RigidPose(bodyPose.Position + Vector3.Transform(child.LocalPosition, bodyPose.Orientation), Quaternion.Concatenate(child.LocalOrientation, bodyPose.Orientation));
+            if (TryRayTestConvex(child.ShapeIndex, childPose, from, direction, out var t, out var normal) && t >= 0f && t <= limit && t < bestT)
+            {
+                bestT = t;
+                bestChild = i;
+                bestNormal = normal;
+            }
+        }
+
+        if (bestChild >= 0)
+        {
+            hit.T = bestT;
+            hit.HitPosition = from + (direction * bestT);
+            hit.Normal = bestNormal;
+            hit.ChildIndex = bestChild;
+        }
+    }
+
+    private bool TryRayTestConvex(TypedIndex index, in RigidPose pose, Vector3 origin, Vector3 direction, out float t, out Vector3 normal)
+    {
+        t = 0f;
+        normal = Vector3.Zero;
+        var shapes = Simulation.Shapes;
+        if (index.Type == Sphere.TypeId)
+        {
+            return shapes.GetShape<Sphere>(index.Index).RayTest(pose, origin, direction, out t, out normal);
+        }
+
+        if (index.Type == Capsule.TypeId)
+        {
+            return shapes.GetShape<Capsule>(index.Index).RayTest(pose, origin, direction, out t, out normal);
+        }
+
+        if (index.Type == Box.TypeId)
+        {
+            return shapes.GetShape<Box>(index.Index).RayTest(pose, origin, direction, out t, out normal);
+        }
+
+        if (index.Type == Cylinder.TypeId)
+        {
+            return shapes.GetShape<Cylinder>(index.Index).RayTest(pose, origin, direction, out t, out normal);
+        }
+
+        if (index.Type == ConvexHull.TypeId)
+        {
+            return shapes.GetShape<ConvexHull>(index.Index).RayTest(pose, origin, direction, out t, out normal);
+        }
+
+        return false;
+    }
+
+    private bool TryEmitDirectHit(CharacterEntity source, uint trace, SegmentRaycastHit hit, int damageAmount, byte damageType, bool isAbilityProjectile, bool dealDamage = true, float headshotMult = 1f, uint reportedMaterial = 0)
+    {
+        var collidable = hit.Collidable;
+        var childIndex = hit.ChildIndex;
+        var hitPosition = hit.HitPosition;
+        var hitEntityId = hit.HitEntityId;
         AssertSimulationThread();
 
         // Both players (kinematic) and NPCs (dynamic) use pose-based hit detection.
@@ -1110,6 +1252,11 @@ public partial class PhysicsEngine
             return false;
         }
 
+        if (reportedMaterial != 0 && poseShapeData.Material != reportedMaterial)
+        {
+            poseShapeData = ResolveReportedShape(collidable, hit, poseShapeData, reportedMaterial);
+        }
+
         var physicsMaterial = SDBInterface.GetPhysicsMaterial((uint)poseShapeData.Material);
 
         var headshot = poseShapeData.ShapeFlags.Headshot;
@@ -1122,7 +1269,7 @@ public partial class PhysicsEngine
             return true;
         }
 
-        _eventBus.Enqueue(new ProjectileHitEvent(poseShapeData.Name, hitEntityId, damageAmount, source.EntityId, headshot, crit, damageType, damageMod, isAbilityProjectile, HeadshotMult: headshotMult));
+        _eventBus.Enqueue(new ProjectileHitEvent(poseShapeData.Name, hitEntityId, damageAmount, source.EntityId, headshot, crit, damageType, damageMod, isAbilityProjectile, HeadshotMult: headshotMult, HitMaterial: (uint)poseShapeData.Material));
         return true;
     }
 

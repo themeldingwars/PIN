@@ -85,7 +85,7 @@ public class InflictDamageCommand : Command, ICommand
                 continue;
             }
 
-            context.Shard.EventBus.Publish(new InflictDamageEvent(entity.EntityId, context.Initiator.EntityId, damage, damageType, DamageOrigin.Ability, context.AbilityId, Params.Id, context.Critical));
+            context.Shard.EventBus.Publish(new InflictDamageEvent(entity.EntityId, context.Initiator.EntityId, damage, damageType, DamageOrigin.Ability, context.AbilityId, Params.Id, context.Critical, entity.EntityId == context.HitEntityId ? context.HitMaterial : 0));
         }
 
         result.SetPass();

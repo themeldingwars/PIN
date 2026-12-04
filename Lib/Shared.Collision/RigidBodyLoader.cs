@@ -50,6 +50,25 @@ public class RigidBodyLoader
         return loaded;
     }
 
+    public List<(StaticDescription[] Statics, uint Material)> LoadRagdollBodies(string assetId)
+    {
+        var path = FindHkx(assetId);
+        return path.Length == 0 ? [] : _tagfileLoader.ProcessRagdollBodies(File.ReadAllBytes(path));
+    }
+
+    private string FindHkx(string assetId)
+    {
+        if (string.IsNullOrEmpty(_assetDBPath))
+        {
+            return string.Empty;
+        }
+
+        var folder = Path.Combine(_assetDBPath, AssetPathResolver.ComputeFolderName(assetId));
+        return Directory.Exists(folder)
+            ? Directory.EnumerateFiles(folder, $"{assetId}.*").FirstOrDefault(f => Path.GetFileNameWithoutExtension(f) == assetId) ?? string.Empty
+            : string.Empty;
+    }
+
     private StaticDescription[] LoadFromHKX(string assetId)
     {
         try

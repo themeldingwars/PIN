@@ -11,5 +11,6 @@ public struct SegmentRaycastHit
     public Vector3 Normal;
     public ulong HitEntityId;
     public int ChildIndex;
+    public int SurfaceChildIndex;
     public CollidableReference Collidable;
 }

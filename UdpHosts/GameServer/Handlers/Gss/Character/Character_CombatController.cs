@@ -96,6 +96,16 @@ public static class Character_CombatController
         }
     }
 
+    [MessageID(GssCharacterCommand.ReportProjectileHit)]
+    public static void ReportProjectileHit(NetworkClient client, IShard shard, IPlayer player, ulong entityId, GamePacket packet)
+    {
+        var report = packet.Unpack<ReportProjectileHit>();
+        if (player.CharacterEntity is { } character)
+        {
+            shard.ProjectileSim.OnReportedHit(character.EntityId, report.TraceRef, report.ShortTime, report.PhysicsMaterialId);
+        }
+    }
+
     [MessageID(GssCharacterCommand.FireEnd)]
     public static void FireEnd(NetworkClient client, IShard shard, IPlayer player, ulong entityId, GamePacket packet)
     {

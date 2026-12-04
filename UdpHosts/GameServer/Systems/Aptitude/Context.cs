@@ -65,6 +65,10 @@ public class Context
 
     public bool Critical { get; set; }
 
+    public uint HitMaterial { get; set; }
+
+    public ulong HitEntityId { get; set; }
+
     /// <summary>
     /// The time the context got initiated at, which durations are measured from.
     /// Not set until an initiation command ran or the context got applied as an effect.
@@ -129,6 +133,8 @@ public class Context
             DamageType = original.DamageType,
             ScaleMultiplier = original.ScaleMultiplier,
             Critical = original.Critical,
+            HitMaterial = original.HitMaterial,
+            HitEntityId = original.HitEntityId,
             InitTime = original.InitTime,
             ReplenishedTime = original.ReplenishedTime,
             HasEnergyConsumedTime = original.HasEnergyConsumedTime,

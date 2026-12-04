@@ -14,5 +14,13 @@ public class RegisterAbilityTriggerCommand : Command, ICommand
 
     public override void Execute(Context context, ref CommandResult result)
     {
+        if (Params?.ImmediateChain is not { } chainId)
+        {
+            return;
+        }
+
+        var chain = context.Abilities.Factory.LoadChain(chainId);
+        var chainResult = new CommandResult { Success = true };
+        chain?.Execute(context, ref chainResult);
     }
 }

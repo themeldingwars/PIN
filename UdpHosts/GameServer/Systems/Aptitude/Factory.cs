@@ -497,8 +497,8 @@ public class Factory
             //     return new ApplyPermanentEffectCommand(CustomDBInterface.GetApplyPermanentEffectCommandDef(commandId));
             // case CommandType.ModifyHostility:
             //     return new ModifyHostilityCommand(CustomDBInterface.GetModifyHostilityCommandDef(commandId));
-            // case CommandType.RegisterAbilityTrigger:
-            //     return new RegisterAbilityTriggerCommand(CustomDBInterface.GetRegisterAbilityTriggerCommandDef(commandId));
+            case CommandType.RegisterAbilityTrigger:
+                return new RegisterAbilityTriggerCommand(CustomDBInterface.GetRegisterAbilityTriggerCommandDef(commandId));
             // case CommandType.SetWeaponDamageType:
             //     return new SetWeaponDamageTypeCommand(SDBInterface.GetSetWeaponDamageTypeCommandDef(commandId));
             // case CommandType.RequireNotRespawned:
@@ -635,8 +635,8 @@ public class Factory
             //     return new RequestArcJobsCommand(CustomDBInterface.GetRequestArcJobsCommandDef(commandId));
             // case CommandType.UnlockBattleframes:
             //     return new UnlockBattleframesCommand(CustomDBInterface.GetUnlockBattleframesCommandDef(commandId));
-            // case CommandType.AddAppendageHealthPool:
-            //     return new AddAppendageHealthPoolCommand(CustomDBInterface.GetAddAppendageHealthPoolCommandDef(commandId));
+            case CommandType.AddAppendageHealthPool:
+                return new AddAppendageHealthPoolCommand(CustomDBInterface.GetAddAppendageHealthPoolCommandDef(commandId));
             // case CommandType.RequireSquadLeader:
             //     return new RequireSquadLeaderCommand(SDBInterface.GetRequireSquadLeaderCommandDef(commandId));
             // case CommandType.RequireHasCertificate:
@@ -661,8 +661,8 @@ public class Factory
             //     return new ApplyAmmoRiderCommand(SDBInterface.GetApplyAmmoRiderCommandDef(commandId));
             case CommandType.TargetFilterByRange:
                 return new TargetFilterByRangeCommand(SDBInterface.GetTargetFilterByRangeCommandDef(commandId));
-            // case CommandType.OverrideCollision:
-            //     return new OverrideCollisionCommand(SDBInterface.GetOverrideCollisionCommandDef(commandId));
+            case CommandType.OverrideCollision:
+                return new OverrideCollisionCommand(SDBInterface.GetOverrideCollisionCommandDef(commandId));
             // case CommandType.RequireHasUnlock:
             //     return new RequireHasUnlockCommand(SDBInterface.GetRequireHasUnlockCommandDef(commandId));
             // case CommandType.UnlockContent:

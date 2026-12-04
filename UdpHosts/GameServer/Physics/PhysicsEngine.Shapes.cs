@@ -1,5 +1,6 @@
 #nullable enable
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using BepuPhysics;
 using BepuPhysics.Collidables;
@@ -41,19 +42,11 @@ public partial class PhysicsEngine
     /// </summary>
     private readonly Dictionary<AssetCompoundKey, CompoundCacheEntry> _compoundCache = [];
 
-    /// <summary>
-    ///     (Pose) AssetId to Compound based metadata (Same for all Scales)
-    ///     This is so that we can look up the source Pose data. It's dependant on the Compound generation for the child index, but those will be the same for all Scales.
-    /// </summary>
-    private readonly Dictionary<uint, Dictionary<int, ActivePoseShapeData>> _assetIdToPoseCompoundData = [];
+    private readonly Dictionary<TypedIndex, Dictionary<int, ActivePoseShapeData>> _poseCompoundData = [];
 
-    /// <summary>
-    ///     Compound/Shape (TypedIndex) to AssetId
-    ///     When we have a hit and want to go look up the extra data, we need the asset id.
-    /// </summary>
-    private readonly Dictionary<TypedIndex, uint> _poseCompoundToAssetId = [];
+    private readonly Dictionary<uint, List<(StaticDescription[] Statics, uint Material)>> _ragdollBodies = [];
 
-    public (CompoundCacheEntry, Dictionary<int, ActivePoseShapeData>) CreateActivePose(PoseData poseDef, Vector3 offset, float scale = 1f)
+    public (CompoundCacheEntry, Dictionary<int, ActivePoseShapeData>) CreateActivePose(PoseData poseDef, Vector3 offset, float scale = 1f, uint ragdollId = 0)
     {
         var result = new Dictionary<int, ActivePoseShapeData>();
         var builder = new CompoundBuilder(BufferPool, Simulation.Shapes, poseDef.Shapes.Capacity);
@@ -64,6 +57,35 @@ public partial class PhysicsEngine
             if (name == "CatchAll" || name == "NPCWarning")
             {
                 // TODO: CatchAll and NPCWarning should have some separate collision check but don't know how it should work yet
+                continue;
+            }
+
+            if (shapeDef.Flags.RagdollQueryOnly && !string.IsNullOrEmpty(shapeDef.HitTagType))
+            {
+                foreach (var (statics, material) in RagdollBodies(ragdollId))
+                {
+                    if (material != shapeDef.Material)
+                    {
+                        continue;
+                    }
+
+                    foreach (var body in statics)
+                    {
+                        var bodyPose = body.Pose;
+                        bodyPose.Position *= scale;
+                        builder.AddForKinematic(body.Shape, bodyPose, 1);
+                        result.Add(childIndex++, new ActivePoseShapeData()
+                        {
+                            DamageMod = shapeDef.DamageMod,
+                            HitTagType = shapeDef.HitTagType,
+                            Material = shapeDef.Material,
+                            Name = shapeDef.Name,
+                            ShapeFlags = shapeDef.Flags,
+                            ShapeId = body.Shape,
+                        });
+                    }
+                }
+
                 continue;
             }
 
@@ -204,10 +226,9 @@ public partial class PhysicsEngine
         var ok = PoseLoader.TryLoad(key.AssetId.ToString("D8"), out var poseDef);
         if (ok && poseDef != null)
         {
-            var (entry, result) = CreateActivePose(poseDef, key.Offset, key.Scale);
+            var (entry, result) = CreateActivePose(poseDef, key.Offset, key.Scale, key.RagdollId);
             _compoundCache[key] = entry;
-            _assetIdToPoseCompoundData.TryAdd(key.AssetId, result);
-            _poseCompoundToAssetId.Add(entry.ShapeIndex, key.AssetId);
+            _poseCompoundData[entry.ShapeIndex] = result;
             return entry.ShapeIndex;
         }
 
@@ -271,7 +292,7 @@ public partial class PhysicsEngine
             collisionId = info.PoseTypeRecord.RunningCollisionid;
         }
 
-        return new AssetCompoundKey(collisionId, offset, scale);
+        return new AssetCompoundKey(collisionId, offset, scale, info.RagdollCollisionId);
     }
 
     public TypedIndex GetCharacterShape(CharacterEntity character)
@@ -285,5 +306,22 @@ public partial class PhysicsEngine
 
         AssetCompoundKey key = GetCharacterPoseAsset(character);
         return GetAssetShape(key);
+    }
+
+    private List<(StaticDescription[] Statics, uint Material)> RagdollBodies(uint ragdollId)
+    {
+        if (ragdollId == 0)
+        {
+            return [];
+        }
+
+        if (!_ragdollBodies.TryGetValue(ragdollId, out var bodies))
+        {
+            bodies = _rigidBodyLoader.LoadRagdollBodies(ragdollId.ToString("D8"));
+            _ragdollBodies[ragdollId] = bodies;
+            _logger.Debug("Ragdoll {RagdollId} has {Count} bodies, materials {Materials}", ragdollId, bodies.Count, string.Join(",", bodies.Select(b => b.Material)));
+        }
+
+        return bodies;
     }
 }

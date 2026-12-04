@@ -98,7 +98,7 @@ public class DamageSystem
 
     private void ApplyDamageToCharacter(CharacterEntity character, int amount, IEntity source, DamageInfo damageInfo)
     {
-        int remaining = amount;
+        int remaining = character.AbsorbAppendageDamage(amount, damageInfo.DamageType, damageInfo.HitMaterial);
 
         if (character.CurrentShields > 0)
         {

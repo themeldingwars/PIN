@@ -25,6 +25,7 @@ public struct ActiveProjectile
     public Vector3 DrunkOffset;
 
     public uint StartTime;
+    public uint FireTime;
     public uint LifetimeMs;
 
     public float Range;
