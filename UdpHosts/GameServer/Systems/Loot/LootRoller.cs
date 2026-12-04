@@ -17,6 +17,7 @@ public static class LootRoller
     // modes treat it as a weight.
     public const byte RollAllMode = 2;
     public const byte RollOneByLevelMode = 3;
+    public const byte RollByQualityMode = 4;
 
     private const int _chancePrecision = 10_000; // percentages are compared in basis points
     private const int _maxDepth = 8;
@@ -33,6 +34,33 @@ public static class LootRoller
         RollTable(lootTableId, context, rng, results, 0, new HashSet<uint>());
 
         return Merge(results);
+    }
+
+    public static uint RollModule(uint itemSdbId, int level, Random rng)
+    {
+        var item = SDBInterface.GetRootItem(itemSdbId);
+
+        if (item == null || item.ModuleTable == 0)
+        {
+            return 0;
+        }
+
+        var context = new LootRollContext { Level = level, Quality = item.Quality, RequiredLevelWindow = -1 };
+        var results = new List<LootRollResult>();
+
+        RollTable(item.ModuleTable, context, rng, results, 0, new HashSet<uint>());
+
+        foreach (var result in results)
+        {
+            if (SDBInterface.GetItemModule(result.SdbId) != null)
+            {
+                return result.SdbId;
+            }
+
+            Logger.Debug("Module table {ModuleTable} of item {SdbId} rolled {Result}, which is not an ItemModule", item.ModuleTable, itemSdbId, result.SdbId);
+        }
+
+        return 0;
     }
 
     private static void RollTable(uint lootTableId, LootRollContext context, Random rng, List<LootRollResult> results, int depth, HashSet<uint> path)
@@ -77,6 +105,15 @@ public static class LootRoller
                 var hits = entries.Where(entry => rng.Next(_chancePrecision) < ScalePercent(entry.Probability)).ToList();
 
                 var winner = PickWeighted(hits, rng);
+
+                if (winner != null)
+                {
+                    Take(winner.Value, context, rng, results, depth, path);
+                }
+            }
+            else if (table.RollMode == RollByQualityMode && context.Quality >= 0)
+            {
+                var winner = PickWeighted([.. entries.Where(entry => entry.RollWithQuality == context.Quality)], rng);
 
                 if (winner != null)
                 {
@@ -133,7 +170,7 @@ public static class LootRoller
                 continue;
             }
 
-            entries.Add(new LootEntry(dist.DistId, dist.ItemdropId, false, dist.Probability, dist.MinQuantity, dist.MaxQuantity));
+            entries.Add(new LootEntry(dist.DistId, dist.ItemdropId, false, dist.Probability, dist.MinQuantity, dist.MaxQuantity, dist.RollWithQuality));
         }
 
         foreach (var dist in SDBInterface.GetLootTableSubTableDists(table.Id))
@@ -149,7 +186,7 @@ public static class LootRoller
                 continue;
             }
 
-            entries.Add(new LootEntry(dist.DistId, dist.SubtableId, true, dist.Probability, 0, 0));
+            entries.Add(new LootEntry(dist.DistId, dist.SubtableId, true, dist.Probability, 0, 0, dist.RollWithQuality));
         }
 
         return entries;
@@ -216,7 +253,7 @@ public static class LootRoller
     private static void NoteSimplifiedMode(LootTable table)
     {
         // 0 and 1 are both a plain weighted pick, 3 is handled above as a chance roll. 4 gates on quality
-        // and 5 on requirements, neither of which is implemented yet.
+        // when the context has one, 5 gates on requirements, which is not implemented yet.
         if ((table.RollMode == 4 || table.RollMode == 5 || table.RollMode > 5) &&
             _simplifiedRollModes.TryAdd(table.RollMode, 0))
         {
@@ -293,5 +330,6 @@ public static class LootRoller
         bool IsSubTable,
         int Probability,
         ushort MinQuantity,
-        ushort MaxQuantity);
+        ushort MaxQuantity,
+        byte RollWithQuality);
 }

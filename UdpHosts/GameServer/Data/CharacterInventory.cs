@@ -314,6 +314,9 @@ public class CharacterInventory
     public ulong CreateItem(uint sdbId)
         => CreateItem(sdbId, GetInventoryTypeByItemTypeId(sdbId));
 
+    public ulong CreateItem(uint sdbId, uint moduleSdbId)
+        => CreateItem(sdbId, GetInventoryTypeByItemTypeId(sdbId), moduleSdbId);
+
     /// <summary>
     /// Create an item in an explicit sub-inventory. The static db only ever resolves Bag, Cache
     /// and Gear, so anything else (TempResources, Mail) has to be asked for by the caller.
@@ -321,7 +324,7 @@ public class CharacterInventory
     /// <param name="sdbId">The dbitems::RootItem sdb_id of the item to create</param>
     /// <param name="subInventory">The sub-inventory to create the item in</param>
     /// <returns>The guid of the created item</returns>
-    public ulong CreateItem(uint sdbId, InventoryType subInventory)
+    public ulong CreateItem(uint sdbId, InventoryType subInventory, uint moduleSdbId = 0)
     {
         ulong guid = _shard.GetNextGuid((byte)GuidService.AdditionalTypes.Item);
         Item item = new Item()
@@ -332,7 +335,7 @@ public class CharacterInventory
             Durability = 1000,
             DynamicFlags = 0,
             TimestampEpoch = (uint)DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-            Modules = [],
+            Modules = moduleSdbId != 0 ? [moduleSdbId] : [],
             ChangeType = 0,
             DurabilityPool = 0,
             Unk4 = 0,
@@ -342,7 +345,7 @@ public class CharacterInventory
         };
 
         _items.Add(guid, item);
-        _itemModules[guid] = [];
+        _itemModules[guid] = moduleSdbId != 0 ? [new InventoryModule(0, moduleSdbId)] : [];
         SendItemUpdate(guid);
         PersistItem(guid);
         return guid;

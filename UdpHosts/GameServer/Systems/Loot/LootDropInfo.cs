@@ -9,4 +9,5 @@ public sealed record LootDropInfo(
     uint SdbId,
     uint Quantity,
     Vector3 Position,
-    ulong DespawnAt);
+    ulong DespawnAt,
+    uint ModuleSdbId);

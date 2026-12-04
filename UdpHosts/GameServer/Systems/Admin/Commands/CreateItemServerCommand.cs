@@ -6,7 +6,7 @@ using GameServer.StaticDB;
 
 namespace GameServer.Systems.Admin.Commands;
 
-[ServerCommand("Add an item to your inventory", "createitem <typeId>", "createitem", "create_item", "giveitem", "give_item")]
+[ServerCommand("Add an item to your inventory", "createitem <typeId> [quantity|moduleId]", "createitem", "create_item", "giveitem", "give_item")]
 public class CreateItemServerCommand : ServerCommand
 {
     public override void Execute(string[] parameters, ServerCommandContext context)
@@ -32,6 +32,7 @@ public class CreateItemServerCommand : ServerCommand
         }
 
         uint quantity = 1;
+        uint moduleId = 0;
         bool isResource = ((ItemFlags)itemInfo.Flags).HasFlag(ItemFlags.Resource);
         if (isResource)
         {
@@ -44,7 +45,17 @@ public class CreateItemServerCommand : ServerCommand
         }
         else
         {
-            context.SourcePlayer.Inventory.CreateItem(typeId);
+            if (parameters.Length > 1)
+            {
+                moduleId = ParseUIntParameter(parameters[1]);
+                if (SDBInterface.GetItemModule(moduleId) == null)
+                {
+                    SourceFeedback($"No item module with id {moduleId}", context);
+                    return;
+                }
+            }
+
+            context.SourcePlayer.Inventory.CreateItem(typeId, moduleId);
         }
 
         var msg = new SimulateLootPickup()
@@ -53,6 +64,7 @@ public class CreateItemServerCommand : ServerCommand
             {
                 SdbId = typeId,
                 Quantity = (ushort)quantity,
+                Module1 = moduleId,
             },
             RewardType = SimulateLootPickup.Type.General,
         };

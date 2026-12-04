@@ -117,7 +117,7 @@ public class LootService
             return;
         }
 
-        SpawnDrops(results, origin, owner);
+        SpawnDrops(results, level, origin, owner);
     }
 
     /// <summary>
@@ -136,7 +136,7 @@ public class LootService
         var results = LootRoller.Roll(lootTableId, context, _rng);
         foreach (var result in results)
         {
-            var granted = GrantItem(client, player, result.SdbId, result.Quantity);
+            var granted = GrantItem(client, player, result.SdbId, result.Quantity, () => LootRoller.RollModule(result.SdbId, level, _rng));
             _logger.Debug("{Player} was granted {Quantity}x item {SdbId} from loot table {LootTableId}: {Granted}", player.CharacterEntity, result.Quantity, result.SdbId, lootTableId, granted);
         }
 
@@ -247,7 +247,7 @@ public class LootService
                 lootIndex);
         }
 
-        var granted = GrantItem(client, player, drop.SdbId, drop.Quantity);
+        var granted = GrantItem(client, player, drop.SdbId, drop.Quantity, () => drop.ModuleSdbId);
 
         _logger.Debug(
             "{Player} collected {Quantity}x item {SdbId} from {ContainerId:X}[{Index}], granted: {Granted}",
@@ -301,7 +301,7 @@ public class LootService
         };
     }
 
-    private bool GrantItem(INetworkClient client, IPlayer player, uint sdbId, uint quantity)
+    private bool GrantItem(INetworkClient client, IPlayer player, uint sdbId, uint quantity, Func<uint> rollModule)
     {
         var rootItem = SDBInterface.GetRootItem(sdbId);
 
@@ -312,6 +312,7 @@ public class LootService
         }
 
         bool granted;
+        uint firstModule = 0;
 
         if ((ItemType)rootItem.Type == ItemType.Powerup)
         {
@@ -328,7 +329,14 @@ public class LootService
 
             for (var count = 0; count < quantity; count++)
             {
-                granted |= player.Inventory.CreateItem(sdbId) != 0;
+                var module = rollModule();
+
+                if (count == 0)
+                {
+                    firstModule = module;
+                }
+
+                granted |= player.Inventory.CreateItem(sdbId, module) != 0;
             }
         }
 
@@ -339,6 +347,7 @@ public class LootService
             {
                 SdbId = sdbId,
                 Quantity = (ushort)Math.Min(quantity, ushort.MaxValue),
+                Module1 = firstModule,
             },
             RewardType = SimulateLootPickup.Type.General,
             HaveLootedBy = 1,
@@ -378,7 +387,7 @@ public class LootService
             return "nothing";
         }
 
-        return string.Join(", ", drops.Select(pair => $"[{pair.Key}]={pair.Value.SdbId}x{pair.Value.Quantity}@{pair.Value.Position}"));
+        return string.Join(", ", drops.Select(pair => $"[{pair.Key}]={pair.Value.SdbId}x{pair.Value.Quantity}{(pair.Value.ModuleSdbId != 0 ? $"+m{pair.Value.ModuleSdbId}" : string.Empty)}@{pair.Value.Position}"));
     }
 
     private string DescribeTrackedContainers(CharacterEntity character)
@@ -451,7 +460,7 @@ public class LootService
         DropLoot(deployable.LootTableId, 0, (int)deployable.DeployableLevel, evt.Target.Position, killer);
     }
 
-    private void SpawnDrops(List<LootRollResult> results, Vector3 origin, IEntity owner)
+    private void SpawnDrops(List<LootRollResult> results, int level, Vector3 origin, IEntity owner)
     {
         var now = _shard.CurrentTimeLong;
         var container = GetContainer(origin);
@@ -469,8 +478,9 @@ public class LootService
             }
 
             var position = GetDropPosition(origin);
+            var module = LootRoller.RollModule(result.SdbId, level, _rng);
 
-            drops[index] = new LootDropInfo(result.SdbId, result.Quantity, position, now + (ulong)_rules.LootLingerMs);
+            drops[index] = new LootDropInfo(result.SdbId, result.Quantity, position, now + (ulong)_rules.LootLingerMs, module);
             _shard.EntityMan.SetRemainingLifetime(container, (uint)_rules.LootLingerMs);
 
             container.SetLootObject(index, new LootObjectData
@@ -484,7 +494,7 @@ public class LootService
                 Quantity = (byte)Math.Min(result.Quantity, byte.MaxValue),
                 Unk5 = 0,
                 Unk6 = 0,
-                ItemModules = [0, 0],
+                ItemModules = [module, 0],
             });
         }
 
