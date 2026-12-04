@@ -5,6 +5,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using Shared.Collision.Cache;
 using Shared.Collision.Navigation;
 
 namespace CollisionGenerator;
@@ -19,6 +20,7 @@ public sealed record CacheManifest(
     string? MapsFingerprint,
     string? AssetDbFingerprint,
     string? NavMeshParamsHash,
+    string? CacheFormats,
     bool NavMesh)
 {
     private const string _fileName = "manifest.json";
@@ -42,6 +44,7 @@ public sealed record CacheManifest(
             Fingerprint(opts.MapsPath),
             Fingerprint(opts.AssetDbPath),
             navMeshParamsHash,
+            FormattableString.Invariant($"chunks {ChunkCache.FormatVersion}, rigid bodies {RigidBodyCache.FormatVersion}, navmesh {NavMeshMetadata.CurrentFormatVersion}"),
             opts.NavMesh);
     }
 
