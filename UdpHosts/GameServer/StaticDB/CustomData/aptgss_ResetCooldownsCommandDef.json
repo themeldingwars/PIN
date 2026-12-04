@@ -1,0 +1,76 @@
+[
+  {
+    "id": 212252,
+    "comment": "Confidence low. Effect 15 (combat flags ImmuneDeath, Notification, AbilitySlotted duration), a respawn/loadout-change effect; reset everything not marked PreventReset.",
+    "scope": "all"
+  },
+  {
+    "id": 339258,
+    "comment": "Unmapped. Scope not known; does nothing until filled in."
+  },
+  {
+    "id": 384813,
+    "comment": "Unmapped. Scope not known; does nothing until filled in."
+  },
+  {
+    "id": 394279,
+    "comment": "Unmapped. Scope not known; does nothing until filled in."
+  },
+  {
+    "id": 420973,
+    "comment": "Unmapped. Scope not known; does nothing until filled in."
+  },
+  {
+    "id": 562737,
+    "comment": "Unmapped. Scope not known; does nothing until filled in."
+  },
+  {
+    "id": 700943,
+    "comment": "Unmapped. Scope not known; does nothing until filled in."
+  },
+  {
+    "id": 701586,
+    "comment": "Unmapped. Scope not known; does nothing until filled in."
+  },
+  {
+    "id": 1025639,
+    "comment": "Unmapped. Scope not known; does nothing until filled in."
+  },
+  {
+    "id": 1114302,
+    "comment": "Unmapped. Scope not known; does nothing until filled in."
+  },
+  {
+    "id": 1166933,
+    "comment": "Unmapped. Scope not known; does nothing until filled in."
+  },
+  {
+    "id": 1469020,
+    "comment": "Confidence medium. Tactician effect 8162 (\"a chance to refresh your ability cooldowns\"), so the frame ability slots.",
+    "scope": "main_slots"
+  },
+  {
+    "id": 1531598,
+    "comment": "Unmapped. Scope not known; does nothing until filled in."
+  },
+  {
+    "id": 1572372,
+    "comment": "Unmapped. Scope not known; does nothing until filled in."
+  },
+  {
+    "id": 1588475,
+    "comment": "Unmapped. Scope not known; does nothing until filled in."
+  },
+  {
+    "id": 1590109,
+    "comment": "Unmapped. Scope not known; does nothing until filled in."
+  },
+  {
+    "id": 1595432,
+    "comment": "Unmapped. Scope not known; does nothing until filled in."
+  },
+  {
+    "id": 1605902,
+    "comment": "Unmapped. Scope not known; does nothing until filled in."
+  }
+]

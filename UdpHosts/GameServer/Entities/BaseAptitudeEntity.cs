@@ -6,6 +6,7 @@ using GameServer.Entities.Character;
 using GameServer.Enums;
 using GameServer.Protocol;
 using GameServer.Systems.Aptitude;
+using GameServer.Systems.Aptitude.Cooldowns;
 using GameServer.Systems.Aptitude.NamedVars;
 using Serilog.Events;
 
@@ -28,6 +29,10 @@ public abstract class BaseAptitudeEntity : BaseEntity, IAptitudeTarget
     }
 
     public CharacterEntity Owner { get; }
+
+    public CooldownSet Cooldowns { get; } = new();
+
+    public float CooldownScale => FoldEffectStatModifiers(AptitudeStat.CooldownModifier, 1f);
 
     public NamedVar NamedVars { get; }
 

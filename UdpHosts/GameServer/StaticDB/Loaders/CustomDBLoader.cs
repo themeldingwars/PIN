@@ -575,7 +575,7 @@ public class CustomDBLoader
 
     public Dictionary<uint, ReduceCooldownsCommandDef> LoadReduceCooldownsCommandDef()
     {
-        return LoadJSON<ReduceCooldownsCommandDef>("./StaticDB/CustomData/Todo/aptgss_ReduceCooldownsCommandDef.json")
+        return LoadJSON<ReduceCooldownsCommandDef>("./StaticDB/CustomData/aptgss_ReduceCooldownsCommandDef.json")
             .ToDictionary(row => row.Id);
     }
 
@@ -677,7 +677,7 @@ public class CustomDBLoader
 
     public Dictionary<uint, ResetCooldownsCommandDef> LoadResetCooldownsCommandDef()
     {
-        return LoadJSON<ResetCooldownsCommandDef>("./StaticDB/CustomData/Todo/aptgss_ResetCooldownsCommandDef.json")
+        return LoadJSON<ResetCooldownsCommandDef>("./StaticDB/CustomData/aptgss_ResetCooldownsCommandDef.json")
             .ToDictionary(row => row.Id);
     }
 

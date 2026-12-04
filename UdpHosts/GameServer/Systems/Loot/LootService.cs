@@ -351,25 +351,6 @@ public class LootService
         var character = player.CharacterEntity;
         var activationTime = _shard.CurrentTime;
 
-        if (character.IsPlayerControlled)
-        {
-            client.NetChannels[ChannelType.ReliableGss].SendMessage(
-                new AbilityActivated
-                {
-                    ActivatedAbilityId = abilityId,
-                    ActivatedTime = activationTime,
-                    AbilityCooldownsData = new AbilityCooldownsData
-                    {
-                        ActiveCooldowns_Group1 = [],
-                        ActiveCooldowns_Group2 = [],
-                        GlobalCooldown_Activated_Time = activationTime,
-                        GlobalCooldown_ReadyAgain_Time = activationTime + 300,
-                        GlobalCooldown_Flags = 0,
-                    },
-                },
-                character.EntityId);
-        }
-
         _shard.Abilities.HandleActivateAbility(_shard, character, abilityId, activationTime, new AptitudeTargets());
 
         _logger.Debug("Collected powerup {SdbId} triggered ability {AbilityId} for {Player}", sdbId, abilityId, character);

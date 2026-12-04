@@ -1,0 +1,75 @@
+using System;
+using GameServer.Entities;
+using GameServer.Entities.Character;
+using GameServer.Enums;
+
+namespace GameServer.Systems.Aptitude.Cooldowns;
+
+public static class CooldownInfliction
+{
+    public readonly record struct Spec(
+        uint LocalCooldown,
+        uint LocalPrecool,
+        uint CategoryCooldown,
+        uint CategoryPrecool,
+        uint Category,
+        uint GlobalCooldown,
+        byte DurationRegop,
+        byte PrecoolRegop,
+        byte CategoryPrecoolRegop,
+        bool PreventReset,
+        bool MainSlot);
+
+    public static BaseAptitudeEntity Owner(Context context) => (context.Self ?? context.Initiator) as BaseAptitudeEntity;
+
+    public static void Inflict(Context context, in Spec spec)
+    {
+        if (Owner(context) is not { } owner)
+        {
+            return;
+        }
+
+        var now = context.CurrentTime;
+        var abilityId = context.AbilityId;
+        var local = Scaled(context, spec.LocalCooldown, spec.DurationRegop);
+        var category = Scaled(context, spec.CategoryCooldown, spec.DurationRegop);
+        var localPrecool = (int)Scaled(context, spec.LocalPrecool, spec.PrecoolRegop);
+        var categoryPrecool = (int)Scaled(context, spec.CategoryPrecool, spec.CategoryPrecoolRegop);
+
+        var mainSlot = owner is CharacterEntity character ? character.MainAbilitySlotOf(abilityId) : -1;
+        var flags = (byte)((spec.PreventReset ? CooldownFlags.PreventReset : 0) | (spec.MainSlot || mainSlot >= 0 ? CooldownFlags.MainSlot : 0));
+        var scale = owner.CooldownScale;
+
+        if (spec.LocalCooldown != 0)
+        {
+            owner.Cooldowns.InflictLocal(abilityId, now, local, localPrecool, flags, scale);
+        }
+
+        if (spec.CategoryCooldown != 0 && spec.Category != 0)
+        {
+            owner.Cooldowns.InflictCategory(spec.Category, now, category, categoryPrecool, flags, scale);
+        }
+
+        if (spec.GlobalCooldown != 0)
+        {
+            owner.Cooldowns.InflictGlobal(now, spec.GlobalCooldown);
+        }
+
+        if (mainSlot >= 0 && owner is CharacterEntity slotted)
+        {
+            var ready = Math.Max(owner.Cooldowns.LocalReady(abilityId), spec.Category != 0 ? owner.Cooldowns.CategoryReady(spec.Category) : 0);
+            slotted.SetAbilitySlotCooldownEnd(mainSlot, ready);
+        }
+    }
+
+    private static uint Scaled(Context context, uint value, byte regop)
+    {
+        if (value == 0)
+        {
+            return 0;
+        }
+
+        var result = AbilitySystem.RegistryOp(context.Register, value, (Operand)regop);
+        return result > 0 ? (uint)MathF.Round(result) : 0;
+    }
+}

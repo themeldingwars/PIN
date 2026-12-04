@@ -69,6 +69,8 @@ public class Context
 
     public uint HitMaterial { get; set; }
 
+    public bool Activated { get; set; }
+
     public ulong HitEntityId { get; set; }
 
     /// <summary>

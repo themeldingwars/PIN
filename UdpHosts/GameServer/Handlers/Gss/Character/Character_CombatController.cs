@@ -275,29 +275,10 @@ public static class Character_CombatController
         {
             var character = player.CharacterEntity;
             var activationTime = query.Time;
-            if (character.IsPlayerControlled)
-            {
-                var message = new AbilityActivated
-                {
-                    ActivatedAbilityId = abilityId,
-                    ActivatedTime = activationTime,
-                    AbilityCooldownsData = new AbilityCooldownsData
-                    {
-                        ActiveCooldowns_Group1 = [],
-                        ActiveCooldowns_Group2 = [],
-                        GlobalCooldown_Activated_Time = activationTime,
-                        GlobalCooldown_ReadyAgain_Time = activationTime + 300,
-                        GlobalCooldown_Flags = 0,
-                    }
-                };
-                _logger.ForContext<AbilitySystem>()
-                       .Information("ActivateAbility {ActivatedAbilityId} at {ActivatedTime}", message.ActivatedAbilityId, message.ActivatedTime);
-                character.Player.NetChannels[ChannelType.ReliableGss].SendMessage(message, character.EntityId);
-            }
-
             var initiator = character as IAptitudeTarget;
             var targets = new AptitudeTargets();
-            shard.Abilities.HandleActivateAbility(shard, initiator, abilityId, activationTime, targets);
+            var context = shard.Abilities.HandleActivateAbility(shard, initiator, abilityId, activationTime, targets);
+            ReportActivationFailure(character, abilityId, context);
         }
     }
 
@@ -326,26 +307,6 @@ public static class Character_CombatController
             }
 
             var activationTime = query.Time;
-            if (character.IsPlayerControlled)
-            {
-                var message = new AbilityActivated
-                {
-                    ActivatedAbilityId = abilityId,
-                    ActivatedTime = activationTime,
-                    AbilityCooldownsData = new AbilityCooldownsData
-                    {
-                        ActiveCooldowns_Group1 = [],
-                        ActiveCooldowns_Group2 = [],
-                        GlobalCooldown_Activated_Time = activationTime,
-                        GlobalCooldown_ReadyAgain_Time = activationTime + 300,
-                        GlobalCooldown_Flags = 0,
-                    }
-                };
-                _logger.ForContext<AbilitySystem>()
-                       .Information("ActivateAbility {ActivatedAbilityId} at {ActivatedTime}", message.ActivatedAbilityId, message.ActivatedTime);
-                character.Player.NetChannels[ChannelType.ReliableGss].SendMessage(message, character.EntityId);
-            }
-
             var initiator = character as IAptitudeTarget;
             var targets = query.Targets
             .Where(entityId =>
@@ -364,8 +325,9 @@ public static class Character_CombatController
 
             var executionId = Guid.NewGuid();
             character.SetAbilityInput(abilityId, executionId, activationTime);
-            shard.Abilities.HandleActivateAbility(shard, initiator, abilityId, activationTime, new AptitudeTargets(targets), executionId);
-            if (abilitySlot <= 3)
+            var context = shard.Abilities.HandleActivateAbility(shard, initiator, abilityId, activationTime, new AptitudeTargets(targets), executionId);
+            ReportActivationFailure(character, abilityId, context);
+            if (abilitySlot <= 3 && context?.Activated == true)
             {
                 shard.Abilities.FireAbilityTrigger(character.EntityId, AbilityTriggerEvent.AbilityActivated, new AbilityTriggerArgs(Ultimate: abilitySlot == 3, AbilityId: abilityId));
             }
@@ -392,6 +354,14 @@ public static class Character_CombatController
 
         _logger.Debug("[DeactivateAbility] server={ServerTime} command={QueryTime} diff={DiffTime} slot={Slot} ability={AbilityId} exec={ExecId}", serverTime, query.Time, diffTime, query.AbilitySlotIndex, input.AbilityId, input.ExecutionId);
         character.Shard.Abilities.HandleDeactivateAbility(character, input.ExecutionId);
+    }
+
+    private static void ReportActivationFailure(CharacterEntity character, uint abilityId, Context context)
+    {
+        if (context != null && !context.Activated && !context.PreviousResult.Success && !context.PreviousResult.Yield)
+        {
+            character.SendAbilityFailed(abilityId, 0);
+        }
     }
 
     /// <summary>

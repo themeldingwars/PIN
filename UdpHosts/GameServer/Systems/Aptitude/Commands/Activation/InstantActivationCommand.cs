@@ -1,5 +1,6 @@
-using GameServer.Protocol;
+using GameServer.Entities.Character;
 using GameServer.StaticDB.Records.apt;
+using GameServer.Systems.Aptitude.Cooldowns;
 
 namespace GameServer.Systems.Aptitude.Commands.Activation;
 
@@ -15,29 +16,26 @@ public class InstantActivationCommand : Command, ICommand
 
     public override void Execute(Context context, ref CommandResult result)
     {
-        /*
-        if (context.Self is CharacterEntity { IsPlayerControlled: true } character)
+        context.InitTime ??= context.CurrentTime;
+        CooldownInfliction.Inflict(context, new CooldownInfliction.Spec(
+            Params.LocalCooldown,
+            Params.LocalCooldownPrecoolCount,
+            Params.CategoryCooldown,
+            Params.CategoryCooldownPrecoolCount,
+            Params.Category,
+            Params.GlobalCooldown,
+            Params.DurationRegop,
+            Params.PrecoolRegop,
+            Params.CategoryPrecoolRegop,
+            Params.PreventReset == 1,
+            false));
+
+        context.Activated = true;
+        if (CooldownInfliction.Owner(context) is CharacterEntity { IsPlayerControlled: true } character)
         {
-            var player = character.Player;
-            var message = new AbilityActivated
-            {
-                ActivatedAbilityId = context.AbilityId,
-                ActivatedTime = context.InitTime,
-                AbilityCooldownsData = new AbilityCooldownsData
-                {
-                    ActiveCooldowns_Group1 = Array.Empty<ActiveCooldown>(),
-                    ActiveCooldowns_Group2 = Array.Empty<ActiveCooldown>(),
-                    Unk = 0,
-                    GlobalCooldown_Activated_Time = context.InitTime,
-                    GlobalCooldown_ReadyAgain_Time = context.InitTime + Params.GlobalCooldown,
-                }
-            };
-            Logger.Information("ActivateAbility {ActivatedAbilityId} at {ActivatedTime}", message.ActivatedAbilityId, message.ActivatedTime);
-            player.NetChannels[ChannelType.ReliableGss].SendMessage(message, character.EntityId);
+            character.SendAbilityActivated(context.AbilityId, context.InitTime ?? context.CurrentTime);
         }
-        */
 
         result.SetPass();
-        return;
     }
 }

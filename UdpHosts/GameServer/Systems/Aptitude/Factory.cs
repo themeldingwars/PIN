@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using GameServer.StaticDB;
 using GameServer.Systems.Aptitude.Commands.Activation;
 using GameServer.Systems.Aptitude.Commands.Calldown;
+using GameServer.Systems.Aptitude.Commands.Cooldown;
 using GameServer.Systems.Aptitude.Commands.Custom;
 using GameServer.Systems.Aptitude.Commands.Damage;
 using GameServer.Systems.Aptitude.Commands.Deployable;
@@ -82,8 +83,8 @@ public class Factory
                 return new TargetSelfCommand(SDBInterface.GetTargetSelfCommandDef(commandId));
             // case CommandType.TargetSingle:
             //     return new TargetSingleCommand(SDBInterface.GetTargetSingleCommandDef(commandId));
-            // case CommandType.TimeCooldown:
-            //     return new TimeCooldownCommand(SDBInterface.GetTimeCooldownCommandDef(commandId));
+            case CommandType.TimeCooldown:
+                return new TimeCooldownCommand(SDBInterface.GetTimeCooldownCommandDef(commandId));
             // case CommandType.ImpactAura:
             //     Zero instances in BaseCommandDef
             case CommandType.ImpactRemoveEffect:
@@ -342,8 +343,8 @@ public class Factory
             //     return new BombardmentCommand(SDBInterface.GetBombardmentCommandDef(commandId));
             // case CommandType.RequireResource:
             //     return new RequireResourceCommand(SDBInterface.GetRequireResourceCommandDef(commandId));
-            // case CommandType.InflictCooldown:
-            //     return new InflictCooldownCommand(SDBInterface.GetInflictCooldownCommandDef(commandId));
+            case CommandType.InflictCooldown:
+                return new InflictCooldownCommand(SDBInterface.GetInflictCooldownCommandDef(commandId));
             case CommandType.RequireMovestate:
                 return new RequireMovestateCommand(SDBInterface.GetRequireMovestateCommandDef(commandId));
             // case CommandType.GrantOwnerItem:
@@ -403,8 +404,8 @@ public class Factory
             //     return new RequireEnergyByRangeCommand(SDBInterface.GetRequireEnergyByRangeCommandDef(commandId));
             // case CommandType.NetworkStealth:
             //     return new NetworkStealthCommand(CustomDBInterface.GetNetworkStealthCommandDef(commandId));
-            // case CommandType.ResetCooldowns:
-            //     return new ResetCooldownsCommand(CustomDBInterface.GetResetCooldownsCommandDef(commandId));
+            case CommandType.ResetCooldowns:
+                return new ResetCooldownsCommand(CustomDBInterface.GetResetCooldownsCommandDef(commandId));
             // case CommandType.RewardAssist:
             //     return new RewardAssistCommand(CustomDBInterface.GetRewardAssistCommandDef(commandId));
             // case CommandType.DeployableUpgrade:
@@ -727,8 +728,8 @@ public class Factory
                 // env `both`, but no such table in SDB?
             // case CommandType.ForceRespawn:
             //     return new ForceRespawnCommand(CustomDBInterface.GetForceRespawnCommandDef(commandId));
-            // case CommandType.ReduceCooldowns:
-            //     return new ReduceCooldownsCommand(CustomDBInterface.GetReduceCooldownsCommandDef(commandId));
+            case CommandType.ReduceCooldowns:
+                return new ReduceCooldownsCommand(CustomDBInterface.GetReduceCooldownsCommandDef(commandId));
             // case CommandType.RequireArcActive:
                 // Zero instances in BaseCommandDef
             case CommandType.AttemptToCalldownVehicle:

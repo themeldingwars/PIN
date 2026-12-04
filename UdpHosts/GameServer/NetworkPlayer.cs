@@ -148,6 +148,8 @@ public class NetworkPlayer : NetworkClient, INetworkPlayer
         // carries over, and the frame's default abilities run again.
         CharacterEntity.ResetCombatState("respawn");
         AssignedShard.Abilities.FireAbilityTrigger(CharacterEntity.EntityId, AbilityTriggerEvent.Respawned, new AbilityTriggerArgs());
+        CharacterEntity.RefreshAbilitySlotCooldownEnds();
+        CharacterEntity.SendAbilityCooldowns();
 
         CharacterEntity.LogSpeedSnapshot("after respawn");
 
