@@ -300,9 +300,9 @@ public sealed class ShapeTriangulator
             var d0 = RadialDir(i, _radialSegments);
             var d1 = RadialDir(i + 1, _radialSegments);
 
-            // cylindrical side (bottom ring -> top ring)
-            Emit(output, Transform(pose, basis, (-hl * Vector3.UnitY) + (d0 * r)), Transform(pose, basis, (-hl * Vector3.UnitY) + (d1 * r)), Transform(pose, basis, (hl * Vector3.UnitY) + (d1 * r)));
-            Emit(output, Transform(pose, basis, (-hl * Vector3.UnitY) + (d0 * r)), Transform(pose, basis, (hl * Vector3.UnitY) + (d1 * r)), Transform(pose, basis, (hl * Vector3.UnitY) + (d0 * r)));
+            // Wound outward like the cylinder, FlipWinding turns it the way Recast wants
+            Emit(output, Transform(pose, basis, (-hl * Vector3.UnitY) + (d0 * r)), Transform(pose, basis, (hl * Vector3.UnitY) + (d1 * r)), Transform(pose, basis, (-hl * Vector3.UnitY) + (d1 * r)));
+            Emit(output, Transform(pose, basis, (-hl * Vector3.UnitY) + (d0 * r)), Transform(pose, basis, (hl * Vector3.UnitY) + (d0 * r)), Transform(pose, basis, (hl * Vector3.UnitY) + (d1 * r)));
 
             // top hemisphere approximated as a cone fan from the top pole
             Emit(output, Transform(pose, basis, topPole), Transform(pose, basis, (hl * Vector3.UnitY) + (d1 * r)), Transform(pose, basis, (hl * Vector3.UnitY) + (d0 * r)));

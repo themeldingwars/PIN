@@ -15,7 +15,7 @@ public sealed record NavMeshMetadata
     public const string Suffix = ".nav.meta";
 
     /// <summary>Bumped when the layout of the <c>.nav</c> or the triangulation it is baked from changes, so older files are rejected.</summary>
-    public const int CurrentFormatVersion = 2;
+    public const int CurrentFormatVersion = 3;
 
     private static readonly JsonSerializerOptions _serializerOptions = new() { WriteIndented = true };
 
