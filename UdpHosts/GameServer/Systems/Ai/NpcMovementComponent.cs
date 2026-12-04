@@ -105,6 +105,8 @@ public sealed class NpcMovementComponent
 
     public float AggroRangeMultiplier { get; set; } = 1f;
 
+    public bool Passive { get; set; }
+
     public ulong ProvokedBy { get; private set; }
 
     public ulong ProvokedUntil { get; private set; }

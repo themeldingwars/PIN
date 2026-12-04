@@ -450,8 +450,22 @@ public class EntityManager
             bool vehicleTest = false;
             bool factionTest = false;
             bool followTest = false;
-            bool patrolTest = true;
-            bool wanderTest = true;
+            bool patrolTest = false;
+            bool wanderTest = false;
+            bool jukeTest = true;
+
+            if (jukeTest)
+            {
+                var jukeCenter = new Vector3(0f, 20f, 0f);
+                var juker = SpawnCharacter(326, jukeCenter, level: 45, orientation: Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI));
+                juker.SetMaxHealth(100000000, true);
+                if (juker.NpcMovement is { } jukeMovement)
+                {
+                    jukeMovement.Passive = true;
+                }
+
+                _shard.AI.Patrol(juker, [jukeCenter - new Vector3(3.5f, 0f, 0f), jukeCenter + new Vector3(3.5f, 0f, 0f)], true);
+            }
 
             // Follow-mode demo: a follower NPC trails a leader NPC within a leash radius. Move the leader with the
             // admin `move` command and watch the follower chase, hold, and re-engage as the leader moves.

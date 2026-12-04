@@ -122,7 +122,7 @@ public sealed class NpcBehaviorSystem
             }
 
             var config = comp.Behavior;
-            var aggro = IsCombatCapable(config) ? FindAggroTarget(npc, comp, ResolveAggroRadius(config) * comp.AggroRangeMultiplier) : null;
+            var aggro = !comp.Passive && IsCombatCapable(config) ? FindAggroTarget(npc, comp, ResolveAggroRadius(config) * comp.AggroRangeMultiplier) : null;
 
             if (aggro != null)
             {
