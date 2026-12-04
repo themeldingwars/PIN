@@ -83,6 +83,8 @@ public static class InstanceTransfer
         }
 
         player.PendingTransfer = null;
+        var characterId = player.CharacterId;
+        var reserved = LoginService.ReserveCharacter(characterId);
         player.AssignedShard.MigrateOut(player);
         player.CharacterEntity = null;
 
@@ -92,12 +94,27 @@ public static class InstanceTransfer
         var characterGuid = player.CharacterId + (byte)GuidService.AdditionalTypes.Character;
         target.Post(() =>
         {
+            try
+            {
+                if (player.NetClosedAt == null)
+                {
+                    target.TransferIn(player);
+                }
+            }
+            finally
+            {
+                // From here on the login checks find the client on the target shard
+                if (reserved)
+                {
+                    LoginService.ReleaseCharacter(characterId);
+                }
+            }
+
             if (player.NetClosedAt != null)
             {
                 return;
             }
 
-            target.TransferIn(player);
             _ = Task.Run(async () =>
             {
                 try
