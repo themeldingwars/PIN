@@ -27,7 +27,20 @@ public class Chain
     {
         using var logContext = Serilog.Context.LogContext.PushProperty("ExecutionId", context.ExecutionId);
         bool debug = context.ExecutionHint is not (ExecutionHint.DurationEffect or ExecutionHint.UpdateEffect);
+        var wasQuiet = AptitudeTargets.Quiet;
+        AptitudeTargets.Quiet = !debug;
+        try
+        {
+            Run(context, ref result, method, debug);
+        }
+        finally
+        {
+            AptitudeTargets.Quiet = wasQuiet;
+        }
+    }
 
+    private void Run(Context context, ref CommandResult result, ExecutionMethod method, bool debug)
+    {
         if (debug)
         {
             context.Targets.TryPeek(out var res);
@@ -62,7 +75,11 @@ public class Chain
             var done = method == ExecutionMethod.OrChain ? result.Success : !result.Success;
             if (done || result.Yield || result.Halt)
             {
-                _logger.Debug("Chain {ChainId} Ends At Command {CommandId} due to Result Code {Code}", Id, command.Id, result);
+                if (debug)
+                {
+                    _logger.Debug("Chain {ChainId} Ends At Command {CommandId} due to Result Code {Code}", Id, command.Id, result);
+                }
+
                 break;
             }
         }

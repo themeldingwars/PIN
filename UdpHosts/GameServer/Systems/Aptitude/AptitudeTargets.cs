@@ -9,6 +9,9 @@ public class AptitudeTargets : IEnumerable<IAptitudeTarget>
 {
     private static readonly ILogger _logger = Log.ForContext<AptitudeTargets>();
 
+    [ThreadStatic]
+    public static bool Quiet;
+
     private readonly List<IAptitudeTarget> _targets;
 
     public AptitudeTargets()
@@ -57,7 +60,10 @@ public class AptitudeTargets : IEnumerable<IAptitudeTarget>
 
         PrintTargets();
 
-        _logger.Debug("Pushing new target: {target}", target);
+        if (!Quiet)
+        {
+            _logger.Debug("Pushing new target: {target}", target);
+        }
 
         _targets.Add(target);
     }
@@ -72,7 +78,10 @@ public class AptitudeTargets : IEnumerable<IAptitudeTarget>
         {
             result = _targets[^1];
 
-            _logger.Debug("Popping target: {result}", result);
+            if (!Quiet)
+            {
+                _logger.Debug("Popping target: {result}", result);
+            }
 
             _targets.RemoveAt(_targets.Count - 1);
 
@@ -92,7 +101,10 @@ public class AptitudeTargets : IEnumerable<IAptitudeTarget>
         {
             result = _targets[^1];
 
-            _logger.Debug("Peeking at target: {result}", result);
+            if (!Quiet)
+            {
+                _logger.Debug("Peeking at target: {result}", result);
+            }
 
             return true;
         }
@@ -118,7 +130,10 @@ public class AptitudeTargets : IEnumerable<IAptitudeTarget>
     {
         PrintTargets();
 
-        _logger.Debug("Removing first {number} targets", number);
+        if (!Quiet)
+        {
+            _logger.Debug("Removing first {number} targets", number);
+        }
 
         _targets.RemoveRange(0, Math.Min(number, _targets.Count));
     }
@@ -127,7 +142,10 @@ public class AptitudeTargets : IEnumerable<IAptitudeTarget>
     {
         PrintTargets();
 
-        _logger.Debug("Popping last {number} targets", number);
+        if (!Quiet)
+        {
+            _logger.Debug("Popping last {number} targets", number);
+        }
 
         _targets.RemoveRange(_targets.Count - Math.Min(number, _targets.Count), Math.Min(number, _targets.Count));
     }
@@ -144,6 +162,11 @@ public class AptitudeTargets : IEnumerable<IAptitudeTarget>
 
     public void PrintTargets()
     {
+        if (Quiet)
+        {
+            return;
+        }
+
         var s = string.Empty;
 
         foreach (var e in _targets)
