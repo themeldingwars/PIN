@@ -91,6 +91,13 @@ public static class LoginService
         };
     }
 
+    // The connection may stay open until the client answers, its character id mustn't block a retry on a new one
+    internal static void RefuseLogin(NetworkClient client)
+    {
+        client.Player.CharacterId = 0;
+        CloseLogin(client);
+    }
+
     /// <summary>
     ///     The checks that can be made about the connection itself
     /// </summary>
@@ -379,13 +386,6 @@ public static class LoginService
 
         _logger.Information("Zone {ZoneId} isn't known, using the default zone", zoneId);
         return DataUtils.GetZone(_shards.DefaultShard.ZoneId);
-    }
-
-    // The connection may stay open until the client answers, its character id mustn't block a retry on a new one
-    private static void RefuseLogin(NetworkClient client)
-    {
-        client.Player.CharacterId = 0;
-        CloseLogin(client);
     }
 
     /// <summary>
