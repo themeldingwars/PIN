@@ -670,10 +670,18 @@ public sealed class NpcMovementSystem
         }
         else if (comp.IsMoving)
         {
-            // Strafe and back-off legs play out, arrival re-arms the strafe below
+            // Strafe and back-off legs play out, arrival re-arms the strafe below. An approach ends at the combat
+            // distance, the band above it only decides when to close in again.
             if (!comp.CombatKeepLeg)
             {
-                StopNpc(npc, comp);
+                if (distance > comp.CombatDist)
+                {
+                    comp.UpdateDestination(target.Position);
+                }
+                else
+                {
+                    StopNpc(npc, comp);
+                }
             }
 
             return;
