@@ -191,7 +191,15 @@ public class Shard : IShard
             catch (Exception e)
             {
                 Logger.Error(e, "Network tick of socket {SocketId} failed", client.SocketId);
-                client.Close("its network tick failed");
+                try
+                {
+                    client.Close("its network tick failed");
+                }
+                catch (Exception closeError)
+                {
+                    // Closing saves and leaves the shard, the broken client state can make that throw too
+                    Logger.Error(closeError, "Closing socket {SocketId} failed", client.SocketId);
+                }
             }
         }
 
@@ -303,7 +311,16 @@ public class Shard : IShard
         {
             if (Entities.ContainsKey(player.CharacterId))
             {
-                EntityMan.Remove(player.CharacterId);
+                try
+                {
+                    EntityMan.Remove(player.CharacterId);
+                }
+                catch (Exception e)
+                {
+                    // The login check refuses the character for as long as its entity is here
+                    Logger.Error(e, "Removing the character {CharacterId:X} of socket {SocketId} failed", player.CharacterId, player.SocketId);
+                    Entities.Remove(player.CharacterId);
+                }
             }
 
             Clients.Remove(player.SocketId);

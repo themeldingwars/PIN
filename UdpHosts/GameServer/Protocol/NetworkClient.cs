@@ -149,9 +149,16 @@ public class NetworkClient : INetworkClient
         if (this is INetworkPlayer player)
         {
             // A crash or a lost connection never sends RequestLogout, and the character has to be saved before it leaves
-            player.SaveSession();
-            FriendsList.ReportOffline(player);
-            AssignedShard?.MigrateOut(player);
+            try
+            {
+                player.SaveSession();
+                FriendsList.ReportOffline(player);
+            }
+            finally
+            {
+                // Otherwise a failed save keeps the character in the world, and its logins get refused
+                AssignedShard?.MigrateOut(player);
+            }
         }
     }
 
