@@ -66,6 +66,16 @@ public static class InventoryCommands
     /// <param name="slotIndex">The dbitems::LoadoutSlot id of the slot</param>
     /// <param name="itemGuid">The item to put in the slot</param>
     /// <returns>The command to send</returns>
+    public static Command DeleteItem(ulong characterGuid, ulong itemGuid)
+        => new()
+        {
+            DeleteInventoryItem = new DeleteInventoryItem()
+            {
+                CharacterGuid = characterGuid,
+                ItemGuid = (long)itemGuid,
+            }
+        };
+
     public static Command SaveLoadoutSlot(ulong characterGuid, int loadoutId, uint configId, byte slotIndex, ulong itemGuid)
         => new()
         {

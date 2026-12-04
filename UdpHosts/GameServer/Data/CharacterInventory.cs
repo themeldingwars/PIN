@@ -409,6 +409,52 @@ public class CharacterInventory
         return _resources.TryGetValue(sdbId, out var value) ? value.Quantity : 0;
     }
 
+    public bool ConsumeItem(uint sdbId)
+    {
+        if (GetResourceQuantity(sdbId) > 0)
+        {
+            return ConsumeResource(sdbId, 1);
+        }
+
+        var equipped = _loadouts.Values
+            .SelectMany(loadout => loadout.LoadoutConfigs ?? [])
+            .SelectMany(config => config.Items ?? [])
+            .Select(slot => slot.ItemGUID)
+            .ToHashSet();
+        var guid = _items.Values.Where(item => item.SdbId == sdbId && !equipped.Contains(item.GUID)).Select(item => item.GUID).FirstOrDefault();
+        if (guid == 0)
+        {
+            return false;
+        }
+
+        var removed = _items[guid];
+        _items.Remove(guid);
+        _itemModules.Remove(guid);
+        removed.ChangeType = 2;
+        if (EnablePartialUpdates)
+        {
+            _player.NetChannels[ChannelType.ReliableGss].SendMessage(
+                new InventoryUpdate
+                {
+                    ClearExistingData = 0,
+                    Items = [removed],
+                    Resources = [],
+                    Loadouts = [],
+                    UpdateMailInventory = 1,
+                    MailItems = [],
+                    MailResources = []
+                },
+                _character.EntityId);
+        }
+
+        if (_persistChanges)
+        {
+            _ = GRPCService.SendCommandAsync(InventoryCommands.DeleteItem(CharacterGuid, guid));
+        }
+
+        return true;
+    }
+
     public uint GetItemCount(uint sdbId)
     {
         return (uint)_items.Values.Count(item => item.SdbId == sdbId) + GetResourceQuantity(sdbId);
