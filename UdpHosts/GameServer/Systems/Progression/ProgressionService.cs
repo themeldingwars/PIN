@@ -136,10 +136,10 @@ public class ProgressionService
     }
 
     /// <summary>
-    ///     Sends the client the XP and level of one of the player's battleframes.
+    ///     Sends the client the XP and level of every battleframe the player has, the way retail does at login.
     /// </summary>
-    /// <param name="player">The player whose frame to report.</param>
-    /// <param name="chassisId">The chassis whose XP and level to report.</param>
+    /// <param name="player">The player whose frames to report.</param>
+    /// <param name="chassisId">A chassis to report even when the player has no saved progression for it.</param>
     public void SendXpRefresh(INetworkPlayer player, uint chassisId)
     {
         if (player?.CharacterEntity is not { } character)
@@ -147,24 +147,32 @@ public class ProgressionService
             return;
         }
 
-        var frame = player.Battleframes.Get(chassisId);
-
-        player.NetChannels[ChannelType.ReliableGss].SendMessage(
-            new ProgressionXPRefresh
+        var frames = player.Battleframes.All.Values
+            .Where(frame => !frame.Placeholder || frame.ChassisId == chassisId)
+            .OrderBy(frame => frame.ChassisId)
+            .Select(frame => new ProgressionFrameInfo
             {
-                Frames =
-                [
-                    new ProgressionFrameInfo
-                    {
-                        ChassisID = chassisId,
-                        CurrentXp = (uint)(frame?.CurrentXp ?? 0),
-                        LifetimeXp = (uint)(frame?.LifetimeXp ?? 0),
-                        CurrentLevel = frame?.Level ?? character.Level,
-                        Unk = 0,
-                    },
-                ],
-            },
-            character.EntityId);
+                ChassisID = frame.ChassisId,
+                CurrentXp = (uint)frame.CurrentXp,
+                LifetimeXp = (uint)frame.LifetimeXp,
+                CurrentLevel = frame.Level,
+                Unk = 0,
+            })
+            .ToList();
+
+        if (chassisId != 0 && frames.All(frame => frame.ChassisID != chassisId))
+        {
+            frames.Add(new ProgressionFrameInfo
+            {
+                ChassisID = chassisId,
+                CurrentXp = 0,
+                LifetimeXp = 0,
+                CurrentLevel = character.Level,
+                Unk = 0,
+            });
+        }
+
+        player.NetChannels[ChannelType.ReliableGss].SendMessage(new ProgressionXPRefresh { Frames = [.. frames] }, character.EntityId);
     }
 
     /// <summary>
