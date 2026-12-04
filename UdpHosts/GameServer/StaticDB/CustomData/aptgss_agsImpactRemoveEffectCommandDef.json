@@ -6891,7 +6891,9 @@
 	},
 	{
 		"id": 971058,
-		"comment": ""
+		"comment": "Siegebreaker lunge cleanup, removes the lunge hit effect 9686",
+		"effect_id": 9686,
+		"remove_from_self": true
 	},
 	{
 		"id": 974169,

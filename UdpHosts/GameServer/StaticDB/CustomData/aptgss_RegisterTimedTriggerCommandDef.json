@@ -173,15 +173,21 @@
   },
   {
     "id": 971059,
-    "comment": ""
+    "comment": "Siegebreaker lunge dash, 15m slide over 900ms. Review delay_ms, 222 assumes it follows the 3m step",
+    "chain": 971056,
+    "delay_ms": 222
   },
   {
     "id": 971060,
-    "comment": ""
+    "comment": "Siegebreaker lunge trail, applies effect 9686. delay_ms 270 measured from replays",
+    "chain": 971057,
+    "delay_ms": 270
   },
   {
     "id": 971061,
-    "comment": ""
+    "comment": "Siegebreaker lunge cleanup, ImpactRemoveEffect 971058. Review delay_ms, 200 is a placeholder",
+    "chain": 971058,
+    "delay_ms": 200
   },
   {
     "id": 1012864,

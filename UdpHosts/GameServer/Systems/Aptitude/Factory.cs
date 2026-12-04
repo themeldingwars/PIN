@@ -627,8 +627,8 @@ public class Factory
             //     return new AddAccountGroupCommand(CustomDBInterface.GetAddAccountGroupCommandDef(commandId));
             case CommandType.RequireInitiatorExists:
                 return new RequireInitiatorExistsCommand(CustomDBInterface.GetRequireInitiatorExistsCommandDef(commandId));
-            // case CommandType.RegisterTimedTrigger:
-            //     return new RegisterTimedTriggerCommand(CustomDBInterface.GetRegisterTimedTriggerCommandDef(commandId));
+            case CommandType.RegisterTimedTrigger:
+                return new RegisterTimedTriggerCommand(CustomDBInterface.GetRegisterTimedTriggerCommandDef(commandId));
             // case CommandType.Taunt:
             //     return new TauntCommand(CustomDBInterface.GetTauntCommandDef(commandId));
             // case CommandType.StartArc:

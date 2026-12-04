@@ -599,7 +599,7 @@ public class CustomDBLoader
 
     public Dictionary<uint, RegisterTimedTriggerCommandDef> LoadRegisterTimedTriggerCommandDef()
     {
-        return LoadJSON<RegisterTimedTriggerCommandDef>("./StaticDB/CustomData/Todo/aptgss_RegisterTimedTriggerCommandDef.json")
+        return LoadJSON<RegisterTimedTriggerCommandDef>("./StaticDB/CustomData/aptgss_RegisterTimedTriggerCommandDef.json")
             .ToDictionary(row => row.Id);
     }
 
