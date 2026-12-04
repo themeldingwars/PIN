@@ -340,10 +340,15 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         return IsPlayerControlled ? StaticInfo.DisplayName : $"Character {_monsterTypeId} ({EntityId:X8})";
     }
 
-    public void LoadMonster(uint typeId, byte level = DefaultLevel)
+    public void LoadMonster(uint typeId, byte level = DefaultLevel, WarpaintPalettes? warpaint = null)
     {
         var monsterInfo = SDBInterface.GetMonster(typeId);
         SelectedMonsterVisuals monsterVisuals = LoadMonsterVisuals(typeId);
+        if (warpaint is { } palettes)
+        {
+            monsterVisuals.ChassiWarpaint = SDBUtils.GetChassisWarpaint(monsterVisuals.ChassisId, palettes.Fullbody, palettes.Armor, palettes.Bodysuit, palettes.Glow);
+        }
+
         IsNpc = true;
         ApplyProgressionLevels(level, DefaultEliteLevel);
         _monsterTypeId = typeId;

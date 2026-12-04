@@ -9,6 +9,7 @@ using Aero.Protocol;
 using AeroMessages.GSS.Character;
 using AeroMessages.GSS.Character.Event;
 using AeroMessages.GSS.Melding.View;
+using GameServer.Data;
 using GameServer.Entities;
 using GameServer.Entities.AreaVisualData;
 using GameServer.Entities.Carryable;
@@ -73,12 +74,12 @@ public class EntityManager
         return _scopedPlayersByEntity.TryGetValue(entityId, out var players) && players.Contains(player);
     }
 
-    public CharacterEntity SpawnCharacter(uint typeId, Vector3 position, CharacterEntity owner = null, bool canBleedout = false, byte level = CharacterEntity.DefaultLevel, bool hidden = false)
+    public CharacterEntity SpawnCharacter(uint typeId, Vector3 position, CharacterEntity owner = null, bool canBleedout = false, byte level = CharacterEntity.DefaultLevel, bool hidden = false, WarpaintPalettes? warpaint = null, Quaternion? orientation = null)
     {
         var characterEntity = new CharacterEntity(_shard, _shard.GetNextGuid(), owner);
 
         characterEntity.SetHidden(hidden);
-        characterEntity.LoadMonster(typeId, level);
+        characterEntity.LoadMonster(typeId, level, warpaint);
         characterEntity.CanBleedout = canBleedout;
 
         // Players see a monster from its CharInfo's scope range, 150 m for most of them, otherwise from the default 100 m
@@ -89,6 +90,13 @@ public class EntityManager
 
         characterEntity.SetCharacterState(CharacterStateData.CharacterStatus.Living, _shard.CurrentTime);
         characterEntity.SetPosition(position);
+        if (orientation is { } facing)
+        {
+            var forward = Vector3.Transform(Vector3.UnitY, facing);
+            characterEntity.SetOrientation(facing);
+            characterEntity.SetAimDirection(Vector3.Normalize(new Vector3(-forward.X, forward.Y, 0f)));
+        }
+
         characterEntity.SetSpawnPose();
 
         if (!hidden)
@@ -498,6 +506,11 @@ public class EntityManager
                 SpawnCharacter(1304, new Vector3(11.5f, 15f, 0f)); // Black Hills Bandit (22)
             }
         }
+    }
+
+    public bool TryGetContentDeployable(string contentId, out DeployableEntity deployable)
+    {
+        return _contentDeployables.TryGetValue(contentId, out deployable);
     }
 
     public void SpawnZoneEntities(uint zoneId)
