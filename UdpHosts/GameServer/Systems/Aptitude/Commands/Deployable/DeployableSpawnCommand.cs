@@ -21,7 +21,8 @@ public class DeployableSpawnCommand : Command, ICommand
         if (Params.DeployableTypeId != null && Params.DeployableTypeId != 0)
         {
             var typeId = (uint)Params.DeployableTypeId;
-            var entity = context.Shard.EntityMan.SpawnDeployable(typeId, position, orientation);
+            var owner = context.Initiator as Entities.Character.CharacterEntity;
+            var entity = context.Shard.EntityMan.SpawnDeployable(typeId, position, orientation, owner, useOwnerFaction: owner != null, abilitySrcId: context.SourceAbilityId);
 
             if (entity == null)
             {

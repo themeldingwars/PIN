@@ -608,6 +608,30 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
 
     public IReadOnlyList<uint> AmmoRiders => _ammoRiders;
 
+    private void RemoveBattleframeDeployables(CharacterLoadout previous)
+    {
+        var abilities = new HashSet<uint>();
+        foreach (var slot in new[] { AbilitySlotType.Ability1, AbilitySlotType.Ability2, AbilitySlotType.Ability3, AbilitySlotType.AbilityHKM })
+        {
+            var itemId = previous.GetAbilityModuleIdBySlotIndex((byte)slot);
+            if (itemId != 0 && SDBInterface.GetAbilityModule(itemId)?.AbilityChainId is { } abilityId and not 0)
+            {
+                abilities.Add(abilityId);
+            }
+        }
+
+        var owned = Shard.Entities.Values
+            .OfType<DeployableEntity>()
+            .Where(deployable => ReferenceEquals(deployable.Owner, this) && abilities.Contains(deployable.AbilitySrcId))
+            .ToList();
+
+        foreach (var deployable in owned)
+        {
+            Logger.Debug("{Entity} switched battleframe from {ChassisId}, removing {Deployable} from ability {AbilityId}", this, previous.ChassisID, deployable, deployable.AbilitySrcId);
+            Shard.EntityMan.Remove(deployable);
+        }
+    }
+
     public void AddAmmoRider(uint ammoId)
     {
         _ammoRiders.Add(ammoId);
@@ -995,6 +1019,10 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     public void ApplyLoadout(CharacterLoadout loadout)
     {
         uint previousChassisId = CurrentLoadout?.ChassisID ?? 0u;
+        if (CurrentLoadout != null && previousChassisId != 0 && previousChassisId != loadout.ChassisID)
+        {
+            RemoveBattleframeDeployables(CurrentLoadout);
+        }
 
         Shard.Admin.ApplyEquipmentOverrides(Player, loadout);
         if (!IsNpc)

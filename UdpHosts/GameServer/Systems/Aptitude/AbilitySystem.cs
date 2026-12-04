@@ -562,6 +562,7 @@ public class AbilitySystem
             ExecutionId = execId,
             ChainId = chainId,
             AbilityId = abilityId,
+            SourceAbilityId = abilityId,
             Targets = targets,
             CurrentTime = activationTime,
             ExecutionHint = ExecutionHint.Ability

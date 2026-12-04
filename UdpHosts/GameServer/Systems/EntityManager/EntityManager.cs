@@ -160,17 +160,22 @@ public class EntityManager
         return vehicleEntity;
     }
 
-    public DeployableEntity SpawnDeployable(uint typeId, Vector3 position, Quaternion orientation, CharacterEntity owner = null, bool useOwnerFaction = false, byte overrideFactionId = 0)
+    public DeployableEntity SpawnDeployable(uint typeId, Vector3 position, Quaternion orientation, CharacterEntity owner = null, bool useOwnerFaction = false, byte overrideFactionId = 0, uint abilitySrcId = 0)
     {
         var deployableInfo = SDBInterface.GetDeployable(typeId);
-        var deployableEntity = new DeployableEntity(_shard, _shard.GetNextGuid(), typeId, 0, deployableInfo.Damageresponse, owner);
+        var deployableEntity = new DeployableEntity(_shard, _shard.GetNextGuid(), typeId, abilitySrcId, deployableInfo.Damageresponse, owner);
         var aimDirection = new Vector3(deployableInfo.AimDirection.x, deployableInfo.AimDirection.y, deployableInfo.AimDirection.z);
         deployableEntity.SetPosition(position);
         deployableEntity.SetOrientation(orientation);
         deployableEntity.SetAimDirection(aimDirection);
         deployableEntity.Scale = deployableInfo.Scale;
-        deployableEntity.SetMaxHealth(deployableInfo.StartHitpoints);
-        deployableEntity.SetCurrentHealth(deployableInfo.StartHitpoints);
+        var maxHealth = ScaledDeployableHealth(deployableInfo, owner);
+        deployableEntity.SetMaxHealth(maxHealth);
+        deployableEntity.SetCurrentHealth(maxHealth);
+        if (owner != null)
+        {
+            deployableEntity.SetLevel(owner.EffectiveLevel, 0);
+        }
 
         // Determine faction
         byte factionId = 1;
@@ -379,6 +384,16 @@ public class EntityManager
         }
 
         return carryableEntity;
+    }
+
+    private static int ScaledDeployableHealth(StaticDB.Records.dbcharacter.Deployable info, CharacterEntity owner)
+    {
+        if (owner == null || info.ScalingTableId == 0 || info.StandardHealth <= 0f || SDBInterface.GetMonsterScaling(owner.EffectiveLevel) is not { } scaling)
+        {
+            return info.StartHitpoints;
+        }
+
+        return Math.Max(1, (int)MathF.Round(info.StandardHealth * scaling.Health));
     }
 
     public TinyObjectEntity SpawnTinyObject(uint type, Vector3 position, CharacterEntity container)

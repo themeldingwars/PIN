@@ -46,6 +46,7 @@ public class FireProjectileCommand : Command, ICommand
             UseWeaponDamage = Params.UseWeaponDamage != 0,
             ActivationTime = activationTime,
             ExecutionId = context.ExecutionId,
+            SourceAbilityId = context.SourceAbilityId,
 
             // The logical time the projectile should fire at. UpdateWaitAndFireOnceCommand temporarily rewinds
             // context.CurrentTime to the delayed fire time, so this is the attack time rather than the tick time.

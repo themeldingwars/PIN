@@ -17,6 +17,7 @@ public class ImpactToggleEffectCommand : Command, ICommand
         Context effectContext = new Context(context.Shard, context.Initiator, context.Self)
         {
             ExecutionId = context.ExecutionId,
+            SourceAbilityId = context.SourceAbilityId,
             CurrentTime = context.CurrentTime,
         };
 

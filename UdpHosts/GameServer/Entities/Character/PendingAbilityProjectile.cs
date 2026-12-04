@@ -21,6 +21,7 @@ public struct PendingAbilityProjectile
     public bool UseWeaponDamage;
     public uint ActivationTime;
     public Guid ExecutionId;
+    public uint SourceAbilityId;
     public uint QueueTime;
     public uint FireTime;
 }

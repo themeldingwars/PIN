@@ -31,6 +31,7 @@ public class Context
 
     public uint ChainId { get; set; }
     public uint AbilityId { get; set; }
+    public uint SourceAbilityId { get; set; }
     public bool Success { get; set; }
     public IShard Shard { get; set; }
     public AbilitySystem Abilities { get; set; }
@@ -126,6 +127,7 @@ public class Context
         {
             ChainId = original.ChainId,
             AbilityId = original.AbilityId,
+            SourceAbilityId = original.SourceAbilityId,
             Success = original.Success,
             Shard = original.Shard,
             Abilities = original.Abilities,

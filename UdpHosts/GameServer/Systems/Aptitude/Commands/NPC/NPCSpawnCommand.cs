@@ -22,7 +22,7 @@ public class NPCSpawnCommand : Command, ICommand
         }
 
         var owner = Params.SetOwner ? context.Self as CharacterEntity : null;
-        var level = Params.Level != 0 ? Params.Level : CharacterEntity.DefaultLevel;
+        var level = Params.Level != 0 ? Params.Level : context.Self is Entities.Deployable.DeployableEntity { Level: > 0 } deployable ? deployable.Level : CharacterEntity.DefaultLevel;
 
         var spawned = context.Shard.EntityMan.SpawnCharacter(Params.MonsterId, context.InitPosition, owner, level: level, hidden: Params.Hidden);
         if (spawned == null)

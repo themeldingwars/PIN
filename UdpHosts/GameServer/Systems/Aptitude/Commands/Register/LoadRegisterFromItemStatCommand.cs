@@ -40,6 +40,11 @@ public class LoadRegisterFromItemStatCommand : Command, ICommand
             target = context.Initiator;
         }
 
+        if (target is Entities.Deployable.DeployableEntity { Owner: CharacterEntity owner })
+        {
+            target = owner;
+        }
+
         if (target is not CharacterEntity character)
         {
             Logger.Warning("{Command} {CommandId} target is not a Character, is something wrong?", nameof(LoadRegisterFromItemStatCommand), Params.Id);

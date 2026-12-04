@@ -3,6 +3,7 @@ using AeroMessages.GSS;
 using AeroMessages.GSS.Character.Event;
 using GameServer.Entities;
 using GameServer.Entities.Character;
+using GameServer.Entities.Deployable;
 using GameServer.Protocol;
 using Serilog;
 
@@ -37,6 +38,13 @@ public class HitFeedback
     /// <param name="damageType">The dbcharacter::DamageType id the hit was dealt with</param>
     /// <param name="headshot">Whether the hit landed on a head hit shape</param>
     /// <param name="crit">Whether the hit was a critical</param>
+    private static DeployableEntity OwnedDeployable(IEntity source) => source switch
+    {
+        DeployableEntity deployable => deployable,
+        CharacterEntity { TurretControlledBy.Parent: DeployableEntity deployable } => deployable,
+        _ => null,
+    };
+
     public void SendHitFeedback(IEntity target, IEntity source, int damage, byte damageType, bool headshot, bool crit)
     {
         // Build feedback
@@ -83,6 +91,16 @@ public class HitFeedback
                 sourceCharacter.EntityId);
             _shard.SuperCharge.OnDamageDealt(sourceCharacter, damage);
             sourceCharacter.MarkInCombat();
+        }
+        else if (OwnedDeployable(source) is { Owner: { IsPlayerControlled: true } owner } deployable)
+        {
+            owner.Player.NetChannels[ChannelType.ReliableGss].SendMessage(new DealtHit
+            {
+                HaveDamage = 1,
+                DamageData = damageData with { HaveDealer = 1, Dealer = deployable.AeroEntityId },
+                DamageFlags = damageFlags,
+            },
+                owner.EntityId);
         }
 
         // Target Took Hit Feedback. ViewKickScale is the camera kick multiplier the client scales by

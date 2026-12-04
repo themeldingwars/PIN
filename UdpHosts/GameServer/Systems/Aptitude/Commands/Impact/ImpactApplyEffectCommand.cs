@@ -19,6 +19,7 @@ public class ImpactApplyEffectCommand : Command, ICommand
         Context effectContext = new Context(context.Shard, context.Initiator, context.Self)
         {
             ExecutionId = context.ExecutionId,
+            SourceAbilityId = context.SourceAbilityId,
             CurrentTime = context.CurrentTime,
             ExecutionHint = ExecutionHint.ApplyEffect,
             DamagePoints = context.DamagePoints,

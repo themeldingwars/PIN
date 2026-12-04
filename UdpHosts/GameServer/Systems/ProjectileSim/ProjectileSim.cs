@@ -37,7 +37,7 @@ public class ProjectileSim
         _activeProjectiles = new ConcurrentDictionary<(ulong EntityId, uint TraceId), ActiveProjectile>();
     }
 
-    public void FireProjectile(CharacterEntity entity, uint trace, Vector3 origin, Vector3 direction, Ammo ammo, float range, float projectileSpeed, float impactRadius, float maxRadius, float damage, bool isAbilityProjectile = false, Guid? sourceExecutionId = null, uint? fireTime = null, float headshotMult = 1f, ulong ignoreEntityId = 0, bool carriesRiders = false)
+    public void FireProjectile(CharacterEntity entity, uint trace, Vector3 origin, Vector3 direction, Ammo ammo, float range, float projectileSpeed, float impactRadius, float maxRadius, float damage, bool isAbilityProjectile = false, Guid? sourceExecutionId = null, uint? fireTime = null, float headshotMult = 1f, ulong ignoreEntityId = 0, bool carriesRiders = false, uint sourceAbilityId = 0)
     {
         uint startTime = GetStartTime(fireTime);
         var ammoFlags = new AmmoFlags(ammo.Flags);
@@ -97,6 +97,7 @@ public class ProjectileSim
             NextPeriodAbilityTime = ammo.PeriodAbilityMs > 0 ? startTime + ammo.PeriodAbilityMs : 0,
             SourceExecutionId = sourceExecutionId,
             Riders = carriesRiders && entity.AmmoRiders.Count > 0 ? [.. entity.AmmoRiders] : null,
+            SourceAbilityId = sourceAbilityId,
         };
 
         _activeProjectiles.TryAdd((entity.EntityId, trace), projectile);
@@ -581,6 +582,11 @@ public class ProjectileSim
             initiate: context =>
             {
                 context.InitTime = time;
+                if (proj.SourceAbilityId != 0)
+                {
+                    context.SourceAbilityId = proj.SourceAbilityId;
+                }
+
                 context.DamagePoints = damagePoints;
                 context.DamageType = damageType;
                 context.ScaleMultiplier = scaleMultiplier;
