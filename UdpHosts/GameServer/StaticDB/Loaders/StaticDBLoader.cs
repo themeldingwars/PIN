@@ -305,6 +305,13 @@ public class StaticDBLoader : ISDBLoader
         .ToDictionary(row => row.Id);
     }
 
+    public Dictionary<uint, ushort[]> LoadItemCertificateRequirements()
+    {
+        return LoadStaticDB<ItemCertificateRequirements>("dbitems::ItemCertificateRequirements")
+        .GroupBy(row => row.ItemId)
+        .ToDictionary(group => group.Key, group => group.Select(row => row.RequiredCertificate).ToArray());
+    }
+
     public Dictionary<uint, EliteLevelsUpgradeTable> LoadEliteLevelsUpgradeTable()
     {
         return LoadStaticDB<EliteLevelsUpgradeTable>("dbelitelevels::EliteLevelsUpgradeTable")

@@ -80,6 +80,7 @@ public class SDBInterface
     private static Dictionary<uint, Battleframe> _battleframe;
     private static Dictionary<uint, ItemModule> _itemModule;
     private static Dictionary<uint, PerkModule> _perkModule;
+    private static Dictionary<uint, ushort[]> _itemCertificateRequirements;
     private static Dictionary<uint, EliteLevelsUpgradeTable> _eliteLevelsUpgradeTable;
     private static Dictionary<uint, float[]> _eliteLevelsTableEntries;
     private static Dictionary<uint, EliteLevelsSelectionTable[]> _eliteLevelsSelectionTable;
@@ -380,6 +381,7 @@ public class SDBInterface
         _battleframe = loader.LoadBattleframe();
         _itemModule = loader.LoadItemModule();
         _perkModule = loader.LoadPerkModule();
+        _itemCertificateRequirements = loader.LoadItemCertificateRequirements();
         _eliteLevelsUpgradeTable = loader.LoadEliteLevelsUpgradeTable();
         _eliteLevelsTableEntries = loader.LoadEliteLevelsTableEntries();
         _eliteLevelsSelectionTable = loader.LoadEliteLevelsSelectionTable();
@@ -699,6 +701,8 @@ public class SDBInterface
     public static Battleframe GetBattleframe(uint id) => _battleframe.GetValueOrDefault(id);
     public static ItemModule GetItemModule(uint id) => _itemModule.GetValueOrDefault(id);
     public static PerkModule GetPerkModule(uint id) => _perkModule.GetValueOrDefault(id);
+    public static IEnumerable<PerkModule> GetAllPerkModules() => _perkModule.Values;
+    public static ushort[] GetItemCertificateRequirements(uint itemId) => _itemCertificateRequirements.GetValueOrDefault(itemId) ?? [];
     public static EliteLevelsUpgradeTable GetEliteLevelsUpgrade(uint id) => _eliteLevelsUpgradeTable.GetValueOrDefault(id);
     public static IEnumerable<EliteLevelsUpgradeTable> GetEliteLevelsUpgrades() => _eliteLevelsUpgradeTable.Values;
     public static float[] GetEliteLevelsTableEntries(uint tableId) => _eliteLevelsTableEntries.GetValueOrDefault(tableId) ?? [];

@@ -70,6 +70,7 @@ public interface ISDBLoader
 
     Dictionary<uint, ItemModule> LoadItemModule();
     Dictionary<uint, PerkModule> LoadPerkModule();
+    Dictionary<uint, ushort[]> LoadItemCertificateRequirements();
     Dictionary<uint, EliteLevelsUpgradeTable> LoadEliteLevelsUpgradeTable();
     Dictionary<uint, float[]> LoadEliteLevelsTableEntries();
     Dictionary<uint, EliteLevelsSelectionTable[]> LoadEliteLevelsSelectionTable();
