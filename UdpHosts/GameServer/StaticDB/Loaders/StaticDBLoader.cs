@@ -299,6 +299,12 @@ public class StaticDBLoader : ISDBLoader
         .ToDictionary(row => row.Id);
     }
 
+    public Dictionary<uint, PerkModule> LoadPerkModule()
+    {
+        return LoadStaticDB<PerkModule>("dbitems::PerkModule")
+        .ToDictionary(row => row.Id);
+    }
+
     public Dictionary<uint, EliteLevelsUpgradeTable> LoadEliteLevelsUpgradeTable()
     {
         return LoadStaticDB<EliteLevelsUpgradeTable>("dbelitelevels::EliteLevelsUpgradeTable")

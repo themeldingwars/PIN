@@ -192,6 +192,15 @@ public class CharacterInventory
             uint[] perks = perksByLoadout.TryGetValue(remote.LoadoutId, out var perkEntries)
                                ? [.. perkEntries.Select(p => p.PerkItemSdbId)]
                                : [];
+            if (perks.Any(perk => SDBInterface.GetPerkModule(perk) == null))
+            {
+                _logger.Warning(
+                    "Loadout {LoadoutId} of {CharacterId:X16} has perks {Perks} that aren't in dbitems::PerkModule, leaving them out",
+                    remote.LoadoutId,
+                    _character.EntityId,
+                    perks.Where(perk => SDBInterface.GetPerkModule(perk) == null));
+                perks = [.. perks.Where(perk => SDBInterface.GetPerkModule(perk) != null)];
+            }
 
             var pveVisuals = ReadStoredVisuals(visualsByConfig, remote.LoadoutId, PveConfigId);
             var pvpVisuals = ReadStoredVisuals(visualsByConfig, remote.LoadoutId, PvpConfigId);

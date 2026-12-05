@@ -69,6 +69,7 @@ public interface ISDBLoader
     Dictionary<uint, Battleframe> LoadBattleframe();
 
     Dictionary<uint, ItemModule> LoadItemModule();
+    Dictionary<uint, PerkModule> LoadPerkModule();
     Dictionary<uint, EliteLevelsUpgradeTable> LoadEliteLevelsUpgradeTable();
     Dictionary<uint, float[]> LoadEliteLevelsTableEntries();
     Dictionary<uint, EliteLevelsSelectionTable[]> LoadEliteLevelsSelectionTable();
