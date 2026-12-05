@@ -2594,6 +2594,31 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         return true;
     }
 
+    public bool TryGetSampledPose(uint timeMs, out Vector3 position, out Quaternion orientation)
+    {
+        position = Position;
+        orientation = Orientation;
+        if (_movementSampleCount == 0)
+        {
+            return false;
+        }
+
+        var target = (ushort)timeMs;
+        var sample = _movementSamples[_movementSampleNewest];
+        for (var age = 0; age < _movementSampleCount; age++)
+        {
+            sample = _movementSamples[(_movementSampleNewest - age + _maxMovementSamples) % _maxMovementSamples];
+            if (MovementSample.MsSince(sample.ShortTime, target) <= 0x8000)
+            {
+                break;
+            }
+        }
+
+        position = sample.Position;
+        orientation = sample.Orientation;
+        return true;
+    }
+
     public void SetHostilityInfo(HostilityInfoData newValue)
     {
         HostilityInfo = newValue;

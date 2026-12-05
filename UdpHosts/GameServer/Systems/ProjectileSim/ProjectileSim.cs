@@ -21,13 +21,14 @@ public class ProjectileSim
     private const float ThinRadius = 0.1f;
     private const uint _reportedHitRetentionMs = 3000;
     private const uint _maxCatchUpMs = 1000;
-    private const uint _poseIntervalViewDelayMs = 40;
+    private const uint _clientProjectileStepMs = 50;
+    private const uint _missedSegmentRetentionMs = 500;
 
     private readonly Shard _shard;
     private readonly Serilog.ILogger _logger;
     private readonly DebugProjectileHitCallbacks? _debugCallbacks;
     private readonly ConcurrentDictionary<(ulong EntityId, uint TraceId), ActiveProjectile> _activeProjectiles;
-    private readonly ConcurrentDictionary<(ulong ShooterId, ushort TraceRef, ushort FireShort), (uint Material, uint ReceivedAt)> _reportedHits = new();
+    private readonly ConcurrentDictionary<(ulong ShooterId, ushort TraceRef), (uint Material, ushort HitShort, uint ReceivedAt)> _reportedHits = new();
 
     public ProjectileSim(Shard shard, DebugProjectileHitCallbacks? debugCallbacks = null)
     {
@@ -129,9 +130,10 @@ public class ProjectileSim
         return count;
     }
 
-    public void OnReportedHit(ulong shooterId, ushort traceRef, ushort fireShort, uint material)
+    public void OnReportedHit(ulong shooterId, ushort traceRef, ushort hitShort, uint material)
     {
-        _reportedHits[(shooterId, traceRef, fireShort)] = (material, _shard.CurrentTime);
+        _reportedHits[(shooterId, traceRef)] = (material, hitShort, _shard.CurrentTime);
+        _logger.Debug("Reported hit from {Shooter} trace={TraceRef} step={HitShort} material={Material} at {Now}", shooterId, traceRef, hitShort, material, (ushort)_shard.CurrentTime);
     }
 
     public void Tick(double deltaTime, ulong currentTime, CancellationToken ct)
@@ -215,13 +217,25 @@ public class ProjectileSim
             projectile.StepTime = (uint)currentTime;
             var playerShooter = PlayerShooter(projectile);
             var hit = segmentTime < (uint)currentTime && playerShooter != null
-                ? _shard.Physics.SegmentRayCastAt(projectile.PreviousPosition, projectile.CurrentPosition, projectile.EntityId, segmentTime - RemoteViewDelayMs(playerShooter), projectile.IgnoreEntityId)
+                ? _shard.Physics.SegmentRayCastAt(projectile.PreviousPosition, projectile.CurrentPosition, projectile.EntityId, ClientStepPoseTime(projectile, segmentTime, playerShooter), projectile.IgnoreEntityId)
                 : _shard.Physics.SegmentRayCast(projectile.PreviousPosition, projectile.CurrentPosition, projectile.EntityId, ignoreSecondEntityId: projectile.IgnoreEntityId);
 
-            if (playerShooter != null && (!hit.Hit || hit.HitEntityId == 0) && PeekReportedMaterial(projectile) is var reported && reported != 0
-                && _shard.Physics.TryReportedPoseHit(projectile.PreviousPosition, projectile.CurrentPosition, projectile.EntityId, segmentTime - RemoteViewDelayMs(playerShooter), reported, hit.Hit ? hit.T : float.MaxValue, out var reportedHit))
+            if (playerShooter != null && (!hit.Hit || hit.HitEntityId == 0))
             {
-                hit = reportedHit;
+                var reported = TryPeekReport(projectile, out var reportedMaterial, out var reportedStep);
+                var reportedPoseTime = reportedStep - playerShooter.ProcessDelay.DelayMs;
+                if (reported && _shard.Physics.TryReportedPoseHit(projectile.PreviousPosition, projectile.CurrentPosition, projectile.EntityId, reportedPoseTime, reportedMaterial, projectile.Ammo.RagdollCastRadius, hit.Hit ? hit.T : float.MaxValue, out var reportedHit))
+                {
+                    hit = reportedHit;
+                }
+                else if (reported && TryLateReportedHit(ref projectile, reportedPoseTime, reportedMaterial, out var lateHit))
+                {
+                    hit = lateHit;
+                }
+                else if (!hit.Hit)
+                {
+                    RememberMissedSegment(ref projectile, segmentTime);
+                }
             }
 
             if (hit.Hit)
@@ -355,19 +369,71 @@ public class ProjectileSim
         return proj.Direction.LengthSquared() > 1e-8f ? Vector3.Normalize(proj.Direction) : -Vector3.UnitZ;
     }
 
-    private static uint RemoteViewDelayMs(CharacterEntity shooter)
+    private static uint ClientStepPoseTime(ActiveProjectile projectile, uint segmentTime, CharacterEntity shooter)
     {
-        return shooter.ProcessDelay.DelayMs + _poseIntervalViewDelayMs;
+        var elapsed = (uint)Math.Max(0, unchecked((int)(segmentTime - projectile.FireTime)));
+        return projectile.FireTime + (elapsed / _clientProjectileStepMs * _clientProjectileStepMs) - shooter.ProcessDelay.DelayMs;
     }
 
-    private uint PeekReportedMaterial(ActiveProjectile projectile)
+    private bool TryLateReportedHit(ref ActiveProjectile projectile, uint poseTime, uint reported, out SegmentRaycastHit hit)
     {
-        return _reportedHits.TryGetValue((projectile.EntityId, (ushort)projectile.TraceId, (ushort)projectile.FireTime), out var report) ? report.Material : 0;
+        hit = default;
+        var segments = projectile.MissedSegments;
+        if (segments == null || segments.Count == 0)
+        {
+            return false;
+        }
+
+        projectile.MissedSegments = null;
+        foreach (var (from, to, time) in segments)
+        {
+            if (_shard.Physics.TryReportedPoseHit(from, to, projectile.EntityId, poseTime, reported, projectile.Ammo.RagdollCastRadius, float.MaxValue, out hit))
+            {
+                _logger.Debug("Projectile trace={Trace} late reported hit on {Entity} at {Position}, segment from {Age}ms", projectile.TraceId, hit.HitEntityId, hit.HitPosition, unchecked(time - projectile.StartTime));
+                return true;
+            }
+        }
+
+        _logger.Debug("Projectile trace={Trace} reported material {Material} matched none of its {Count} missed segments", projectile.TraceId, reported, segments.Count);
+        return false;
+    }
+
+    private void RememberMissedSegment(ref ActiveProjectile projectile, uint segmentTime)
+    {
+        var segments = projectile.MissedSegments ??= [];
+        segments.RemoveAll(segment => unchecked(segmentTime - segment.Time) > _missedSegmentRetentionMs);
+        segments.Add((projectile.PreviousPosition, projectile.CurrentPosition, segmentTime));
+    }
+
+    private bool TryPeekReport(ActiveProjectile projectile, out uint material, out uint step)
+    {
+        material = 0;
+        step = 0;
+        if (!_reportedHits.TryGetValue((projectile.EntityId, (ushort)projectile.TraceId), out var report))
+        {
+            return false;
+        }
+
+        var offset = unchecked((ushort)(report.HitShort - (ushort)projectile.FireTime));
+        if (offset > projectile.LifetimeMs)
+        {
+            return false;
+        }
+
+        material = report.Material;
+        step = projectile.FireTime + offset;
+        return material != 0;
     }
 
     private uint TakeReportedMaterial(ActiveProjectile projectile)
     {
-        return _reportedHits.TryRemove((projectile.EntityId, (ushort)projectile.TraceId, (ushort)projectile.FireTime), out var report) ? report.Material : 0;
+        if (!TryPeekReport(projectile, out var material, out _))
+        {
+            return 0;
+        }
+
+        _reportedHits.TryRemove((projectile.EntityId, (ushort)projectile.TraceId), out _);
+        return material;
     }
 
     private void PruneReportedHits(uint now)

@@ -623,7 +623,7 @@ public partial class PhysicsEngine
         _pendingPhysicsCommands.Enqueue(new PhysicsCommand(PhysicsOp.Remove, entity));
     }
 
-    public bool TryReportedPoseHit(Vector3 from, Vector3 to, ulong ignoreEntityId, uint time, uint reportedMaterial, float maxT, out SegmentRaycastHit hit)
+    public bool TryReportedPoseHit(Vector3 from, Vector3 to, ulong ignoreEntityId, uint time, uint reportedMaterial, float castRadius, float maxT, out SegmentRaycastHit hit)
     {
         AssertSimulationThread();
         hit = default;
@@ -648,15 +648,10 @@ public partial class PhysicsEngine
                 continue;
             }
 
-            if (!character.TryGetInterpolatedPose(time, null, out var position, out var orientation, out _))
-            {
-                position = character.Position;
-                orientation = character.Orientation;
-            }
-
+            character.TryGetSampledPose(time, out var position, out var orientation);
             var scale = character.Collision.Scale > 0f ? character.Collision.Scale : 1f;
             var center = position + (cylinder.Origin * scale);
-            if (!RayVerticalCylinder(from, direction, center, cylinder.Radius * scale, cylinder.HalfHeight * scale, out var t) || t >= bestT)
+            if (!RayVerticalCylinder(from, direction, center, (cylinder.Radius * scale) + castRadius, (cylinder.HalfHeight * scale) + castRadius, out var t) || t >= bestT)
             {
                 continue;
             }
@@ -704,7 +699,7 @@ public partial class PhysicsEngine
                 continue;
             }
 
-            if (!character.TryGetInterpolatedPose(time, null, out var position, out var orientation, out _))
+            if (!character.TryGetSampledPose(time, out var position, out var orientation))
             {
                 continue;
             }
