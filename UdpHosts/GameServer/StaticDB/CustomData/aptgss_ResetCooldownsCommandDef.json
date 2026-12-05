@@ -6,7 +6,8 @@
   },
   {
     "id": 339258,
-    "comment": "Unmapped. Scope not known; does nothing until filled in."
+    "comment": "Ability Refresher Powerup",
+    "scope": "main_slots"
   },
   {
     "id": 384813,
