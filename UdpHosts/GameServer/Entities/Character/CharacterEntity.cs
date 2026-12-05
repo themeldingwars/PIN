@@ -217,6 +217,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     public byte Level { get; set; }
     public byte EffectiveLevel { get; set; }
     public uint EliteLevel { get; set; }
+    public uint ScalingLevel { get; private set; }
 
     // True when an ability has queued a projectile that has not been fired or expired yet.
     public bool HasPendingAbilityProjectiles => _pendingAbilityProjectiles.Count > 0;
@@ -1940,6 +1941,15 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         SetStaticInfo(StaticInfo with { DisplayName = name, NameLocalizationId = 0 });
     }
 
+    public void SetScalingLevel(uint scalingLevel)
+    {
+        ScalingLevel = scalingLevel;
+        if (Character_EquipmentView != null)
+        {
+            Character_EquipmentView.ScalingLevelProp = scalingLevel;
+        }
+    }
+
     public void OpenLeaderboard(uint leaderboardId)
     {
         SetAuthorizedTerminal(new AuthorizedTerminalData { TerminalId = leaderboardId, TerminalType = 14, TerminalEntityId = 0 });
@@ -3337,7 +3347,6 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         {
             Character_EquipmentView.LevelProp = Level;
             Character_EquipmentView.EffectiveLevelProp = EffectiveLevel;
-            Character_EquipmentView.ScalingLevelProp = Level;
             Character_EquipmentView.EliteLevelProp = EliteLevel;
         }
     }
@@ -3649,7 +3658,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
             EffectiveLevelProp = EffectiveLevel,
             CurrentDurabilityPctProp = 100,
             CharacterStatsProp = CharacterStats,
-            ScalingLevelProp = Level, // PIN scales item stats off the character level
+            ScalingLevelProp = ScalingLevel,
             PvPRankProp = 0,
             EliteLevelProp = EliteLevel
         };
