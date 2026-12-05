@@ -26,12 +26,12 @@ public class ImpactApplyEffectCommand : Command, ICommand
             DamageType = context.DamageType,
         };
 
-        // The constructor took the pose at the shard's time, but the effect starts at the parent's time
-        effectContext.SnapshotInitPose();
-
-        if (Params.InheritInitPos == 1)
+        var inheritInitPose = Params.InheritInitPos == 1;
+        if (inheritInitPose)
         {
             effectContext.InitPosition = context.InitPosition;
+            effectContext.InitBodyPosition = context.InitBodyPosition;
+            effectContext.InitAimOrigin = context.InitAimOrigin;
         }
 
         // Ability 40133. Teleportal Beacon Interact Ability ; player targeted. Add the other beacon to target list, then apply status effect to player, passing the target.
@@ -96,13 +96,13 @@ public class ImpactApplyEffectCommand : Command, ICommand
         var applied = new List<EffectState>();
         if (Params.ApplyToSelf == 1)
         {
-            applied.Add(context.Abilities.DoApplyEffect(Params.EffectId, context.Self, effectContext));
+            applied.Add(context.Abilities.DoApplyEffect(Params.EffectId, context.Self, effectContext, inheritInitPose));
         }
         else
         {
             foreach (IAptitudeTarget target in context.Targets)
             {
-                applied.Add(context.Abilities.DoApplyEffect(Params.EffectId, target, effectContext));
+                applied.Add(context.Abilities.DoApplyEffect(Params.EffectId, target, effectContext, inheritInitPose));
             }
         }
 

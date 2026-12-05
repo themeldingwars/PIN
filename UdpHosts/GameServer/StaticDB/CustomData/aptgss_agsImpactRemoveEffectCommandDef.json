@@ -15248,7 +15248,9 @@
 	},
 	{
 		"id": 1633916,
-		"comment": "Triggered by Effect 862  "
+		"comment": "Ability Refresher Powerup pickup - clear visual",
+		"effect_id": 864,
+		"remove_from_self": true
 	},
 	{
 		"id": 1634250,

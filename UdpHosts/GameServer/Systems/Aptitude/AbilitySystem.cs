@@ -245,7 +245,7 @@ public class AbilitySystem
         }
     }
 
-    public EffectState DoApplyEffect(uint effectId, IAptitudeTarget target, Context context)
+    public EffectState DoApplyEffect(uint effectId, IAptitudeTarget target, Context context, bool inheritInitPose = false)
     {
         if (effectId == 0)
         {
@@ -256,6 +256,13 @@ public class AbilitySystem
         applyContext.Self = target;
         applyContext.InitTime = context.CurrentTime;
         applyContext.CurrentTime = context.CurrentTime;
+        applyContext.SnapshotInitPose();
+        if (inheritInitPose)
+        {
+            applyContext.InitBodyPosition = context.InitBodyPosition;
+            applyContext.InitAimOrigin = context.InitAimOrigin;
+        }
+
         applyContext.EnergyConsumedTime = context.CurrentTime;
         applyContext.HasEnergyConsumedTime = true;
         applyContext.ExecutionHint = ExecutionHint.ApplyEffect;
@@ -472,18 +479,16 @@ public class AbilitySystem
 
         var targets = new AptitudeTargets(accepted.ToArray());
 
-        IAptitudeTarget triggerer = targets.OfType<CharacterEntity>().FirstOrDefault();
-
         if (commandDef.AbilityId != 0)
         {
-            HandleActivateAbility(shard, source, commandDef.AbilityId, time, targets, execId, self: triggerer);
+            HandleActivateAbility(shard, source, commandDef.AbilityId, time, targets, execId);
         }
 
         if (commandDef.Chain != 0)
         {
             var chain = Factory.LoadChain(commandDef.Chain);
             var localProxResult = new CommandResult { Success = true };
-            var context = new Context(shard, source, triggerer)
+            var context = new Context(shard, source)
             {
                 ExecutionId = execId,
                 ChainId = commandDef.Chain,
