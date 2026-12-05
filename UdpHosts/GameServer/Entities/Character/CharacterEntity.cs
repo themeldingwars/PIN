@@ -156,6 +156,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     public bool IsCrouching { get => MovementStateContainer.Crouch; }
     public bool IsAttached { get => AttachedToEntity != null; }
     public bool IsAlive { get => CharacterState.State.Equals(CharacterStateData.CharacterStatus.Living); }
+    public bool IsHittable => CharacterState.State is CharacterStateData.CharacterStatus.Living or CharacterStateData.CharacterStatus.Incapacitated;
 
     public Dictionary<PermissionFlagsData.CharacterPermissionFlags, bool> BasePermissions { get; } = new Dictionary<PermissionFlagsData.CharacterPermissionFlags, bool>()
     {
@@ -1667,6 +1668,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
 
         if (changed)
         {
+            Shard?.Physics?.SetHittableState(EntityId, IsHittable);
             Shard?.Abilities?.FireAbilityTrigger(EntityId, AbilityTriggerEvent.CStateChanged, new AbilityTriggerArgs());
         }
     }

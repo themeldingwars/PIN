@@ -62,6 +62,7 @@ public partial class PhysicsEngine
     private readonly Dictionary<ulong, BodyHandle> _entityIdToBody = [];
     private readonly HashSet<ulong> _npcEntityIds = [];
     private readonly HashSet<ulong> _hitboxlessEntityIds = [];
+    private readonly HashSet<ulong> _unhittableStateEntityIds = [];
     private readonly Dictionary<ulong, NpcMotorState> _npcMotors = [];
     private readonly Dictionary<ulong, float> _npcHover = [];
     private readonly PhysicsEngineSettings _settings;
@@ -122,6 +123,7 @@ public partial class PhysicsEngine
     public double TimeAccumulator { get; protected set; }
     public PoseLoader.PoseLoader PoseLoader { get; private set; }
     private DebugProjectileHitCallbacks? DebugProjectileHitCallbacks { get; set; }
+    private bool HasUnhittableBodies => _hitboxlessEntityIds.Count != 0 || _unhittableStateEntityIds.Count != 0;
 
     public void LoadZone(uint zoneId)
     {
@@ -213,12 +215,24 @@ public partial class PhysicsEngine
         }
     }
 
-    public bool IsHitboxlessBody(BodyHandle body)
+    public void SetHittableState(ulong entityId, bool hittable)
     {
-        return _hitboxlessEntityIds.Count != 0
+        if (hittable)
+        {
+            _unhittableStateEntityIds.Remove(entityId);
+        }
+        else
+        {
+            _unhittableStateEntityIds.Add(entityId);
+        }
+    }
+
+    public bool IsUnhittableBody(BodyHandle body)
+    {
+        return HasUnhittableBodies
             && body.Value >= 0
             && _bodyToEntityId.TryGetValue(body, out var entityId)
-            && _hitboxlessEntityIds.Contains(entityId);
+            && (_hitboxlessEntityIds.Contains(entityId) || _unhittableStateEntityIds.Contains(entityId));
     }
 
     public bool IsNpcBody(BodyHandle body)
@@ -638,7 +652,7 @@ public partial class PhysicsEngine
         var bestT = MathF.Min(maxT, length);
         foreach (var (entityId, handle) in _entityIdToBody)
         {
-            if (entityId == ignoreEntityId || !_movement.TryGetCharacter(entityId, out var character) || !character.IsAlive || character.Collision == null)
+            if (entityId == ignoreEntityId || !_movement.TryGetCharacter(entityId, out var character) || !character.IsHittable || character.Collision == null)
             {
                 continue;
             }
@@ -764,8 +778,8 @@ public partial class PhysicsEngine
         hitHandler.AvoidSecondBody = ignoreSecondEntityId != 0 && _entityIdToBody.ContainsKey(ignoreSecondEntityId);
         hitHandler.SecondBody = _entityIdToBody.GetValueOrDefault(ignoreSecondEntityId);
         hitHandler.IgnoreNpcs = ignoreNpcs;
-        hitHandler.SkipHitboxless = _hitboxlessEntityIds.Count != 0;
-        hitHandler.Engine = ignoreNpcs || hitHandler.SkipHitboxless ? this : null;
+        hitHandler.SkipUnhittable = HasUnhittableBodies;
+        hitHandler.Engine = ignoreNpcs || hitHandler.SkipUnhittable ? this : null;
 
         Simulation.RayCast(from, direction, distance, BufferPool, ref hitHandler);
 
@@ -1019,8 +1033,8 @@ public partial class PhysicsEngine
 
         // The source's body may still wait in the command queue, then there's nothing to skip yet
         hitHandler.AvoidSourceBody = _entityIdToBody.TryGetValue(source.EntityId, out hitHandler.SourceBody);
-        hitHandler.SkipHitboxless = _hitboxlessEntityIds.Count != 0;
-        hitHandler.Engine = hitHandler.SkipHitboxless ? this : null;
+        hitHandler.SkipUnhittable = HasUnhittableBodies;
+        hitHandler.Engine = hitHandler.SkipUnhittable ? this : null;
         Simulation.RayCast(origin, direction, float.MaxValue, BufferPool, ref hitHandler);
         if (hitHandler.T < maxRange)
         {
@@ -1359,6 +1373,7 @@ public partial class PhysicsEngine
         _bodyToEntityId.Remove(bodyHandle);
         _npcEntityIds.Remove(entity.EntityId);
         _hitboxlessEntityIds.Remove(entity.EntityId);
+        _unhittableStateEntityIds.Remove(entity.EntityId);
         _npcHover.Remove(entity.EntityId);
         _npcMotors.Remove(entity.EntityId);
         Simulation.Bodies.Remove(bodyHandle);
@@ -1704,7 +1719,7 @@ public partial class PhysicsEngine
         public bool AvoidSecondBody;
         public BodyHandle SecondBody;
         public bool IgnoreNpcs;
-        public bool SkipHitboxless;
+        public bool SkipUnhittable;
         public PhysicsEngine? Engine;
         public Vector3 Normal;
         public int ChildIndex;
@@ -1730,7 +1745,7 @@ public partial class PhysicsEngine
                     return false;
                 }
 
-                if (SkipHitboxless && Engine is { } hitboxEngine && hitboxEngine.IsHitboxlessBody(bodyHandle))
+                if (SkipUnhittable && Engine is { } hitboxEngine && hitboxEngine.IsUnhittableBody(bodyHandle))
                 {
                     return false;
                 }
@@ -1760,7 +1775,7 @@ public partial class PhysicsEngine
                     return false;
                 }
 
-                if (SkipHitboxless && Engine is { } hitboxEngine && hitboxEngine.IsHitboxlessBody(bodyHandle))
+                if (SkipUnhittable && Engine is { } hitboxEngine && hitboxEngine.IsUnhittableBody(bodyHandle))
                 {
                     return false;
                 }
