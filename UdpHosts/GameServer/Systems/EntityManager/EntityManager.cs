@@ -466,15 +466,20 @@ public class EntityManager
 
             if (vendorTest)
             {
-                uint[] experts = [3000, 3009, 3002, 3007, 3003, 3010, 3004, 3012, 3005, 3011];
-                for (var i = 0; i < experts.Length; i++)
+                (uint Monster, uint VendorId)[] vendors =
+                [
+                    (3000, 87), (3009, 93), (3002, 88), (3007, 92), (3003, 89), (3010, 94), (3004, 90), (3012, 96), (3005, 91), (3011, 95),
+                    (2874, 98), (3096, 97), (3013, 85), (2873, 110), (3099, 111), (2118, 112), (3098, 113),
+                ];
+                for (var i = 0; i < vendors.Length; i++)
                 {
-                    var vendorId = SDBInterface.GetMonster(experts[i])?.VendorId ?? 0;
-                    var vendor = SpawnCharacter(experts[i], new Vector3(-13.5f + (i * 3f), -20f, 0f), orientation: Quaternion.Identity);
+                    var vendorId = vendors[i].VendorId;
+                    var vendor = SpawnCharacter(vendors[i].Monster, new Vector3(-13.5f + (i * 3f), -20f, 0f), orientation: Quaternion.Identity);
                     vendor.Interaction = new InteractionComponent { Type = InteractionType.Vendor, VendorId = vendorId };
-                    if (Vendors.VendorCatalog.TryGetTitle(vendorId, out var vendorTitle))
+                    vendor.SetHostilityInfo(vendor.HostilityInfo with { FactionId = 1 });
+                    if (Vendors.VendorCatalog.TryGetTitle(vendorId, out var vendorTitle, out var vendorTitleId))
                     {
-                        vendor.SetDisplayName(vendorTitle);
+                        vendor.SetStaticInfo(vendor.StaticInfo with { DisplayName = vendorTitle, NameLocalizationId = 0, TitleId = vendorTitleId });
                     }
 
                     if (vendor.NpcMovement is { } vendorMovement)

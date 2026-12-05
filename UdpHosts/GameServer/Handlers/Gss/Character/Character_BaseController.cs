@@ -12,6 +12,7 @@ using GameServer.Entities;
 using GameServer.Entities.Carryable;
 using GameServer.Entities.Turret;
 using GameServer.Entities.Vehicle;
+using GameServer.Enums;
 using GameServer.Extensions;
 using GameServer.Protocol;
 using GameServer.StaticDB;
@@ -67,6 +68,10 @@ public static class Character_BaseController
             if (!player.Inventory.ConsumeResource(offer.CurrencySdbId, offer.Amount))
             {
                 code = "ERR_INSUFFICIENT_FUNDS";
+            }
+            else if (SDBInterface.GetRootItem(offer.ItemSdbId) is { } rootItem && ((ItemFlags)rootItem.Flags).HasFlag(ItemFlags.Resource))
+            {
+                player.Inventory.AddResource(offer.ItemSdbId, 1);
             }
             else if (player.Inventory.CreateItem(offer.ItemSdbId) == 0)
             {
