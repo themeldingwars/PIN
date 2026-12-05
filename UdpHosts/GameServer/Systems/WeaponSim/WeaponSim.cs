@@ -881,6 +881,7 @@ public class WeaponSim
         var slot = entity.WeaponIndex.Index;
         if (player.AmmoStates[slot, stateMode] is { } state && state.WeaponId == details.WeaponId)
         {
+            RefreshAmmoLimits(state, details);
             return state;
         }
 
@@ -901,6 +902,23 @@ public class WeaponSim
         player.AmmoStates[slot, stateMode] = state;
         _logger.Debug("[FireSim] Ammo initialized weapon={Weapon} slot={Slot} mode={Mode} clip={Clip} reserve={Reserve}", details.Weapon.DebugName, slot, stateMode, state.Clip, state.Reserve);
         return state;
+    }
+
+    private void RefreshAmmoLimits(AmmoState state, CharacterEntity.ActiveWeaponDetails details)
+    {
+        var profile = details.WeaponProfile;
+        var reserveMax = FullReserve(profile);
+        if (state.ClipMax == profile.BaseClipSize && state.ReserveMax == reserveMax && state.RegenMs == profile.ClipRegenMs)
+        {
+            return;
+        }
+
+        _logger.Debug("[FireSim] Ammo limits changed weapon={Weapon} slot={Slot} mode={Mode} clip max {OldClip}->{Clip} reserve max {OldReserve}->{Reserve}", details.Weapon.DebugName, state.Slot, state.Mode, state.ClipMax, profile.BaseClipSize, state.ReserveMax, reserveMax);
+        state.ClipMax = profile.BaseClipSize;
+        state.ReserveMax = reserveMax;
+        state.RegenMs = profile.ClipRegenMs;
+        state.Clip = Math.Min(state.Clip, state.ClipMax);
+        state.Reserve = Math.Min(state.Reserve, state.ReserveMax);
     }
 
     private void ProcessEntity(CharacterEntity entity)
