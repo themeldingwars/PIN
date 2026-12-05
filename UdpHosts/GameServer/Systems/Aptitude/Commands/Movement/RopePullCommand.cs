@@ -1,10 +1,7 @@
 using System;
 using System.Numerics;
-using AeroMessages.GSS;
-using AeroMessages.GSS.Character.Event;
 using GameServer.Entities.Character;
 using GameServer.Enums;
-using GameServer.Protocol;
 using GameServer.StaticDB.Records.aptfs;
 
 namespace GameServer.Systems.Aptitude.Commands.Movement;
@@ -52,24 +49,7 @@ public class RopePullCommand : Command, ICommand
 
         if (pulled.IsPlayerControlled && pulled.Player != null)
         {
-            pulled.Player.NetChannels[ChannelType.ReliableGss].SendMessage(
-                new ForcedMovement
-                {
-                    Data = new ForcedMovementData
-                    {
-                        Type = 5,
-                        CommandId = Params.Id,
-                        Params5 = new ForcedMovementType5Params
-                        {
-                            Velocity = velocity,
-                            Time1 = context.CurrentTime,
-                            Time2 = context.CurrentTime + (uint)(seconds * 1000f),
-                            Unk2 = 0,
-                        },
-                    },
-                    ShortTime = context.Shard.CurrentShortTime,
-                },
-                pulled.EntityId);
+            pulled.SendVelocityImpulse(Params.Id, velocity, context.CurrentTime, (uint)(seconds * 1000f));
         }
         else if (!context.Shard.Physics.ApplyPushVelocity(pulled, velocity, seconds))
         {

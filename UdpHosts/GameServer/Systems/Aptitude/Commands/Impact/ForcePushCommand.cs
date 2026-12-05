@@ -1,10 +1,7 @@
 using System;
 using System.Numerics;
-using AeroMessages.GSS;
-using AeroMessages.GSS.Character.Event;
 using GameServer.Entities.Character;
 using GameServer.Enums;
-using GameServer.Protocol;
 using GameServer.StaticDB.Records.aptfs;
 
 namespace GameServer.Systems.Aptitude.Commands.Impact;
@@ -151,25 +148,8 @@ public class ForcePushCommand : Command, ICommand
     /// <param name="velocity">The velocity to set the client's character to</param>
     private void SendForcedMovement(Context context, CharacterEntity character, Vector3 velocity)
     {
-        var message = new ForcedMovement
-        {
-            Data = new ForcedMovementData
-            {
-                Type = 5,
-                CommandId = Params.Id,
-                Params5 = new ForcedMovementType5Params
-                {
-                    Velocity = velocity,
-                    Time1 = context.CurrentTime,
-                    Time2 = context.CurrentTime + _pushWindowMs,
-                    Unk2 = 0,
-                },
-            },
-            ShortTime = context.Shard.CurrentShortTime,
-        };
+        var start = character.SendVelocityImpulse(Params.Id, velocity, context.CurrentTime, _pushWindowMs);
 
-        character.Player.NetChannels[ChannelType.ReliableGss].SendMessage(message, character.EntityId);
-
-        Logger.Debug("{Command} {CommandId} sent ForcedMovement type 5 to {Entity} velocity={Velocity}", nameof(ForcePushCommand), Params.Id, character.EntityId, velocity);
+        Logger.Debug("{Command} {CommandId} sent ForcedMovement type 5 to {Entity} velocity={Velocity} start={Start} context={ContextTime}", nameof(ForcePushCommand), Params.Id, character.EntityId, velocity, start, context.CurrentTime);
     }
 }

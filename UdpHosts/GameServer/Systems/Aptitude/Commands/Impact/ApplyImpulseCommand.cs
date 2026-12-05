@@ -1,11 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using AeroMessages.GSS;
-using AeroMessages.GSS.Character.Event;
 using GameServer.Entities.Character;
 using GameServer.Enums;
-using GameServer.Protocol;
 using GameServer.StaticDB.Records.aptfs;
 
 namespace GameServer.Systems.Aptitude.Commands.Impact;
@@ -47,30 +44,12 @@ public class ApplyImpulseCommand : Command, ICommand
             var velocity = Direction(character) * speed;
             if (character.IsPlayerControlled && character.Player != null)
             {
-                character.Player.NetChannels[ChannelType.ReliableGss].SendMessage(
-                    new ForcedMovement
-                    {
-                        Data = new ForcedMovementData
-                        {
-                            Type = 5,
-                            CommandId = Params.Id,
-                            Params5 = new ForcedMovementType5Params
-                            {
-                                Velocity = velocity,
-                                Time1 = context.CurrentTime,
-                                Time2 = context.CurrentTime + Math.Max(1u, Params.Duration),
-                                Unk2 = 0,
-                            },
-                        },
-                        ShortTime = context.Shard.CurrentShortTime,
-                    },
-                    character.EntityId);
-            }
-            else
-            {
-                context.Shard.Physics.ApplyPushVelocity(character, velocity, Params.Duration > 0 ? Params.Duration / 1000f : _npcImpulseSeconds);
+                var start = character.SendVelocityImpulse(Params.Id, velocity, context.CurrentTime, Params.Duration);
+                Logger.Debug("{Command} {CommandId} impulse {Velocity} on {Entity} start={Start} context={ContextTime}", nameof(ApplyImpulseCommand), Params.Id, velocity, character.EntityId, start, context.CurrentTime);
+                continue;
             }
 
+            context.Shard.Physics.ApplyPushVelocity(character, velocity, Params.Duration > 0 ? Params.Duration / 1000f : _npcImpulseSeconds);
             Logger.Debug("{Command} {CommandId} impulse {Velocity} on {Entity}", nameof(ApplyImpulseCommand), Params.Id, velocity, character.EntityId);
         }
     }
