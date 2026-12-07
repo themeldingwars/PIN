@@ -72,7 +72,7 @@ public class PoseData
                     : throw new InvalidOperationException($"Unknown shape type: {typeValue}");
             var flags = ParseFlags(values.GetValueOrDefault("Flags") ?? string.Empty);
             var material = TryParseInt(values.GetValueOrDefault("Material")) ?? 0;
-            var damageMod = values.TryGetValue("DamageMod", out var dmgStr) ? TryParseFloat(dmgStr) ?? 0 : -1.0f;
+            var damageMod = values.TryGetValue("DamageMod", out var dmgStr) ? TryParseFloat(dmgStr) ?? -1.0f : -1.0f; // DamageMod="" means unset, not immune
             var origin = ParseVector3(values.GetValueOrDefault("Origin") ?? "<0 0 0>");
             var rotation = values.TryGetValue("Rotation", out var rotStr) ? ParseRotation(rotStr) : Quaternion.Identity;
             var hitTagType = values.TryGetValue("HitTagType", out var hitStr) ? hitStr : string.Empty;
