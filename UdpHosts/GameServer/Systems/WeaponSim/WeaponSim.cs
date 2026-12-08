@@ -453,6 +453,8 @@ public class WeaponSim
 
     private static int RoundAway(float value) => (int)(value < 0f ? value - 0.5f : value + 0.5f);
 
+    private static float Accuracy(CharacterEntity entity) => MathF.Max(0f, entity.GetCurrentStatModifierValue(AptitudeStat.AccuracyModifier));
+
     private static uint ChargeMs(CharacterEntity entity, uint ms)
     {
         if (ms == 0)
@@ -849,7 +851,7 @@ public class WeaponSim
         sim.RoundFired = true;
         sim.LastRoundTime = time;
 
-        WeaponSpreadMath.ApplyBurstSpreadUpdate(spreadProfile, modeState, numBullets, totalBullets);
+        WeaponSpreadMath.ApplyBurstSpreadUpdate(spreadProfile, modeState, numBullets, totalBullets, Accuracy(entity));
 
         modeState.LastBurstTime = time;
     }
@@ -1961,7 +1963,7 @@ public class WeaponSim
         ApplyMovementStates(entity, sim, details.WeaponProfile, modeState, time);
         WeaponSpreadMath.UpdateMovementState(details.WeaponProfile, modeState, modeState.CurrentMovementFlags, time);
         WeaponSpreadMath.RecoilInterpUpdate(details.WeaponProfile, modeState, time, snapshot: true);
-        float spreadPct = WeaponSpreadMath.GetCurrentSpreadPct(details.WeaponProfile, modeState, time);
+        float spreadPct = WeaponSpreadMath.GetCurrentSpreadPct(details.WeaponProfile, modeState, time, Accuracy(entity));
 
         bool firedViaAbility = false;
         if (weapon.AttackAbility != 0 && entity is IAptitudeTarget initiator && !_npcChargeAttacks.Remove(entity.EntityId))
@@ -2122,7 +2124,7 @@ public class WeaponSim
         ApplyMovementStates(entity, sim, profile, modeState, round.Time);
         WeaponSpreadMath.UpdateMovementState(profile, modeState, modeState.CurrentMovementFlags, round.Time);
         WeaponSpreadMath.RecoilInterpUpdate(profile, modeState, round.Time, snapshot: true);
-        float spreadPct = WeaponSpreadMath.GetCurrentSpreadPct(profile, modeState, round.Time);
+        float spreadPct = WeaponSpreadMath.GetCurrentSpreadPct(profile, modeState, round.Time, Accuracy(entity));
         FireWeaponDirect(entity, sim, details, modeState, round.Time, aim, velocity, origin, spreadPct, source, round.Bullets, round.Count, round.TargetId, false);
     }
 
@@ -2157,7 +2159,7 @@ public class WeaponSim
         uint time = _shard.CurrentTime;
         var weaponSimState = GetOrCreateState(entity, activeWeaponDetails, time);
 
-        float spreadPct = WeaponSpreadMath.GetCurrentSpreadPct(activeWeaponDetails.WeaponProfile, weaponSimState, time);
+        float spreadPct = WeaponSpreadMath.GetCurrentSpreadPct(activeWeaponDetails.WeaponProfile, weaponSimState, time, Accuracy(entity));
 
         var ammo = SDBInterface.GetAmmo(weapon.AmmoId);
         var eventData = new DebugWeaponSimEventData()

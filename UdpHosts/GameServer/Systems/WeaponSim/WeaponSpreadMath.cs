@@ -196,12 +196,12 @@ public static class WeaponSpreadMath
         }
     }
 
-    public static float GetCurrentSpreadPct(WeaponProfile profile, WeaponModeState state, uint time)
+    public static float GetCurrentSpreadPct(WeaponProfile profile, WeaponModeState state, uint time, float accuracy = 1f)
     {
         float movementPct = SpreadInterpUpdate(profile, state, time);
         float agilityFactor = AgilitySpreadCheck(profile, state, time);
 
-        float y = movementPct + profile.BaseSpreadPct;
+        float y = (movementPct + profile.BaseSpreadPct) * accuracy;
         float startingPct = profile.StartingSpread * profile.OtherSpreadPct;
         float z = startingPct + y + state.AccumulatedSpread;
 
@@ -227,7 +227,7 @@ public static class WeaponSpreadMath
         return mult * clamped;
     }
 
-    public static void ApplyBurstSpreadUpdate(WeaponProfile profile, WeaponModeState state, uint firedRounds, uint totalBurstRounds)
+    public static void ApplyBurstSpreadUpdate(WeaponProfile profile, WeaponModeState state, uint firedRounds, uint totalBurstRounds, float accuracy = 1f)
     {
         float bulletFraction = totalBurstRounds == 0 ? 1f : firedRounds / (float)totalBurstRounds;
 
@@ -259,7 +259,7 @@ public static class WeaponSpreadMath
         state.SpreadHeat = heat;
 
         float spreadHeat = ApplyRampExponent(state.SpreadHeat, profile.SpreadRampExponent);
-        float spreadFactor = (spreadHeat * (1f - profile.MinSpreadFrac)) + profile.MinSpreadFrac;
+        float spreadFactor = ((spreadHeat * (1f - profile.MinSpreadFrac)) + profile.MinSpreadFrac) * accuracy;
 
         float maxAccumulated = profile.OtherSpreadPct * spreadFactor;
         float newAccumulated = (profile.SpreadPerBurst * bulletFraction * spreadFactor) + state.AccumulatedSpreadWhenReturnStarted;

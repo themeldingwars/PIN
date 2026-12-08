@@ -64,6 +64,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     private const float MaxReportedPositionJump = 25f;
     private const uint TeleportGraceMs = 2000;
     private const float TeleportArrivalRadius = 2f;
+    private static readonly ItemAttributeId[] _characterWeaponBonuses = [ItemAttributeId.WeaponChargeupBonus, ItemAttributeId.ReloadTimeBonus, ItemAttributeId.ClipSizeBonus, ItemAttributeId.AmmoCapacityBonus];
     private readonly MapMarkerState[] _mapMarkers = new MapMarkerState[MaxMapMarkerCount];
     private readonly MovementSample[] _movementSamples = new MovementSample[_maxMovementSamples];
     private readonly AimSample[] _aimSamples = new AimSample[_maxAimSamples];
@@ -2981,7 +2982,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         return $"{loadout.ChassisID}|{loadout.BackpackID}|{items}|{modules}|{string.Join(" ", loadout.Perks)}";
     }
 
-    private static void BuildWeaponSlotDetails(ActiveWeaponDetails[,] cache, int index, uint weaponId, StatsData[] weaponAttributes, float powerMultiplier)
+    private static void BuildWeaponSlotDetails(ActiveWeaponDetails[,] cache, int index, uint weaponId, StatsData[] weaponAttributes, Dictionary<ushort, float> characterAttributes, float powerMultiplier)
     {
         if (weaponId == 0)
         {
@@ -2999,6 +3000,14 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         }
 
         var attributes = weaponAttributes.ToDictionary(p => p.Id, p => p.Value);
+        foreach (var id in _characterWeaponBonuses)
+        {
+            if (characterAttributes.TryGetValue((ushort)id, out var bonus) && bonus > 0f)
+            {
+                attributes[(ushort)id] = bonus;
+            }
+        }
+
         var (mainProfile, altProfile) = WeaponProfile.BuildModes(weaponId, weaponDetails.Main, weaponDetails.Alt, ScalePowerAttributes(attributes, powerMultiplier));
 
         var main = new ActiveWeaponDetails()
@@ -3147,8 +3156,8 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         cache[0, 0] = ActiveWeaponDetails.Empty;
         cache[0, 1] = ActiveWeaponDetails.Empty;
 
-        BuildWeaponSlotDetails(cache, 1, loadout.SlottedItems.GetValueOrDefault(LoadoutSlotType.Primary), loadout.GetPrimaryWeaponAttributes(), GetPowerDamageMultiplier());
-        BuildWeaponSlotDetails(cache, 2, loadout.SlottedItems.GetValueOrDefault(LoadoutSlotType.Secondary), loadout.GetSecondaryWeaponAttributes(), GetPowerDamageMultiplier());
+        BuildWeaponSlotDetails(cache, 1, loadout.SlottedItems.GetValueOrDefault(LoadoutSlotType.Primary), loadout.GetPrimaryWeaponAttributes(), loadout.ItemAttributes, GetPowerDamageMultiplier());
+        BuildWeaponSlotDetails(cache, 2, loadout.SlottedItems.GetValueOrDefault(LoadoutSlotType.Secondary), loadout.GetSecondaryWeaponAttributes(), loadout.ItemAttributes, GetPowerDamageMultiplier());
 
         _weaponDetailsCache = cache;
     }
