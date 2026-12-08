@@ -23,7 +23,8 @@
   },
   {
     "id": 562737,
-    "comment": "Unmapped. Scope not known; does nothing until filled in."
+    "comment": "Confidence high. Instant Module Refresher 36814, run by the High Yield Capacitors trigger (36813) when the ultimate ability is activated; the same refresh as 1114302.",
+    "scope": "main_slots"
   },
   {
     "id": 700943,
@@ -39,7 +40,8 @@
   },
   {
     "id": 1114302,
-    "comment": "Unmapped. Scope not known; does nothing until filled in."
+    "comment": "Confidence high. Ability 37775 \"Refresh!\" (effect 7816), refreshes the main ability slots.",
+    "scope": "main_slots"
   },
   {
     "id": 1166933,

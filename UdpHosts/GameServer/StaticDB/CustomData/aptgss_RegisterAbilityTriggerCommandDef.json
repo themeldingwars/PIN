@@ -482,7 +482,10 @@
   },
   {
     "id": 895626,
-    "comment": ""
+    "comment": "Confidence high. High Yield Capacitors (36813) to 36814, description: refresh cooldowns when the Ultimate Ability is activated.",
+    "event": "ability_activated",
+    "ability": 36814,
+    "ultimate": true
   },
   {
     "id": 897064,
