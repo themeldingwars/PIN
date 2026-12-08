@@ -438,6 +438,9 @@ public class WeaponSim
 
     private static bool IsLinked(WeaponTemplateResult weapon) => (weapon.WeaponFlags & 8) != 0;
 
+    private static bool HasZoomScope(CharacterEntity entity) => entity.GetWeaponDetails(0)?.Weapon is { ScopeId: not 0 } main
+        && SDBInterface.GetWeaponScope(main.ScopeId) is { Minzoom: not 0f, Maxzoom: not 0f };
+
     private static bool FiresNoProjectile(CharacterEntity.ActiveWeaponDetails details) => details.Weapon.AttackAbility == 0
         && (SDBInterface.GetAmmo(details.Weapon.AmmoId) == null || (details.WeaponProfile.RoundsPerBurst == 0 && details.Weapon.AmmoPerBurst == 0));
 
@@ -489,6 +492,17 @@ public class WeaponSim
     }
 
     private static uint PendingShotTime(WeaponFireState fire) => fire.ChargeRelease && fire.ChargeWaitsForRelease ? uint.MaxValue : fire.NextShotTime;
+
+    private static byte SimMode(CharacterEntity entity, WeaponPlayerSim player)
+    {
+        var mode = entity.GetActiveFireModeIndex();
+        if (player.ActiveMode > 1 || player.WeaponId != (entity.GetActiveWeaponDetails()?.WeaponId ?? 0) || !player.Events.Exists(e => e.Type == WeaponFireEventType.SelectFireMode))
+        {
+            return mode;
+        }
+
+        return player.ActiveMode;
+    }
 
     private static void DropReleaseCharge(WeaponFireState fire)
     {
@@ -895,12 +909,24 @@ public class WeaponSim
         return player;
     }
 
-    private WeaponModeState GetOrCreateState(CharacterEntity entity, CharacterEntity.ActiveWeaponDetails activeWeaponDetails, uint time)
+    private CharacterEntity.ActiveWeaponDetails SimWeaponDetails(CharacterEntity entity)
+    {
+        var details = entity.GetActiveWeaponDetails();
+        if (details?.Weapon == null || !_weaponSimState.TryGetValue(entity.EntityId, out var player))
+        {
+            return details;
+        }
+
+        var mode = SimMode(entity, player);
+        return mode == entity.GetActiveFireModeIndex() ? details : entity.GetWeaponDetails(mode) ?? details;
+    }
+
+    private WeaponModeState GetOrCreateState(CharacterEntity entity, CharacterEntity.ActiveWeaponDetails activeWeaponDetails, uint time, byte? mode = null)
     {
         var player = GetOrCreatePlayerSim(entity.EntityId);
 
         uint weaponId = activeWeaponDetails.WeaponId;
-        byte activeMode = entity.GetActiveFireModeIndex();
+        byte activeMode = mode ?? SimMode(entity, player);
 
         bool weaponChanged = player.WeaponId != weaponId;
         if (weaponChanged)
@@ -921,7 +947,7 @@ public class WeaponSim
             var otherDetails = entity.GetWeaponDetails(otherMode);
             bool otherHasWeapon = otherDetails != null && otherDetails.Weapon != null;
 
-            bool newHasScope = activeWeaponDetails.Weapon.ScopeId != 0;
+            bool newHasScope = HasZoomScope(entity);
             bool newLinked = (activeWeaponDetails.Weapon.WeaponFlags & 8) != 0;
             bool otherLinked = otherHasWeapon && (otherDetails.Weapon!.WeaponFlags & 8) != 0;
 
@@ -939,7 +965,7 @@ public class WeaponSim
             var keepReload = modeChanged && !weaponChanged && player.Fire.State == WeaponFireStateEnum.Reloading && (!entity.IsPlayerControlled || linkedSwitch);
             var reloadCompleteTime = player.Fire.ReloadCompleteTime;
             var nextShotTime = player.Fire.ChargeRelease ? player.Fire.ChargeStartTime : player.Fire.NextShotTime;
-            player.Fire.Reset();
+            player.Fire.Reset(modeChanged && !weaponChanged);
             if (keepReload)
             {
                 player.Fire.State = WeaponFireStateEnum.Reloading;
@@ -1118,7 +1144,7 @@ public class WeaponSim
 
     private void ProcessWeaponSpread(CharacterEntity entity)
     {
-        var activeWeaponDetails = entity.GetActiveWeaponDetails();
+        var activeWeaponDetails = SimWeaponDetails(entity);
         if (activeWeaponDetails == null || activeWeaponDetails.Weapon == null)
         {
             return;
@@ -1138,10 +1164,21 @@ public class WeaponSim
     /// <param name="entity">Character with a weapon sim state</param>
     private void ProcessFire(CharacterEntity entity)
     {
-        var activeWeaponDetails = entity.GetActiveWeaponDetails();
+        var passes = 0;
+        bool modeSwitched;
+        do
+        {
+            modeSwitched = ProcessFirePass(entity);
+        }
+        while (modeSwitched && ++passes < 8);
+    }
+
+    private bool ProcessFirePass(CharacterEntity entity)
+    {
+        var activeWeaponDetails = SimWeaponDetails(entity);
         if (activeWeaponDetails == null || activeWeaponDetails.Weapon == null)
         {
-            return;
+            return false;
         }
 
         var weapon = activeWeaponDetails.Weapon;
@@ -1223,21 +1260,32 @@ public class WeaponSim
                 {
                     var earlier = sim.Events[0];
                     sim.Events.RemoveAt(0);
-                    HandleFireEvent(entity, sim, activeWeaponDetails, earlier);
+                    if (HandleFireEventSwitchesMode(entity, sim, activeWeaponDetails, earlier))
+                    {
+                        return true;
+                    }
+
                     continue;
                 }
 
-                if (!IsShotReady(entity, sim, activeWeaponDetails, round.Time, time))
+                var roundDetails = round.Mode == sim.ActiveMode ? activeWeaponDetails : entity.GetWeaponDetails(round.Mode);
+                if (roundDetails?.Weapon == null)
+                {
+                    fire.QueuedRounds.RemoveAt(0);
+                    continue;
+                }
+
+                if (!IsShotReady(entity, sim, roundDetails, round.Time, time))
                 {
                     TakeAimSamples(entity, sim, activeWeaponDetails, time);
-                    if (!IsShotReady(entity, sim, activeWeaponDetails, round.Time, time))
+                    if (!IsShotReady(entity, sim, roundDetails, round.Time, time))
                     {
                         break;
                     }
                 }
 
                 fire.QueuedRounds.RemoveAt(0);
-                FireQueuedRound(entity, sim, activeWeaponDetails, modeState, round);
+                FireQueuedRound(entity, sim, roundDetails, round);
                 SyncAmmoView(entity, sim);
                 if (!HasRoundsFor(sim.Ammo, weapon) && !sim.Ammo.ClipEmptyTriggered)
                 {
@@ -1253,11 +1301,15 @@ public class WeaponSim
                 TakeAimSamples(entity, sim, activeWeaponDetails, time);
                 if (!IsShotReady(entity, sim, activeWeaponDetails, fire.NextShotTime, time))
                 {
-                    if (sim.Events.Count > 0 && sim.Events[0].Time < fire.NextShotTime)
+                    if (sim.Events.Count > 0 && EventBeforeShot(sim.Events[0], fire))
                     {
                         var earlier = sim.Events[0];
                         sim.Events.RemoveAt(0);
-                        HandleFireEvent(entity, sim, activeWeaponDetails, earlier);
+                        if (HandleFireEventSwitchesMode(entity, sim, activeWeaponDetails, earlier))
+                        {
+                            return true;
+                        }
+
                         continue;
                     }
 
@@ -1272,14 +1324,15 @@ public class WeaponSim
             }
 
             var evt = evtDue ? sim.Events[0] : default;
-            bool eventFirst = evtDue && (!shotDue
-                || evt.Time < fire.NextShotTime
-                || (evt.Time == fire.NextShotTime && evt.Type is WeaponFireEventType.FireAimSample or WeaponFireEventType.AcquireTarget or WeaponFireEventType.LoseTarget));
+            bool eventFirst = evtDue && (!shotDue || EventBeforeShot(evt, fire));
 
             if (eventFirst)
             {
                 sim.Events.RemoveAt(0);
-                HandleFireEvent(entity, sim, activeWeaponDetails, evt);
+                if (HandleFireEventSwitchesMode(entity, sim, activeWeaponDetails, evt))
+                {
+                    return true;
+                }
             }
             else if (!TryFireScheduledShot(entity, sim, activeWeaponDetails, modeState, fire))
             {
@@ -1287,6 +1340,18 @@ public class WeaponSim
                 break;
             }
         }
+
+        return false;
+    }
+
+    private static bool EventBeforeShot(WeaponFireEvent evt, WeaponFireState fire) => evt.Time < fire.NextShotTime
+        || (evt.Time == fire.NextShotTime && (evt.Type is WeaponFireEventType.FireAimSample or WeaponFireEventType.AcquireTarget or WeaponFireEventType.LoseTarget
+            || (evt.Type is WeaponFireEventType.FireEnd or WeaponFireEventType.FireCancel or WeaponFireEventType.SelectFireMode && fire.TriggerHeldTime != fire.NextShotTime)));
+
+    private bool HandleFireEventSwitchesMode(CharacterEntity entity, WeaponPlayerSim sim, CharacterEntity.ActiveWeaponDetails details, WeaponFireEvent evt)
+    {
+        HandleFireEvent(entity, sim, details, evt);
+        return evt.Type == WeaponFireEventType.SelectFireMode;
     }
 
     /// <summary>
@@ -1483,25 +1548,19 @@ public class WeaponSim
                 break;
 
             case WeaponFireEventType.SelectFireMode:
-            {
-                sim.SetChargeDirection(evt.Time, false);
-                var keepReload = fire.State == WeaponFireStateEnum.Reloading && sim.Ammo.Shared;
-                var reloadCompleteTime = fire.ReloadCompleteTime;
-                var nextShotTime = fire.ChargeRelease ? fire.ChargeStartTime : fire.NextShotTime;
-                fire.Reset();
-                if (keepReload)
+                if (evt.Value == sim.ActiveMode)
                 {
-                    fire.State = WeaponFireStateEnum.Reloading;
-                    fire.ReloadCompleteTime = reloadCompleteTime;
+                    HandleFireEvent(entity, sim, details, evt with { Type = WeaponFireEventType.FireEnd });
+                    break;
                 }
 
-                if (sim.Ammo.Shared)
+                sim.SetChargeDirection(evt.Time, false);
+                if (evt.Value <= 1 && entity.GetWeaponDetails(evt.Value) is { Weapon: not null } next)
                 {
-                    fire.NextShotTime = nextShotTime;
+                    GetOrCreateState(entity, next, evt.Time, evt.Value);
                 }
 
                 break;
-            }
 
             case WeaponFireEventType.ReloadWeapon:
                 if (fire.State != WeaponFireStateEnum.Reloading)
@@ -1713,7 +1772,7 @@ public class WeaponSim
 
     private WeaponProfile? GetActiveProfile(CharacterEntity entity, WeaponTemplateResult weapon)
     {
-        var details = entity.GetActiveWeaponDetails();
+        var details = SimWeaponDetails(entity);
         return details != null && ReferenceEquals(details.Weapon, weapon) ? details.WeaponProfile : null;
     }
 
@@ -2011,7 +2070,7 @@ public class WeaponSim
         var result = new List<QueuedRound>(rounds);
         if (rounds < 2 || (duration == 0 && targets.Count < 2))
         {
-            result.Add(new QueuedRound { Time = time, Ammo = ammo, Index = 0, Count = (byte)rounds, Bullets = (byte)rounds, TargetId = targets.Count > 0 ? targets[0] : 0 });
+            result.Add(new QueuedRound { Time = time, Ammo = ammo, Index = 0, Count = (byte)rounds, Bullets = (byte)rounds, Mode = sim.ActiveMode, TargetId = targets.Count > 0 ? targets[0] : 0 });
             return result;
         }
 
@@ -2026,6 +2085,7 @@ public class WeaponSim
                 Index = (byte)i,
                 Count = (byte)rounds,
                 Bullets = 1,
+                Mode = sim.ActiveMode,
                 TargetId = targets.Count > 0 ? targets[i % targets.Count] : 0,
             });
         }
@@ -2033,12 +2093,15 @@ public class WeaponSim
         return result;
     }
 
-    private void FireQueuedRound(CharacterEntity entity, WeaponPlayerSim sim, CharacterEntity.ActiveWeaponDetails details, WeaponModeState modeState, QueuedRound round)
+    private void FireQueuedRound(CharacterEntity entity, WeaponPlayerSim sim, CharacterEntity.ActiveWeaponDetails details, QueuedRound round)
     {
-        if (!TryPayRound(sim.Ammo, ref round))
+        var ammo = round.Mode == sim.ActiveMode ? sim.Ammo : AmmoFor(entity, sim, details, round.Mode);
+        if (!TryPayRound(ammo, ref round))
         {
             return;
         }
+
+        var modeState = sim.Modes[round.Mode];
 
         var profile = details.WeaponProfile;
         Vector3 aim = entity.AimDirection;
@@ -2077,7 +2140,7 @@ public class WeaponSim
             return;
         }
 
-        var activeWeaponDetails = entity.GetActiveWeaponDetails();
+        var activeWeaponDetails = SimWeaponDetails(entity);
         if (activeWeaponDetails == null || activeWeaponDetails.Weapon == null)
         {
             return;

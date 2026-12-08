@@ -165,6 +165,7 @@ public static class Character_CombatController
         int diffTime = (int)(query.Time - serverTime);
         _logger.Debug("[UseScope] server={ServerTime} command={QueryTime} diff={DiffTime} inscope={InScope}", serverTime, query.Time, diffTime, query.InScope);
         var character = player.CharacterEntity;
+        bool activeSwitched = false;
 
         // A scope out can arrive after the swap that caused it, so it applies to both slots
         for (byte slot = 1; slot <= 2; slot++)
@@ -176,13 +177,14 @@ public static class Character_CombatController
                     Mode = (byte)query.InScope,
                     Time = query.Time,
                 });
+                activeSwitched |= slot == character.WeaponIndex.Index;
             }
         }
 
         character.Shard.WeaponSim.EnqueueFireEvent(character, new WeaponFireEvent
         {
             Time = query.Time,
-            Type = WeaponFireEventType.UseScope,
+            Type = activeSwitched || ScopeSelectsAlt(character, character.WeaponIndex.Index) ? WeaponFireEventType.SelectFireMode : WeaponFireEventType.UseScope,
             Value = (byte)query.InScope
         });
     }

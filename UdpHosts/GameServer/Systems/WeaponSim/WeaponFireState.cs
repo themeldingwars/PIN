@@ -69,6 +69,7 @@ public struct QueuedRound
     public byte Bullets;
     public byte Index;
     public byte Count;
+    public byte Mode;
     public ulong TargetId;
 }
 
@@ -109,7 +110,7 @@ public class WeaponFireState
     // Client time of the FireBurst that set TriggerHeld; used to (re)start firing with client timing.
     public uint TriggerHeldTime;
 
-    public void Reset()
+    public void Reset(bool keepRounds = false)
     {
         State = WeaponFireStateEnum.Idle;
         FireStartTime = 0;
@@ -121,8 +122,13 @@ public class WeaponFireState
         ChargeRelease = false;
         ChargeWaitsForRelease = false;
         ChargeStartTime = 0;
+        Targets.Clear();
+        if (keepRounds)
+        {
+            return;
+        }
+
         AimSamples.Clear();
         QueuedRounds.Clear();
-        Targets.Clear();
     }
 }
