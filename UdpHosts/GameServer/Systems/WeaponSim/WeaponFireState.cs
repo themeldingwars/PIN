@@ -100,6 +100,12 @@ public class WeaponFireState
 
     public bool TriggerHeld;
 
+    public bool ChargeRelease;
+
+    public bool ChargeWaitsForRelease;
+
+    public uint ChargeStartTime;
+
     // Client time of the FireBurst that set TriggerHeld; used to (re)start firing with client timing.
     public uint TriggerHeldTime;
 
@@ -112,6 +118,9 @@ public class WeaponFireState
         ReloadCompleteTime = 0;
         TriggerHeld = false;
         TriggerHeldTime = 0;
+        ChargeRelease = false;
+        ChargeWaitsForRelease = false;
+        ChargeStartTime = 0;
         AimSamples.Clear();
         QueuedRounds.Clear();
         Targets.Clear();
