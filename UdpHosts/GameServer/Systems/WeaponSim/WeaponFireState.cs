@@ -58,12 +58,23 @@ public struct FireAimSample
     public Vector3? Velocity;
 }
 
+public struct QueuedRound
+{
+    public uint Time;
+    public int Ammo;
+    public byte Bullets;
+    public byte Index;
+    public byte Count;
+}
+
 /// <summary>
 ///     Firing/reload mechanics of the active fire mode.
 /// </summary>
 public class WeaponFireState
 {
     public readonly List<FireAimSample> AimSamples = [];
+
+    public readonly List<QueuedRound> QueuedRounds = [];
 
     public WeaponFireStateEnum State = WeaponFireStateEnum.Idle;
 
@@ -72,9 +83,6 @@ public class WeaponFireState
 
     // -1 = unlimited (full auto while held), 0 = none, >0 = shots left in this press (semi/burst)
     public int ShotsRemainingInBurst;
-
-    // Total rounds in the current press, for spread heat bookkeeping
-    public uint TotalRoundsInPress;
 
     // 0-based index of the next shot within the current press (PRNG round index for burst modes)
     public uint ShotIndexInPress;
@@ -94,10 +102,10 @@ public class WeaponFireState
         FireStartTime = 0;
         NextShotTime = 0;
         ShotsRemainingInBurst = 0;
-        TotalRoundsInPress = 0;
         ReloadCompleteTime = 0;
         TriggerHeld = false;
         TriggerHeldTime = 0;
         AimSamples.Clear();
+        QueuedRounds.Clear();
     }
 }
