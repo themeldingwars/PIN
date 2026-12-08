@@ -95,6 +95,8 @@ public class WeaponFireState
     // 0-based index of the next shot within the current press (PRNG round index for burst modes)
     public uint ShotIndexInPress;
 
+    public bool BurstAbilityOnFirstShot;
+
     public uint ReloadCompleteTime;
 
     public uint LatestClientTime;
@@ -116,6 +118,7 @@ public class WeaponFireState
         FireStartTime = 0;
         NextShotTime = 0;
         ShotsRemainingInBurst = 0;
+        BurstAbilityOnFirstShot = false;
         ReloadCompleteTime = 0;
         TriggerHeld = false;
         TriggerHeldTime = 0;

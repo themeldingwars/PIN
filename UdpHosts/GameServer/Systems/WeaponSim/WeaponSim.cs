@@ -28,6 +28,7 @@ public class WeaponSim
     private const uint _npcProjectileMessageMs = 500;
     private const int _staleRoundMs = 1000;
     private const uint _reloadFireDelayMs = 50;
+    private const uint _spinRampStartBursts = 5;
 
     private readonly Dictionary<ulong, WeaponPlayerSim> _weaponSimState;
     private readonly HashSet<ulong> _npcChargeAttacks = [];
@@ -309,8 +310,8 @@ public class WeaponSim
     }
 
     /// <summary>
-    ///     True when the active mode can never fire (the "spin-up" alt fire): it has no clip
-    ///     ammo and no attack ability, so holding it only charges the weapon. The chargeup
+    ///     True when the active mode can never fire (the "spin-up" alt fire): it fires no
+    ///     rounds and has no attack ability, so holding it only charges the weapon. The chargeup
     ///     stats are not required on this template — the charge is weapon-wide (main mode's).
     /// </summary>
     /// <param name="weapon">The active weapon template.</param>
@@ -318,7 +319,7 @@ public class WeaponSim
     /// <returns>True when the mode can never fire and only charges the weapon.</returns>
     private static bool IsChargeOnlyMode(WeaponTemplateResult weapon, WeaponProfile profile)
     {
-        bool canFire = (profile.BaseClipSize > 0 && profile.MaxAmmo > 0) || weapon.AttackAbility != 0;
+        bool canFire = profile.RoundsPerBurst > 0 || weapon.AttackAbility != 0;
         return !canFire;
     }
 
@@ -941,6 +942,7 @@ public class WeaponSim
             player.Charge = 0;
             player.ChargeTime = time;
             player.ChargeRising = false;
+            player.ForgetReleases();
         }
 
         bool modeChanged = player.ActiveMode != activeMode;
@@ -990,6 +992,10 @@ public class WeaponSim
                     time,
                     (newLinked || otherLinked) ? (uint)(charge * _chargeSwitchKeepFraction) : 0,
                     false);
+                if (!newLinked && !otherLinked)
+                {
+                    player.ForgetReleases();
+                }
             }
 
             player.ActiveMode = activeMode;
@@ -1304,6 +1310,29 @@ public class WeaponSim
             }
 
             bool shotDue = fire.State == WeaponFireStateEnum.Firing && PendingShotTime(fire) <= time;
+            if (shotDue && entity.IsPlayerControlled && IsM1Chargeup(weapon) && !SpinBurstFires(sim, activeWeaponDetails))
+            {
+                if (sim.Events.Count > 0 && sim.Events[0].Time <= time && EventBeforeShot(sim.Events[0], fire))
+                {
+                    var earlier = sim.Events[0];
+                    sim.Events.RemoveAt(0);
+                    if (HandleFireEventSwitchesMode(entity, sim, activeWeaponDetails, earlier))
+                    {
+                        return true;
+                    }
+
+                    continue;
+                }
+
+                if (unchecked((int)(fire.LatestClientTime - fire.NextShotTime)) < 0 && (int)(time - fire.NextShotTime) < (int)_shotFireWaitMs)
+                {
+                    break;
+                }
+
+                SkipSpinBurst(entity, sim, activeWeaponDetails);
+                continue;
+            }
+
             if (shotDue && !IsShotReady(entity, sim, activeWeaponDetails, fire.NextShotTime, time))
             {
                 TakeAimSamples(entity, sim, activeWeaponDetails, time);
@@ -1428,6 +1457,12 @@ public class WeaponSim
                     break; // resume at reload completion
                 }
 
+                if (entity.IsPlayerControlled && IsM1Chargeup(weapon))
+                {
+                    PressSpinUp(entity, sim, details, evt.Time);
+                    break;
+                }
+
                 sim.SetChargeDirection(evt.Time, true);
 
                 if (IsChargeOnlyMode(weapon, details.WeaponProfile))
@@ -1453,11 +1488,24 @@ public class WeaponSim
                     break;
                 }
 
-                if (IsM1Chargeup(weapon) && sim.Charge < sim.ChargeMin)
+                if (IsM1Chargeup(weapon))
                 {
-                    fire.NextShotTime = evt.Time + (sim.ChargeMin - sim.Charge);
-                    _logger.Debug("[FireSim] FireBurst while charging (server={ServerTime} client={ClientTime} charge={Charge}/{Cap} min={Min} ready={ReadyTime})", _shard.CurrentTime, evt.Time, sim.Charge, sim.ChargeCap, sim.ChargeMin, fire.NextShotTime);
-                    break;
+                    // Rotary Cannon, HMG
+                    uint slot = fire.NextShotTime > evt.Time ? fire.NextShotTime : evt.Time;
+                    uint lost = slot - evt.Time;
+                    uint pressCharge = sim.ChargeAt(evt.Time);
+                    uint slotCharge = pressCharge > lost ? pressCharge - lost : 0;
+                    if (slot != evt.Time)
+                    {
+                        sim.SetCharge(slot, slotCharge, true);
+                    }
+
+                    if (slotCharge < sim.ChargeMin)
+                    {
+                        fire.NextShotTime = slot + (sim.ChargeMin - slotCharge);
+                        _logger.Debug("[FireSim] FireBurst while charging (server={ServerTime} client={ClientTime} charge={Charge}/{Cap} min={Min} ready={ReadyTime})", _shard.CurrentTime, evt.Time, slotCharge, sim.ChargeCap, sim.ChargeMin, fire.NextShotTime);
+                        break;
+                    }
                 }
 
                 if (entity.IsPlayerControlled && IsReleaseCharge(weapon))
@@ -1690,7 +1738,7 @@ public class WeaponSim
             return false;
         }
 
-        if (fire.ShotsRemainingInBurst == -1 && fire.ShotIndexInPress > 0 && details.Weapon.BurstAbility != 0)
+        if (fire.ShotsRemainingInBurst == -1 && (fire.ShotIndexInPress > 0 || fire.BurstAbilityOnFirstShot) && details.Weapon.BurstAbility != 0)
         {
             ActivateWeaponAbility(entity, details.Weapon.BurstAbility, shotTime);
         }
@@ -1702,9 +1750,15 @@ public class WeaponSim
         // the shot that emptied the clip. A press made during that down period must not
         // masquerade as an immediate shot. Clamp to >= 1 so a zero MsPerBurst cannot stall
         // the loop (client does the same).
-        var fireRate = MathF.Max(0.01f, entity.GetCurrentStatModifierValue(AptitudeStat.FireRateModifier));
-        uint spacing = Math.Max(Math.Max(1u, (uint)MathF.Round(details.WeaponProfile.MsPerBurst * fireRate)), entity.IsPlayerControlled ? 0u : entity.NpcShotIntervalMs);
-        fire.NextShotTime += spacing;
+        if (entity.IsPlayerControlled && IsM1Chargeup(details.Weapon))
+        {
+            fire.NextShotTime = NextSpinBurst(entity, sim, details, shotTime);
+        }
+        else
+        {
+            fire.NextShotTime += BurstSpacing(entity, details);
+        }
+
         if (fire.ShotsRemainingInBurst >= 0)
         {
             fire.State = WeaponFireStateEnum.Idle; // press complete (semi/burst)
@@ -1744,6 +1798,93 @@ public class WeaponSim
         }
     }
 
+    private static uint BurstSpacing(CharacterEntity entity, CharacterEntity.ActiveWeaponDetails details)
+    {
+        var fireRate = MathF.Max(0.01f, entity.GetCurrentStatModifierValue(AptitudeStat.FireRateModifier));
+        return Math.Max(Math.Max(1u, (uint)MathF.Round(details.WeaponProfile.MsPerBurst * fireRate)), entity.IsPlayerControlled ? 0u : entity.NpcShotIntervalMs);
+    }
+
+    private void PressSpinUp(CharacterEntity entity, WeaponPlayerSim sim, CharacterEntity.ActiveWeaponDetails details, uint time)
+    {
+        var weapon = details.Weapon;
+        var fire = sim.Fire;
+        if (!IsChargeOnlyMode(weapon, details.WeaponProfile) && !HasRoundsFor(sim.Ammo, weapon))
+        {
+            sim.SetChargeDirection(time, true);
+            if (!sim.Ammo.ClipEmptyTriggered)
+            {
+                OnClipEmpty(entity, sim, weapon, time);
+            }
+
+            return;
+        }
+
+        if (fire.State == WeaponFireStateEnum.Firing && sim.ChargeRising)
+        {
+            return;
+        }
+
+        uint slot = unchecked((int)(fire.NextShotTime - time)) > 0 ? fire.NextShotTime : time;
+        sim.SetCharge(slot, sim.PressCharge(slot), true);
+        fire.State = WeaponFireStateEnum.Firing;
+        fire.FireStartTime = slot;
+        fire.NextShotTime = slot;
+        fire.ShotIndexInPress = 0;
+        fire.ShotsRemainingInBurst = -1;
+        fire.BurstAbilityOnFirstShot = true;
+        _logger.Debug("[FireSim] Spin up press (server={ServerTime} client={ClientTime} burst={BurstTime} charge={Charge}/{Min})", _shard.CurrentTime, time, slot, sim.Charge, sim.ChargeMin);
+    }
+
+    private static bool SpinBurstFires(WeaponPlayerSim sim, CharacterEntity.ActiveWeaponDetails details)
+    {
+        return !IsChargeOnlyMode(details.Weapon, details.WeaponProfile) && sim.ChargeAt(sim.Fire.NextShotTime) >= sim.ChargeMin;
+    }
+
+    private static uint NextSpinBurst(CharacterEntity entity, WeaponPlayerSim sim, CharacterEntity.ActiveWeaponDetails details, uint time)
+    {
+        uint spacing = BurstSpacing(entity, details);
+        uint charge = sim.ChargeAt(time);
+        if (!sim.ChargeRising)
+        {
+            return charge < sim.ChargeMin ? time + (sim.ChargeMin - charge) : time + spacing;
+        }
+
+        uint origin = sim.ChargeTime - sim.Charge;
+        uint next = origin;
+        while (unchecked((int)(next - time)) <= 0)
+        {
+            charge = next - origin;
+            if (charge < sim.ChargeMin)
+            {
+                next += sim.ChargeMin - charge;
+            }
+            else if (charge < sim.ChargeCap)
+            {
+                next += (uint)((ulong)(sim.ChargeCap - charge) * (spacing * (_spinRampStartBursts - 1)) / sim.ChargeCap) + spacing;
+            }
+            else
+            {
+                next = time - (time - next) % spacing + spacing;
+            }
+        }
+
+        return next;
+    }
+
+    private void SkipSpinBurst(CharacterEntity entity, WeaponPlayerSim sim, CharacterEntity.ActiveWeaponDetails details)
+    {
+        var fire = sim.Fire;
+        uint time = fire.NextShotTime;
+        uint charge = sim.ChargeAt(time);
+        if (charge >= sim.ChargeMin && details.Weapon.BurstAbility != 0 && IsChargeOnlyMode(details.Weapon, details.WeaponProfile))
+        {
+            ActivateWeaponAbility(entity, details.Weapon.BurstAbility, time);
+        }
+
+        fire.NextShotTime = NextSpinBurst(entity, sim, details, time);
+        _logger.Debug("[FireSim] Spin up burst without a round (server={ServerTime} client={ClientTime} charge={Charge}/{Min} next={NextTime})", _shard.CurrentTime, time, charge, sim.ChargeMin, fire.NextShotTime);
+    }
+
     private void StartFiring(CharacterEntity entity, WeaponPlayerSim sim, WeaponTemplateResult weapon, uint time)
     {
         var fire = sim.Fire;
@@ -1756,6 +1897,7 @@ public class WeaponSim
         fire.FireStartTime = time;
         fire.NextShotTime = time;
         fire.ShotIndexInPress = 0;
+        fire.BurstAbilityOnFirstShot = false;
 
         byte burstMode = (byte)(weapon.WeaponFlags & 7u);
         bool oneShotPerPress = ((WeaponFlags)weapon.WeaponFlags).BoltAction || burstMode == 2 || burstMode == 4;
@@ -2066,6 +2208,12 @@ public class WeaponSim
         var fireRate = MathF.Max(0.01f, entity.GetCurrentStatModifierValue(AptitudeStat.FireRateModifier));
         uint duration = (uint)MathF.Round(profile.MsBurstDuration * fireRate);
         var targets = TakeBurstTargets(entity, sim, weapon);
+
+        if (profile.RoundsPerBurst == 0 && burstAmmo == 0 && targets.Count == 0)
+        {
+            return [];
+        }
+
         if (targets.Count > 0)
         {
             int bonusRounds = Math.Min(255, rounds + (weapon.BurstBonusPerTarget * (targets.Count - 1)));
@@ -2268,6 +2416,11 @@ public class WeaponSim
         public uint Charge;
         public uint ChargeTime;
         public bool ChargeRising;
+        public uint ReleaseTime;
+        public uint ReleaseChargeTime;
+        public uint ReleaseCharge;
+        public uint PreviousReleaseChargeTime;
+        public uint PreviousReleaseCharge;
         public uint MovementAppliedTime;
         public uint ChargeCap;
         public uint ChargeMin;
@@ -2288,6 +2441,23 @@ public class WeaponSim
             return Charge > elapsed ? Charge - elapsed : 0;
         }
 
+        public uint PressCharge(uint time)
+        {
+            if (ChargeRising || time != ReleaseTime)
+            {
+                return ChargeAt(time);
+            }
+
+            uint elapsed = unchecked((int)(time - PreviousReleaseChargeTime)) > 0 ? time - PreviousReleaseChargeTime : 0;
+            return PreviousReleaseCharge > elapsed ? PreviousReleaseCharge - elapsed : 0;
+        }
+
+        public void ForgetReleases()
+        {
+            ReleaseCharge = 0;
+            PreviousReleaseCharge = 0;
+        }
+
         public void SetChargeDirection(uint time, bool rising)
         {
             SetCharge(time, ChargeAt(time), rising);
@@ -2295,9 +2465,18 @@ public class WeaponSim
 
         public void SetCharge(uint time, uint charge, bool rising)
         {
+            bool released = ChargeRising && !rising;
             Charge = Math.Min(charge, ChargeCap);
             ChargeTime = Math.Max(time, ChargeTime);
             ChargeRising = rising;
+            if (released)
+            {
+                PreviousReleaseChargeTime = ReleaseChargeTime;
+                PreviousReleaseCharge = ReleaseCharge;
+                ReleaseTime = time;
+                ReleaseChargeTime = ChargeTime;
+                ReleaseCharge = Charge;
+            }
         }
     }
 
