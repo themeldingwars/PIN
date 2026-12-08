@@ -29,6 +29,8 @@ public enum WeaponFireEventType
     CancelReload = 7,
     FireAimSample = 8,
     FireInputIgnored = 9,
+    AcquireTarget = 10,
+    LoseTarget = 11,
 }
 
 /// <summary>
@@ -46,6 +48,8 @@ public struct WeaponFireEvent
     // FireAimSample only
     public Vector3 Aim;
     public Vector3? Velocity;
+
+    public ulong TargetId;
 }
 
 /// <summary>
@@ -65,6 +69,7 @@ public struct QueuedRound
     public byte Bullets;
     public byte Index;
     public byte Count;
+    public ulong TargetId;
 }
 
 /// <summary>
@@ -75,6 +80,8 @@ public class WeaponFireState
     public readonly List<FireAimSample> AimSamples = [];
 
     public readonly List<QueuedRound> QueuedRounds = [];
+
+    public readonly List<ulong> Targets = [];
 
     public WeaponFireStateEnum State = WeaponFireStateEnum.Idle;
 
@@ -107,5 +114,6 @@ public class WeaponFireState
         TriggerHeldTime = 0;
         AimSamples.Clear();
         QueuedRounds.Clear();
+        Targets.Clear();
     }
 }

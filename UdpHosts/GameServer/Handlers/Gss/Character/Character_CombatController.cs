@@ -96,6 +96,24 @@ public static class Character_CombatController
         }
     }
 
+    [MessageID(GssCharacterCommand.AcquireWeaponTarget)]
+    public static void AcquireWeaponTarget(NetworkClient client, IShard shard, IPlayer player, ulong entityId, GamePacket packet)
+    {
+        var query = packet.Unpack<AcquireWeaponTarget>();
+        _logger.Debug("[AcquireWeaponTarget] server={ServerTime} command={QueryTime} target={Target:X16}", shard.CurrentTime, query.Time, query.TargetId);
+        var character = player.CharacterEntity;
+        character.Shard.WeaponSim.OnAcquireWeaponTarget(character, query.Time, query.TargetId & 0xffffffffffffff00);
+    }
+
+    [MessageID(GssCharacterCommand.LoseWeaponTarget)]
+    public static void LoseWeaponTarget(NetworkClient client, IShard shard, IPlayer player, ulong entityId, GamePacket packet)
+    {
+        var query = packet.Unpack<LoseWeaponTarget>();
+        _logger.Debug("[LoseWeaponTarget] server={ServerTime} command={QueryTime} target={Target:X16}", shard.CurrentTime, query.Time, query.TargetId);
+        var character = player.CharacterEntity;
+        character.Shard.WeaponSim.OnLoseWeaponTarget(character, query.Time, query.TargetId & 0xffffffffffffff00);
+    }
+
     [MessageID(GssCharacterCommand.ReportProjectileHit)]
     public static void ReportProjectileHit(NetworkClient client, IShard shard, IPlayer player, ulong entityId, GamePacket packet)
     {

@@ -38,7 +38,7 @@ public class ProjectileSim
         _activeProjectiles = new ConcurrentDictionary<(ulong EntityId, uint TraceId), ActiveProjectile>();
     }
 
-    public void FireProjectile(CharacterEntity entity, uint trace, Vector3 origin, Vector3 direction, Ammo ammo, float range, float projectileSpeed, float impactRadius, float maxRadius, float damage, bool isAbilityProjectile = false, Guid? sourceExecutionId = null, uint? fireTime = null, float headshotMult = 1f, ulong ignoreEntityId = 0, bool carriesRiders = false, uint sourceAbilityId = 0, byte damageTypeOverride = 0)
+    public void FireProjectile(CharacterEntity entity, uint trace, Vector3 origin, Vector3 direction, Ammo ammo, float range, float projectileSpeed, float impactRadius, float maxRadius, float damage, bool isAbilityProjectile = false, Guid? sourceExecutionId = null, uint? fireTime = null, float headshotMult = 1f, ulong ignoreEntityId = 0, bool carriesRiders = false, uint sourceAbilityId = 0, byte damageTypeOverride = 0, ulong homingTargetId = 0)
     {
         uint startTime = GetStartTime(fireTime);
         var ammoFlags = new AmmoFlags(ammo.Flags);
@@ -82,7 +82,7 @@ public class ProjectileSim
             HitsRemaining = (byte)ammo.MaxHits,
             IsAlive = true,
             HasHit = false,
-            TargetEntityId = 0,
+            TargetEntityId = homingTargetId,
             HitEntityId = 0,
             HitPosition = Vector3.Zero,
             HitNormal = Vector3.Zero,
