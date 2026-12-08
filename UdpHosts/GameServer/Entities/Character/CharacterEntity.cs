@@ -122,6 +122,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     public uint NpcShotIntervalMs { get; set; }
 
     public INetworkPlayer Player { get; set; }
+    public CharacterBattleframes Battleframes { get; set; }
     public bool IsPlayerControlled => Player != null;
     public Vector3 Velocity { get; set; }
     public Vector3 AimDirection { get; set; }
@@ -1008,7 +1009,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
 
     public EliteBonuses GetEliteBonuses(uint chassisId)
     {
-        var frame = Player?.Battleframes?.Get(chassisId);
+        var frame = Battleframes?.Get(chassisId);
         return EliteBonuses.From(frame?.PreviousUpgrades);
     }
 

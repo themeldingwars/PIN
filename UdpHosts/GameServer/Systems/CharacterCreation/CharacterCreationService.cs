@@ -60,6 +60,7 @@ public class CharacterCreationService
         player.Unlocks.LoadRemote(data.Unlocks);
         player.Battleframes = new CharacterBattleframes(guid + (byte)GuidService.AdditionalTypes.Character);
         player.Battleframes.LoadRemote(data.Battleframes);
+        player.CharacterEntity.Battleframes = player.Battleframes;
         player.Inventory.ApplyBattleframeBandwidth(player.Battleframes);
 
         int loadoutId;
