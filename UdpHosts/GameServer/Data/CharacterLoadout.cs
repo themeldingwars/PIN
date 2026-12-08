@@ -114,8 +114,10 @@ public class CharacterLoadout
     public uint[] Perks = [];
 
     public Dictionary<ushort, float> ItemAttributes = [];
-    public Dictionary<ushort, float> LevelCategoryScalars = [];
-    public Dictionary<ushort, float> ItemCharacterScalars = [];
+    public Dictionary<ushort, float> ProgressionAttributeCategories = [];
+    public Dictionary<ushort, float> EquipmentAttributeCategories = [];
+
+    private const uint LevelScaledChassisFlag = 0x2000;
 
     private static readonly Dictionary<string, LoadoutSlotType> _slotNames = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -192,10 +194,6 @@ public class CharacterLoadout
 
     public EliteBonuses Elite { get; private set; } = EliteBonuses.None;
 
-    public float PowerDamageMultiplier => 1f
-        + LevelCategoryScalars.GetValueOrDefault((ushort)ItemLevelScaling.PowerCategory)
-        + ItemCharacterScalars.GetValueOrDefault((ushort)ItemLevelScaling.PowerCategory);
-
     /// <summary>
     /// Parses a friendly slot name (e.g. "primary_weapon") into a <see cref="LoadoutSlotType"/>.
     /// </summary>
@@ -244,6 +242,26 @@ public class CharacterLoadout
         return null;
     }
 
+    public float CategoryBonus(uint categoryId) => ProgressionAttributeCategories.GetValueOrDefault((ushort)categoryId) + EquipmentAttributeCategories.GetValueOrDefault((ushort)categoryId);
+
+    public float ScaleAttribute(ushort attributeId, float value)
+    {
+        var categoryId = SDBInterface.GetAttributeDefinition(attributeId)?.AttributeCategory ?? 0;
+        var category = categoryId != 0 ? SDBInterface.GetAttributeCategory(categoryId) : null;
+        if (category == null)
+        {
+            return value;
+        }
+
+        var bonus = CategoryBonus(categoryId);
+        if (category.IsScalar == 0)
+        {
+            return value + bonus;
+        }
+
+        return bonus >= 0f ? value * (1f + bonus) : value / (1f - bonus);
+    }
+
     public void SetSlot(LoadoutSlotType slot, uint sdbId, uint[] modules = null)
     {
         SlottedItems[slot] = sdbId;
@@ -265,8 +283,8 @@ public class CharacterLoadout
         copy.SlottedItems = new(SlottedItems);
         copy.SlotModules = new(SlotModules);
         copy.ItemAttributes = new(ItemAttributes);
-        copy.LevelCategoryScalars = new(LevelCategoryScalars);
-        copy.ItemCharacterScalars = new(ItemCharacterScalars);
+        copy.ProgressionAttributeCategories = new(ProgressionAttributeCategories);
+        copy.EquipmentAttributeCategories = new(EquipmentAttributeCategories);
         copy.SetSlot(LoadoutSlotType.Primary, primary);
         copy.SetSlot(LoadoutSlotType.Secondary, secondary);
         return copy;
@@ -434,7 +452,7 @@ public class CharacterLoadout
     public StatsData[] GetPrimaryWeaponAttributes()
     {
         var itemId = SlottedItems.GetValueOrDefault(LoadoutSlotType.Primary);
-        var result = itemId != 0 ? GetScaledItemAttributes(itemId, GetSlotModules(LoadoutSlotType.Primary), EffectiveLevel, Elite) : [];
+        var result = itemId != 0 ? GetScaledItemAttributes(itemId, GetSlotModules(LoadoutSlotType.Primary), EffectiveLevel) : [];
 
         return [.. result
         .Where((pair) => pair.Value != 0)
@@ -451,7 +469,7 @@ public class CharacterLoadout
     public StatsData[] GetSecondaryWeaponAttributes()
     {
         var itemId = SlottedItems.GetValueOrDefault(LoadoutSlotType.Secondary);
-        var result = itemId != 0 ? GetScaledItemAttributes(itemId, GetSlotModules(LoadoutSlotType.Secondary), EffectiveLevel, Elite) : [];
+        var result = itemId != 0 ? GetScaledItemAttributes(itemId, GetSlotModules(LoadoutSlotType.Secondary), EffectiveLevel) : [];
 
         return [.. result
         .Where((pair) => pair.Value != 0)
@@ -465,9 +483,10 @@ public class CharacterLoadout
         })];
     }
 
-    public StatsData[] GetLevelCategoryScalars()
+    public StatsData[] GetProgressionAttributeCategories()
     {
-        return [.. LevelCategoryScalars
+        return [.. ProgressionAttributeCategories
+        .Where((pair) => pair.Value != 0)
         .Select((pair) =>
         {
             return new StatsData()
@@ -478,9 +497,9 @@ public class CharacterLoadout
         })];
     }
 
-    public StatsData[] GetItemCharacterScalars()
+    public StatsData[] GetEquipmentAttributeCategories()
     {
-        return [.. ItemCharacterScalars
+        return [.. EquipmentAttributeCategories
         .Where((pair) => pair.Value != 0)
         .Select((pair) =>
         {
@@ -499,9 +518,9 @@ public class CharacterLoadout
         var attributes = new Dictionary<ushort, float>()
         {
         };
-        var characterScalars = new Dictionary<ushort, float>();
+        var equipment = new Dictionary<ushort, float>();
 
-        ApplyItemStats(ChassisID, [], effectiveLevel, attributes, characterScalars);
+        ApplyItemStats(ChassisID, [], effectiveLevel, attributes, equipment);
         var rechargeDelay = SDBInterface.GetBattleframe(ChassisID)?.EnergyRechargeDelayMs ?? 0;
         if (rechargeDelay != 0)
         {
@@ -512,11 +531,11 @@ public class CharacterLoadout
         {
             if (pair.Value != 0 && (LoadoutAbilitySlots.Contains(pair.Key) || LoadoutChassisSlots.Contains(pair.Key) || IsLevelRewardSlot(pair.Key)))
             {
-                ApplyItemStats(pair.Value, GetSlotModules(pair.Key), effectiveLevel, attributes, characterScalars);
+                ApplyItemStats(pair.Value, GetSlotModules(pair.Key), effectiveLevel, attributes, equipment);
             }
             else if (pair.Value != 0 && LoadoutWeaponSlots.Contains(pair.Key))
             {
-                ApplyCharacterScalars(pair.Value, GetSlotModules(pair.Key), effectiveLevel, characterScalars);
+                ApplyCharacterScalars(pair.Value, GetSlotModules(pair.Key), effectiveLevel, equipment);
             }
         }
 
@@ -524,7 +543,7 @@ public class CharacterLoadout
         {
             if (perk != 0)
             {
-                ApplyItemStats(perk, [], effectiveLevel, attributes, characterScalars);
+                ApplyItemStats(perk, [], effectiveLevel, attributes, equipment);
             }
         }
 
@@ -541,20 +560,30 @@ public class CharacterLoadout
             attributes[attributeId] = attributes.GetValueOrDefault(attributeId) + value;
         }
 
-        foreach (var (categoryId, percent) in Elite.CategoryPercents)
-        {
-            characterScalars[categoryId] = characterScalars.GetValueOrDefault(categoryId) + percent;
-        }
-
-        foreach (var categoryId in characterScalars.Keys.ToList())
+        foreach (var categoryId in equipment.Keys.ToList())
         {
             var effectiveness = SDBInterface.GetAttributeCategory(categoryId)?.ModuleEffectiveness ?? 1f;
-            characterScalars[categoryId] *= effectiveness / 100f;
+            equipment[categoryId] *= effectiveness / 100f;
+        }
+
+        var progression = new Dictionary<ushort, float>();
+        if (((SDBInterface.GetRootItem(ChassisID)?.Flags ?? 0) & LevelScaledChassisFlag) != 0)
+        {
+            foreach (var row in SDBInterface.GetLevelCategoryScalars(effectiveLevel))
+            {
+                progression[(ushort)row.AttributeCategory] = progression.GetValueOrDefault((ushort)row.AttributeCategory) + (row.Scalar / 100f);
+            }
+        }
+
+        foreach (var (categoryId, percent) in Elite.CategoryPercents)
+        {
+            var effectiveness = SDBInterface.GetAttributeCategory(categoryId)?.ModuleEffectiveness ?? 1f;
+            progression[categoryId] = progression.GetValueOrDefault(categoryId) + (percent * effectiveness / 100f);
         }
 
         ItemAttributes = attributes;
-        LevelCategoryScalars = SDBInterface.GetLevelCategoryScalars(effectiveLevel).ToDictionary(row => (ushort)row.AttributeCategory, row => row.Scalar / 100f);
-        ItemCharacterScalars = characterScalars;
+        ProgressionAttributeCategories = progression;
+        EquipmentAttributeCategories = equipment;
         GearHealthAttribute = attributes.GetValueOrDefault((ushort)ItemAttributeId.Health);
     }
 
@@ -595,7 +624,7 @@ public class CharacterLoadout
         return vectors;
     }
 
-    private static Dictionary<ushort, float> GetScaledItemAttributes(uint itemId, uint[] modules, byte effectiveLevel, EliteBonuses elite, bool includeWeaponAbility = true)
+    private static Dictionary<ushort, float> GetScaledItemAttributes(uint itemId, uint[] modules, byte effectiveLevel, bool includeWeaponAbility = true)
     {
         var attributes = new Dictionary<ushort, float>();
         MergeItemAttributeRange(attributes, itemId, includeWeaponAbility);
@@ -641,11 +670,6 @@ public class CharacterLoadout
             if (modulePercents.TryGetValue(category, out var percent))
             {
                 value = ItemLevelScaling.ApplyModulePercent(value, attributeId, category, percent, ranges.GetValueOrDefault(attributeId));
-            }
-
-            if (elite.CategoryPercents.TryGetValue((ushort)category, out var elitePercent))
-            {
-                value = ItemLevelScaling.ApplyModulePercent(value, attributeId, category, elitePercent, null);
             }
 
             attributes[attributeId] = value * ItemLevelScaling.GetLevelSyncFactor(item, effectiveLevel, category);
@@ -748,7 +772,7 @@ public class CharacterLoadout
 
     private void ApplyItemStats(uint itemTypeId, uint[] modules, byte effectiveLevel, Dictionary<ushort, float> totalAttributes, Dictionary<ushort, float> totalCharacterScalars)
     {
-        foreach (var (attributeId, value) in GetScaledItemAttributes(itemTypeId, modules, effectiveLevel, Elite, includeWeaponAbility: false))
+        foreach (var (attributeId, value) in GetScaledItemAttributes(itemTypeId, modules, effectiveLevel, includeWeaponAbility: false))
         {
             totalAttributes[attributeId] = totalAttributes.GetValueOrDefault(attributeId) + value;
         }

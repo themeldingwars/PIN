@@ -21,7 +21,7 @@ public class RequireItemAttributeCommand : Command, ICommand
             return;
         }
 
-        if (character.GetItemStat((ushort)Params.AttributeId) != 0f)
+        if (character.GetRawItemStat((ushort)Params.AttributeId) != 0f)
         {
             result.SetPass();
         }

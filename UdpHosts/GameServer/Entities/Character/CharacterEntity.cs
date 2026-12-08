@@ -1149,8 +1149,8 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
             Unk2 = 0,
             WeaponB = loadout.GetSecondaryWeaponAttributes(),
             Unk3 = 0,
-            AttributeCategories1 = loadout.GetLevelCategoryScalars(),
-            AttributeCategories2 = loadout.GetItemCharacterScalars()
+            AttributeCategories1 = loadout.GetProgressionAttributeCategories(),
+            AttributeCategories2 = loadout.GetEquipmentAttributeCategories()
         });
 
         // The client calls down the vehicle and glider of the static info, with an item it doesn't own the
@@ -1345,6 +1345,12 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     // Get ItemAttributes + WeaponA/WeaponB attributes
     public float GetItemStat(ushort id)
     {
+        var value = GetRawItemStat(id);
+        return IsNpc || CurrentLoadout == null ? value : CurrentLoadout.ScaleAttribute(id, value);
+    }
+
+    public float GetRawItemStat(ushort id)
+    {
         float value = CurrentLoadout?.ItemAttributes.GetValueOrDefault(id) ?? 0f;
         if (WeaponIndex.Index is 1 or 2 && GetActiveWeaponDetails() is { IsEmpty: false } weapon)
         {
@@ -1374,17 +1380,6 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         {
             _movementEffects.RemoveAt(index);
         }
-    }
-
-    public float GetPowerScaledItemStat(ushort id)
-    {
-        var value = GetItemStat(id);
-        return SDBInterface.GetAttributeDefinition(id)?.AttributeCategory == ItemLevelScaling.PowerCategory ? value * GetPowerDamageMultiplier() : value;
-    }
-
-    public float GetPowerDamageMultiplier()
-    {
-        return IsNpc || CurrentLoadout == null ? 1f : CurrentLoadout.PowerDamageMultiplier;
     }
 
     public void AddStatModifier(uint reference, ActiveStatModifier mod)
@@ -2982,7 +2977,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         return $"{loadout.ChassisID}|{loadout.BackpackID}|{items}|{modules}|{string.Join(" ", loadout.Perks)}";
     }
 
-    private static void BuildWeaponSlotDetails(ActiveWeaponDetails[,] cache, int index, uint weaponId, StatsData[] weaponAttributes, Dictionary<ushort, float> characterAttributes, float powerMultiplier)
+    private static void BuildWeaponSlotDetails(ActiveWeaponDetails[,] cache, int index, uint weaponId, StatsData[] weaponAttributes, Dictionary<ushort, float> characterAttributes, CharacterLoadout scaling)
     {
         if (weaponId == 0)
         {
@@ -3008,7 +3003,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
             }
         }
 
-        var (mainProfile, altProfile) = WeaponProfile.BuildModes(weaponId, weaponDetails.Main, weaponDetails.Alt, ScalePowerAttributes(attributes, powerMultiplier));
+        var (mainProfile, altProfile) = WeaponProfile.BuildModes(weaponId, weaponDetails.Main, weaponDetails.Alt, ScaleCategoryAttributes(attributes, scaling));
 
         var main = new ActiveWeaponDetails()
         {
@@ -3030,19 +3025,17 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
             : main;
     }
 
-    private static Dictionary<ushort, float> ScalePowerAttributes(Dictionary<ushort, float> attributes, float powerMultiplier)
+    private static Dictionary<ushort, float> ScaleCategoryAttributes(Dictionary<ushort, float> attributes, CharacterLoadout scaling)
     {
-        if (powerMultiplier == 1f)
+        if (scaling == null)
         {
             return attributes;
         }
 
-        return attributes.ToDictionary(
-            pair => pair.Key,
-            pair => SDBInterface.GetAttributeDefinition(pair.Key)?.AttributeCategory == ItemLevelScaling.PowerCategory ? pair.Value * powerMultiplier : pair.Value);
+        return attributes.ToDictionary(pair => pair.Key, pair => scaling.ScaleAttribute(pair.Key, pair.Value));
     }
 
-    private static void RebuildWeaponSlotProfiles(ActiveWeaponDetails[,] cache, int index, float powerMultiplier)
+    private static void RebuildWeaponSlotProfiles(ActiveWeaponDetails[,] cache, int index, CharacterLoadout scaling)
     {
         var main = cache[index, 0];
         if (main == null || main.IsEmpty)
@@ -3052,7 +3045,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
 
         var altDetails = cache[index, 1];
         var hasAlt = altDetails != null && !ReferenceEquals(altDetails, main) && !altDetails.IsEmpty;
-        var (mainProfile, altProfile) = WeaponProfile.BuildModes(main.WeaponId, main.Weapon, hasAlt ? altDetails.Weapon : null, ScalePowerAttributes(main.Attributes, powerMultiplier));
+        var (mainProfile, altProfile) = WeaponProfile.BuildModes(main.WeaponId, main.Weapon, hasAlt ? altDetails.Weapon : null, ScaleCategoryAttributes(main.Attributes, scaling));
         main.WeaponProfile = mainProfile;
         if (hasAlt && altProfile is { } alt)
         {
@@ -3156,8 +3149,8 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         cache[0, 0] = ActiveWeaponDetails.Empty;
         cache[0, 1] = ActiveWeaponDetails.Empty;
 
-        BuildWeaponSlotDetails(cache, 1, loadout.SlottedItems.GetValueOrDefault(LoadoutSlotType.Primary), loadout.GetPrimaryWeaponAttributes(), loadout.ItemAttributes, GetPowerDamageMultiplier());
-        BuildWeaponSlotDetails(cache, 2, loadout.SlottedItems.GetValueOrDefault(LoadoutSlotType.Secondary), loadout.GetSecondaryWeaponAttributes(), loadout.ItemAttributes, GetPowerDamageMultiplier());
+        BuildWeaponSlotDetails(cache, 1, loadout.SlottedItems.GetValueOrDefault(LoadoutSlotType.Primary), loadout.GetPrimaryWeaponAttributes(), loadout.ItemAttributes, IsNpc ? null : loadout);
+        BuildWeaponSlotDetails(cache, 2, loadout.SlottedItems.GetValueOrDefault(LoadoutSlotType.Secondary), loadout.GetSecondaryWeaponAttributes(), loadout.ItemAttributes, IsNpc ? null : loadout);
 
         _weaponDetailsCache = cache;
     }
@@ -3175,7 +3168,8 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
 
     private float GetLoadoutAttribute(ItemAttributeId id)
     {
-        return CurrentLoadout?.ItemAttributes.GetValueOrDefault((ushort)id) ?? 0f;
+        var value = CurrentLoadout?.ItemAttributes.GetValueOrDefault((ushort)id) ?? 0f;
+        return CurrentLoadout == null ? value : CurrentLoadout.ScaleAttribute((ushort)id, value);
     }
 
     private float GetEnergyRechargeDelayMs()
@@ -3288,7 +3282,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
             }
         }
 
-        RebuildWeaponSlotProfiles(_weaponDetailsCache, (int)slot, GetPowerDamageMultiplier());
+        RebuildWeaponSlotProfiles(_weaponDetailsCache, (int)slot, IsNpc ? null : CurrentLoadout);
     }
 
     private void InitTinyObjectView()
