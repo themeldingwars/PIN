@@ -32,6 +32,8 @@ public class CombatSim
         _eventBus.Subscribe<InflictDamageEvent>(OnInflictDamage);
     }
 
+    public void SendHealFeedback(IEntity target, IEntity source, int healed, byte damageType) => _feedback.SendHealFeedback(target, source, healed, damageType);
+
     private void OnInflictDamage(InflictDamageEvent evt)
     {
         // Deliberately no hostility check on this route. An ability decides who it hits inside its own chain

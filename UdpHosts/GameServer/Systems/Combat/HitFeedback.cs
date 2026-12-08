@@ -118,6 +118,45 @@ public class HitFeedback
         }
     }
 
+    public void SendHealFeedback(IEntity target, IEntity source, int healed, byte damageType)
+    {
+        if (healed <= 0)
+        {
+            return;
+        }
+
+        DamageHitStruct damageData = new()
+        {
+            Target = target.AeroEntityId,
+            DamageValue = -healed,
+            DamageType = damageType,
+        };
+
+        if (source != null && source.EntityId != target.EntityId)
+        {
+            if (source is CharacterEntity { IsPlayerControlled: true } healer)
+            {
+                healer.Player.NetChannels[ChannelType.ReliableGss].SendMessage(new DealtHit { HaveDamage = 1, DamageData = damageData }, healer.EntityId);
+            }
+            else if (OwnedDeployable(source) is { Owner: { IsPlayerControlled: true } owner })
+            {
+                owner.Player.NetChannels[ChannelType.ReliableGss].SendMessage(new DealtHit { HaveDamage = 1, DamageData = damageData }, owner.EntityId);
+            }
+        }
+
+        if (target is CharacterEntity { IsPlayerControlled: true } targetCharacter)
+        {
+            targetCharacter.Player.NetChannels[ChannelType.ReliableGss].SendMessage(
+                new TookHit
+                {
+                    HaveDamage = 1,
+                    DamageData = damageData,
+                    ShortTime = _shard.CurrentShortTime,
+                },
+                targetCharacter.EntityId);
+        }
+    }
+
     private static DeployableEntity OwnedDeployable(IEntity source) => source switch
     {
         DeployableEntity deployable => deployable,

@@ -54,25 +54,26 @@ public class DamageSystem
         return true;
     }
 
-    public void ApplyHeal(IEntity target, int amount, IEntity source = null)
+    public int ApplyHeal(IEntity target, int amount, IEntity source = null)
     {
         if (amount <= 0)
         {
-            return;
+            return 0;
         }
 
+        int healed;
         if (target is CharacterEntity character)
         {
-            ApplyHealToCharacter(character, amount, source);
+            healed = ApplyHealToCharacter(character, amount, source);
         }
         else if (target is DeployableEntity deployable)
         {
-            ApplyHealToDeployable(deployable, amount, source);
+            healed = ApplyHealToDeployable(deployable, amount, source);
         }
         else
         {
             _logger.Warning("ApplyHeal called on non-damageable entity {EntityId}, ignoring", target.EntityId);
-            return;
+            return 0;
         }
 
         if (source is CharacterEntity healer)
@@ -87,6 +88,7 @@ public class DamageSystem
         }
 
         _eventBus.Publish(new EntityHealedEvent(target, amount, source));
+        return healed;
     }
 
     public void Tick(double deltaTime, ulong currentTime, CancellationToken ct)
@@ -148,9 +150,11 @@ public class DamageSystem
         character.SetLastDamage(damageInfo);
     }
 
-    private void ApplyHealToCharacter(CharacterEntity character, int amount, IEntity source)
+    private int ApplyHealToCharacter(CharacterEntity character, int amount, IEntity source)
     {
+        var previous = character.CurrentHealth;
         character.SetCurrentHealth(character.CurrentHealth + amount);
+        return character.CurrentHealth - previous;
     }
 
     private void ApplyDamageToDeployable(DeployableEntity deployable, int amount, IEntity source, DamageInfo damageInfo)
@@ -196,13 +200,15 @@ public class DamageSystem
         _shard.EntityMan.SetRemainingLifetime(deployable, (uint)_rules.DestroyedDeployableLingerMs);
     }
 
-    private void ApplyHealToDeployable(DeployableEntity deployable, int amount, IEntity source)
+    private int ApplyHealToDeployable(DeployableEntity deployable, int amount, IEntity source)
     {
         if (deployable.IsDead)
         {
-            return;
+            return 0;
         }
 
+        var previous = deployable.CurrentHealth;
         deployable.SetCurrentHealth(deployable.CurrentHealth + amount);
+        return deployable.CurrentHealth - previous;
     }
 }

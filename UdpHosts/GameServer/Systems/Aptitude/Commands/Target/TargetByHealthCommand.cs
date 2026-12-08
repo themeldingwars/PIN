@@ -1,4 +1,6 @@
 ﻿using GameServer.Entities.Character;
+using GameServer.Entities.Deployable;
+using GameServer.Entities.Vehicle;
 using GameServer.Enums;
 using GameServer.StaticDB.Records.aptfs;
 
@@ -23,15 +25,9 @@ public class TargetByHealthCommand : Command, ICommand
 
         foreach (IAptitudeTarget target in previousTargets)
         {
-            if (target is CharacterEntity character)
+            if (HealthAtLeast(target, healthPct) != (Params.Negate == 1))
             {
-                var currentHealthPct = (character.Character_BaseController.CurrentHealthProp /
-                                        character.Character_BaseController.MaxHealthProp.Value) * 100;
-
-                if (currentHealthPct >= healthPct)
-                {
-                    newTargets.Push(target);
-                }
+                newTargets.Push(target);
             }
         }
 
@@ -46,6 +42,19 @@ public class TargetByHealthCommand : Command, ICommand
 
         result.SetPass();
         return;
+    }
+
+    private static bool HealthAtLeast(IAptitudeTarget target, float healthPct)
+    {
+        (long current, long max) = target switch
+        {
+            CharacterEntity character => ((long)character.Character_BaseController.CurrentHealthProp, (long)character.Character_BaseController.MaxHealthProp.Value),
+            DeployableEntity deployable => (deployable.CurrentHealth, deployable.MaxHealth),
+            VehicleEntity vehicle => (vehicle.CurrentHealth, vehicle.MaxHealth),
+            _ => (0L, 0L),
+        };
+
+        return max > 0 && current * 100 / max >= healthPct;
     }
 
     public override void Reset(Context context)

@@ -57,6 +57,7 @@ public interface IShard : IPacketSender
     ChatService Chat { get; }
     AdminService Admin { get; }
     DamageSystem Damage { get; }
+    CombatSim Combat { get; }
     SuperChargeSystem SuperCharge { get; }
     CarryableService Carryables { get; }
     HostilityResolver Hostility { get; }

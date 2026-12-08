@@ -1,3 +1,4 @@
+using System;
 using AeroMessages.GSS.Character;
 using GameServer.Entities;
 using GameServer.Entities.Character;
@@ -24,7 +25,7 @@ public class HealDamageCommand : Command, ICommand
         var amount = (int)AbilitySystem.RegistryOp(context.Register, Params.Healpoints, (Operand)Params.HealpointsRegop);
         if (Params.Weapondamage == 1)
         {
-            amount = (context.DamagePoints * amount) / 100;
+            amount = (int)Math.Abs((long)context.DamagePoints * amount / 100);
         }
 
         if (amount > 0)
@@ -37,7 +38,8 @@ public class HealDamageCommand : Command, ICommand
                     continue;
                 }
 
-                context.Shard.Damage.ApplyHeal(entity, amount, context.Initiator as IEntity);
+                var healed = context.Shard.Damage.ApplyHeal(entity, amount, context.Initiator as IEntity);
+                context.Shard.Combat.SendHealFeedback(entity, context.Initiator as IEntity, healed, Params.DamageType);
             }
         }
 
