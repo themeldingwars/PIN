@@ -15,51 +15,38 @@ public class TargetTrimCommand : Command, ICommand
 
     public override void Execute(Context context, ref CommandResult result)
     {
-        // Keeps <trimSize> targets on the stack, from ability 30187. Guardian Angel - II ; Protect 2 closest allies
-        // todo: meaning of Params.Chomp (0 in 298 instances, 1 in 70 instances)
-        var trimSize = AbilitySystem.RegistryOp(context.Register, Params.Trimsize, (Enums.Operand)Params.TrimsizeRegop);
+        var trimSize = Math.Max(0, (int)AbilitySystem.RegistryOp(context.Register, Params.Trimsize, (Enums.Operand)Params.TrimsizeRegop));
 
         if (Params.Former == 1)
         {
-            var targetsToRemove = context.FormerTargets.Count - (int)trimSize;
-            if (targetsToRemove < 0)
-            {
-                Logger.Debug("{Command} {CommandId} Not enough FormerTargets for TargetTrimCommand, investigate if this is expected", nameof(TargetTrimCommand), Params.Id);
-                targetsToRemove = Math.Abs(targetsToRemove);
-            }
-
-            if (Params.FromFront == 1)
-                {
-                    context.FormerTargets.RemoveBottomN(targetsToRemove);
-                }
-                else
-                {
-                    context.FormerTargets.PopN(targetsToRemove);
-                }
+            Trim(context.FormerTargets, trimSize);
         }
 
         if (Params.Current == 1)
         {
-            var targetsToRemove = context.Targets.Count - (int)trimSize;
-            if (targetsToRemove < 0)
-            {
-                // 39360 Heavy Turret
-                Logger.Debug("{Command} {CommandId} Not enough Targets for TargetTrimCommand, investigate if this is expected", nameof(TargetTrimCommand), Params.Id);
-                targetsToRemove = Math.Abs(targetsToRemove);
-            }
-
-            if (Params.FromFront == 1)
-            {
-                context.Targets.RemoveBottomN(targetsToRemove);
-            }
-            else
-            {
-                context.Targets.PopN(targetsToRemove);
-            }
+            Trim(context.Targets, trimSize);
         }
 
         result.SetPass();
-        return;
+    }
+
+    private void Trim(AptitudeTargets targets, int trimSize)
+    {
+        var kept = Math.Min(trimSize, targets.Count);
+        var remove = Params.Chomp == 1 ? kept : targets.Count - kept;
+        if (remove == 0)
+        {
+            return;
+        }
+
+        if (Params.FromFront == 1)
+        {
+            targets.RemoveBottomN(remove);
+        }
+        else
+        {
+            targets.PopN(remove);
+        }
     }
 
     public override void Reset(Context context)
