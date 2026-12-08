@@ -818,9 +818,10 @@ public class WeaponSim
 
         Vector3 aimForward = aim;
         WeaponAimBasis(entity, time, aimForward, out var aimRight, out var aimUp);
+        var spreadSlot = entity.IsPlayerControlled ? entity.WeaponIndex.Index : weapon.SlotIndex;
         for (byte numBulletsFired = 0; numBulletsFired < numBullets; numBulletsFired++)
         {
-            PRNG.PRNG.Spread(time, weapon.SlotIndex, numBulletsFired, aimForward, aimRight, aimUp, spreadPct, modeState.LastSpreadDirection, modeState.LastSpreadTime, out Vector3 direction);
+            PRNG.PRNG.Spread(time, spreadSlot, numBulletsFired, aimForward, aimRight, aimUp, spreadPct, sim.LastSpreadDirection, sim.LastSpreadTime, out Vector3 direction);
             uint trace = PRNG.PRNG.Trace(time, numBulletsFired);
             _logger.Debug("FireWeaponDirect time={Time} trace={Trace} aimSource={AimSource}", time, trace, aimSource);
             var shotDamage = damage;
@@ -832,8 +833,8 @@ public class WeaponSim
             }
 
             _shard.ProjectileSim.FireProjectile(entity, trace, origin, direction, ammo, range, projectileSpeed, impactRadius, maxRadius, shotDamage, fireTime: time, headshotMult: details.WeaponProfile.HeadshotMult, carriesRiders: true, damageTypeOverride: shotDamageType, homingTargetId: targetId);
-            modeState.LastSpreadDirection = direction;
-            modeState.LastSpreadTime = time;
+            sim.LastSpreadDirection = direction;
+            sim.LastSpreadTime = time;
         }
 
         // Broadcast the aim sample to everyone who can see the shooter so clients spawn the projectile visual on the
@@ -2241,6 +2242,8 @@ public class WeaponSim
         public List<WeaponFireEvent> Events = [];
         public WeaponFireState Fire = new();
         public AmmoState[,] AmmoStates = new AmmoState[3, 2];
+        public Vector3 LastSpreadDirection;
+        public uint LastSpreadTime;
         public bool HeldStamped;
         public bool HeldWindowClosed;
         public bool NpcChargePending;

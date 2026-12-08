@@ -1,5 +1,3 @@
-using System.Numerics;
-
 namespace GameServer.Systems.WeaponSim;
 
 public class WeaponModeState
@@ -7,8 +5,6 @@ public class WeaponModeState
     public uint WeaponId;
     public string StateKey;
 
-    public Vector3 LastSpreadDirection;
-    public uint LastSpreadTime;
     public uint LastBurstTime;
 
     public float AccumulatedSpread;
