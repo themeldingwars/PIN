@@ -27,6 +27,7 @@ public class WeaponSim
     private const uint _heldBurstWindowMs = 1600;
     private const uint _npcProjectileMessageMs = 500;
     private const int _staleRoundMs = 1000;
+    private const uint _reloadFireDelayMs = 50;
 
     private readonly Dictionary<ulong, WeaponPlayerSim> _weaponSimState;
     private readonly HashSet<ulong> _npcChargeAttacks = [];
@@ -844,13 +845,20 @@ public class WeaponSim
                 otherLinked,
                 time);
 
-            var keepReload = !entity.IsPlayerControlled && modeChanged && !weaponChanged && player.Fire.State == WeaponFireStateEnum.Reloading;
+            var linkedSwitch = modeChanged && !weaponChanged && (newLinked || otherLinked);
+            var keepReload = modeChanged && !weaponChanged && player.Fire.State == WeaponFireStateEnum.Reloading && (!entity.IsPlayerControlled || linkedSwitch);
             var reloadCompleteTime = player.Fire.ReloadCompleteTime;
+            var nextShotTime = player.Fire.NextShotTime;
             player.Fire.Reset();
             if (keepReload)
             {
                 player.Fire.State = WeaponFireStateEnum.Reloading;
                 player.Fire.ReloadCompleteTime = reloadCompleteTime;
+            }
+
+            if (linkedSwitch)
+            {
+                player.Fire.NextShotTime = nextShotTime;
             }
 
             if (modeChanged && !weaponChanged)
@@ -1058,13 +1066,18 @@ public class WeaponSim
         {
             CompleteReload(sim);
             fire.State = WeaponFireStateEnum.Idle;
+            if (unchecked((int)(fire.ReloadCompleteTime + _reloadFireDelayMs - fire.NextShotTime)) > 0)
+            {
+                fire.NextShotTime = fire.ReloadCompleteTime + _reloadFireDelayMs;
+            }
+
             sim.SetChargeDirection(fire.ReloadCompleteTime, fire.TriggerHeld);
             SyncAmmoView(entity, sim);
 
             if (fire.TriggerHeld && IsContinuousFireMode(weapon))
             {
                 uint readyTime = Math.Max(fire.NextShotTime, fire.TriggerHeldTime);
-                readyTime = Math.Max(readyTime, fire.ReloadCompleteTime);
+                readyTime = Math.Max(readyTime, fire.ReloadCompleteTime + _reloadFireDelayMs);
                 uint readyCharge = sim.ChargeAt(readyTime);
                 if (IsM1Chargeup(weapon) && readyCharge < sim.ChargeMin)
                 {
@@ -1334,10 +1347,30 @@ public class WeaponSim
                 break;
 
             case WeaponFireEventType.SelectWeapon:
-            case WeaponFireEventType.SelectFireMode:
                 sim.SetChargeDirection(evt.Time, false);
                 fire.Reset();
                 break;
+
+            case WeaponFireEventType.SelectFireMode:
+            {
+                sim.SetChargeDirection(evt.Time, false);
+                var keepReload = fire.State == WeaponFireStateEnum.Reloading && sim.Ammo.Shared;
+                var reloadCompleteTime = fire.ReloadCompleteTime;
+                var nextShotTime = fire.NextShotTime;
+                fire.Reset();
+                if (keepReload)
+                {
+                    fire.State = WeaponFireStateEnum.Reloading;
+                    fire.ReloadCompleteTime = reloadCompleteTime;
+                }
+
+                if (sim.Ammo.Shared)
+                {
+                    fire.NextShotTime = nextShotTime;
+                }
+
+                break;
+            }
 
             case WeaponFireEventType.ReloadWeapon:
                 if (fire.State != WeaponFireStateEnum.Reloading)
@@ -1504,8 +1537,19 @@ public class WeaponSim
             return;
         }
 
+        var profile = GetActiveProfile(entity, weapon);
+        if (sim.Ammo.LastBurstTime != 0)
+        {
+            var fireRate = MathF.Max(0.01f, entity.GetCurrentStatModifierValue(AptitudeStat.FireRateModifier));
+            var burstEnd = sim.Ammo.LastBurstTime + weapon.ReloadPenalty + (uint)MathF.Round((profile?.MsBurstDuration ?? weapon.MsBurstDuration) * fireRate);
+            if (unchecked((int)(burstEnd - time)) > 0)
+            {
+                time = burstEnd;
+            }
+        }
+
         sim.Fire.State = WeaponFireStateEnum.Reloading;
-        sim.Fire.ReloadCompleteTime = time + (GetActiveProfile(entity, weapon)?.ReloadTime ?? weapon.ReloadTime);
+        sim.Fire.ReloadCompleteTime = time + (profile?.ReloadTime ?? weapon.ReloadTime);
         sim.Fire.ShotsRemainingInBurst = 0;
         sim.Fire.TriggerHeld = false;
         sim.SetCharge(time, 0, false);
@@ -1699,6 +1743,11 @@ public class WeaponSim
 
             sim.Ammo.Clip += perShot;
             var rounds = PlanRounds(entity, sim, details, time, perShot);
+            if (rounds.Count > 0)
+            {
+                sim.Ammo.LastBurstTime = time;
+            }
+
             if (rounds.Count > 0 && rounds[0].Time == time)
             {
                 var first = rounds[0];
@@ -1713,6 +1762,7 @@ public class WeaponSim
         }
         else
         {
+            sim.Ammo.LastBurstTime = time;
             TakeBurstTargets(entity, sim, weapon);
         }
 
@@ -1919,6 +1969,7 @@ public class WeaponSim
         public int ReserveMax;
         public uint LastClipRegenTime;
         public uint LastShotTime;
+        public uint LastBurstTime;
         public uint ReloadTime;
         public uint RegenMs;
     }
