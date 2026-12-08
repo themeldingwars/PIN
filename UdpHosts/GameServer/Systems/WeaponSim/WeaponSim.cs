@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Threading;
 using AeroMessages.GSS.Character.Event;
 using AeroMessages.GSS.Generic;
+using BepuUtilities;
 using GameServer.Entities;
 using GameServer.Entities.Character;
 using GameServer.Enums;
@@ -136,7 +137,7 @@ public class WeaponSim
 
         byte roundsToFire = pending.BurstCount > 0 ? pending.BurstCount : (byte)1;
         Vector3 aimForward = Vector3.Normalize(localAimDir);
-        AimBasis(aimForward, out var aimRight, out var aimUp);
+        AbilityAimBasis(aimForward, out var aimRight, out var aimUp);
 
         // For an NPC the CombatView burst pair is the client's only "this attack started" signal. Stamp it at the
         // ability's logical fire time (which may be delayed by UpdateWaitAndFireOnce), with the single-shot +1ms end
@@ -278,11 +279,20 @@ public class WeaponSim
 
     private static bool NeedsAmmo(int ammo, int max) => ammo < max && (max < 10000 || ammo <= max / 2);
 
-    // Crossing a straight up or down aim with Z gives a zero vector and NaN spread directions
-    private static void AimBasis(Vector3 forward, out Vector3 right, out Vector3 up)
+    private static void AbilityAimBasis(Vector3 forward, out Vector3 right, out Vector3 up)
     {
-        var side = Vector3.Cross(forward, Vector3.UnitZ);
-        right = Vector3.Normalize(side.LengthSquared() > 1e-6f ? side : Vector3.Cross(forward, Vector3.UnitX));
+        var reference = MathF.Abs(forward.Z) > 0.99f ? Vector3.UnitY : Vector3.UnitZ;
+        right = Vector3.Normalize(Vector3.Cross(forward, reference));
+        up = Vector3.Cross(right, forward);
+    }
+
+    private static void WeaponAimBasis(CharacterEntity entity, uint time, Vector3 forward, out Vector3 right, out Vector3 up)
+    {
+        entity.TryGetInterpolatedPose(time, null, out _, out var orientation, out _);
+        var inverse = QuaternionEx.Inverse(orientation);
+        var hint = Vector3.Cross(QuaternionEx.Transform(Vector3.UnitX, inverse), forward);
+        hint = hint.LengthSquared() > 0.001f ? Vector3.Normalize(hint) : QuaternionEx.Transform(Vector3.UnitZ, inverse);
+        right = Vector3.Normalize(Vector3.Cross(forward, hint));
         up = Vector3.Normalize(Vector3.Cross(right, forward));
     }
 
@@ -671,7 +681,7 @@ public class WeaponSim
         }
 
         Vector3 aimForward = aim;
-        AimBasis(aimForward, out var aimRight, out var aimUp);
+        WeaponAimBasis(entity, time, aimForward, out var aimRight, out var aimUp);
         for (byte numBulletsFired = 0; numBulletsFired < numBullets; numBulletsFired++)
         {
             PRNG.PRNG.Spread(time, weapon.SlotIndex, numBulletsFired, aimForward, aimRight, aimUp, spreadPct, modeState.LastSpreadDirection, modeState.LastSpreadTime, out Vector3 direction);
