@@ -15,4 +15,6 @@ public struct SegmentRaycastHit
     public CollidableReference Collidable;
     public bool HasTestedBodyPose;
     public BepuPhysics.RigidPose TestedBodyPose;
+    public Vector3 RayOrigin;
+    public Vector3 RayDirection;
 }

@@ -72,7 +72,7 @@ public struct DebugProjectileHitCallbacks
         }
     }
 
-    public void SendDebugProjectilePoseHit(CharacterEntity source, uint traceId, Vector3 markerOrigin, ulong targetEntityId, Vector3 poseOrigin, Quaternion poseOrientation)
+    public void SendDebugProjectilePoseHit(CharacterEntity source, uint traceId, Vector3 markerOrigin, Vector3 markerNormal, ulong targetEntityId, Vector3 poseOrigin, Quaternion poseOrientation)
     {
         var target = Shard.Entities.TryGetValue(targetEntityId, out var entity) ? entity.AeroEntityId : source.AeroEntityId;
         var msg = new TookDebugWeaponHit
@@ -83,7 +83,7 @@ public struct DebugProjectileHitCallbacks
                 TraceType = AeroMessages.GSS.TookDebugWeaponHitData.DebugTraceType.Posefile_Hit,
                 Unk2_TraceId = traceId,
                 Position = markerOrigin,
-                Direction = new Vector3(0.225f, 0.974f, 0),
+                Direction = markerNormal,
                 HaveUnk8 = 1,
                 Unk8 = new AeroMessages.GSS.TookDebugWeaponHitRelatedData
                 {

@@ -43,6 +43,7 @@ public partial class PhysicsEngine
     private const float _queryMinDistance = 1e-3f;
     private const float _sweepNudgeDistance = 1e-3f;
     private const float _ragdollCritDepth = 0.8f;
+    private const float _catchAllMarkerMargin = 0.05f;
     private const float _sweepMinimumProgression = 1e-3f;
     private const float _sweepConvergenceThreshold = 1e-4f;
     private const int _sweepMaximumIterations = 8;
@@ -690,6 +691,8 @@ public partial class PhysicsEngine
                 Collidable = collidable,
                 HasTestedBodyPose = true,
                 TestedBodyPose = new RigidPose(position, ToBodyOrientation(orientation)),
+                RayOrigin = from,
+                RayDirection = direction,
             };
         }
 
@@ -789,6 +792,8 @@ public partial class PhysicsEngine
             hitResult.T = hitHandler.T;
             hitResult.HitPosition = from + (direction * hitHandler.T);
             hitResult.Normal = hitHandler.Normal;
+            hitResult.RayOrigin = from;
+            hitResult.RayDirection = direction;
             hitResult.ChildIndex = hitHandler.ChildIndex;
             hitResult.Collidable = hitHandler.HitCollidable;
 
@@ -1379,6 +1384,30 @@ public partial class PhysicsEngine
         Simulation.Bodies.Remove(bodyHandle);
     }
 
+    private (Vector3 Position, Vector3 Normal) CatchAllEntry(SegmentRaycastHit hit, Vector3 posePosition)
+    {
+        if (hit.RayDirection == Vector3.Zero || !_movement.TryGetCharacter(hit.HitEntityId, out var character) || character.Collision == null || CatchAllCylinder(character) is not { } cylinder)
+        {
+            return (hit.HitPosition, hit.Normal);
+        }
+
+        var scale = character.Collision.Scale > 0f ? character.Collision.Scale : 1f;
+        var center = posePosition + (cylinder.Origin * scale);
+        var radius = (cylinder.Radius * scale) + _catchAllMarkerMargin;
+        var halfHeight = (cylinder.HalfHeight * scale) + _catchAllMarkerMargin;
+        if (!RayVerticalCylinder(hit.RayOrigin, hit.RayDirection, center, radius, halfHeight, out var t) || t <= 0f)
+        {
+            return (hit.HitPosition, hit.Normal);
+        }
+
+        var position = hit.RayOrigin + (hit.RayDirection * t);
+        var local = position - center;
+        var normal = MathF.Abs(local.Z) >= halfHeight - 0.001f
+            ? new Vector3(0f, 0f, MathF.Sign(local.Z))
+            : Vector3.Normalize(new Vector3(local.X, local.Y, 0f));
+        return (position, normal);
+    }
+
     private (Vector3 Origin, float Radius, float HalfHeight)? CatchAllCylinder(CharacterEntity character)
     {
         var collisionId = GetCharacterPoseAsset(character).AssetId;
@@ -1556,7 +1585,11 @@ public partial class PhysicsEngine
         }
 
         var testedPose = hit.HasTestedBodyPose ? hit.TestedBodyPose : Simulation.Bodies[collidable.BodyHandle].Pose;
-        DebugProjectileHitCallbacks?.SendDebugProjectilePoseHit(source, trace, hitPosition, hitEntityId, testedPose.Position, Quaternion.Inverse(testedPose.Orientation));
+        if (DebugProjectileHitCallbacks is { } debugCallbacks)
+        {
+            var (markerPosition, markerNormal) = CatchAllEntry(hit, testedPose.Position);
+            debugCallbacks.SendDebugProjectilePoseHit(source, trace, markerPosition, markerNormal, hitEntityId, testedPose.Position, Quaternion.Inverse(testedPose.Orientation));
+        }
 
         if (hitEntityId == 0)
         {

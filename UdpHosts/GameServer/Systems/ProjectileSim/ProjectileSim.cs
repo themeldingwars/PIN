@@ -297,8 +297,12 @@ public class ProjectileSim
                 }
 
                 _activeProjectiles.TryRemove(key, out _);
-                _logger.Debug("Projectile trace={Trace} expired at {Elapsed}/{Lifetime}ms", projectile.TraceId, elapsedMs, projectile.LifetimeMs);
-                SendDebugTimeout(projectile, projectile.CurrentPosition);
+                if (projectile.IsAlive)
+                {
+                    _logger.Debug("Projectile trace={Trace} expired at {Elapsed}/{Lifetime}ms", projectile.TraceId, elapsedMs, projectile.LifetimeMs);
+                    SendDebugTimeout(projectile, projectile.CurrentPosition);
+                }
+
                 continue;
             }
 
