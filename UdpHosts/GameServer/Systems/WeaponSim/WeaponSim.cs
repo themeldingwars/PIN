@@ -1028,6 +1028,11 @@ public class WeaponSim
         };
         player.AmmoStates[slot, stateMode] = state;
         _logger.Debug("[FireSim] Ammo initialized weapon={Weapon} slot={Slot} mode={Mode} clip={Clip} reserve={Reserve}", details.Weapon.DebugName, slot, stateMode, state.Clip, state.Reserve);
+        if (!state.HasAmmo && slot is 1 or 2)
+        {
+            WriteAmmo(entity, slot >= 2 ? 1 : 0, stateMode == 1, (ushort)Math.Max(0, state.Clip), (ushort)Math.Max(0, state.Reserve));
+        }
+
         return state;
     }
 
