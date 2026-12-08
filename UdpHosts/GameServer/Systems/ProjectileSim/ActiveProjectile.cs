@@ -57,6 +57,7 @@ public struct ActiveProjectile
     public Guid? SourceExecutionId;
     public uint[] Riders;
     public List<(Vector3 From, Vector3 To, uint Time)> MissedSegments;
+    public List<ulong> PassedEntityIds;
     public uint SourceAbilityId;
 
     public uint HitCount;

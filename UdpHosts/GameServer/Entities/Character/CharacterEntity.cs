@@ -1671,7 +1671,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
 
         if (changed)
         {
-            Shard?.Physics?.SetHittableState(EntityId, IsHittable);
+            Shard?.Physics?.SetHittableState(EntityId, IsHittable, Shard.CurrentTime);
             Shard?.Abilities?.FireAbilityTrigger(EntityId, AbilityTriggerEvent.CStateChanged, new AbilityTriggerArgs());
         }
     }

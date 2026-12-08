@@ -53,7 +53,7 @@ public static class Turret_BaseController
         var report = packet.Unpack<ReportProjectileHit>();
         if (player.CharacterEntity is { } gunner)
         {
-            shard.ProjectileSim.OnReportedHit(gunner.EntityId, report.TraceRef, report.ShortTime, report.PhysicsMaterialId);
+            shard.ProjectileSim.OnReportedHit(gunner.EntityId, report.TraceRef, report.ShortTime, report.PhysicsMaterialId, report.StepCount * 50f * report.SegmentFraction);
         }
     }
 

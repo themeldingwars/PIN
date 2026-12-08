@@ -7,6 +7,7 @@ using System.Threading;
 using AeroMessages.GSS.Character.Event;
 using BepuPhysics;
 using BepuPhysics.Collidables;
+using GameServer.Entities;
 using GameServer.Entities.Character;
 using GameServer.Enums;
 using GameServer.Physics;
@@ -23,12 +24,15 @@ public class ProjectileSim
     private const uint _maxCatchUpMs = 1000;
     private const uint _clientProjectileStepMs = 50;
     private const uint _missedSegmentRetentionMs = 500;
+    private const int _reportWaitMs = 200;
+    private const float _reportTimeToleranceMs = 3f;
+    private const float _catchAllCrossingMeters = 1.5f;
 
     private readonly Shard _shard;
     private readonly Serilog.ILogger _logger;
     private readonly DebugProjectileHitCallbacks? _debugCallbacks;
     private readonly ConcurrentDictionary<(ulong EntityId, uint TraceId), ActiveProjectile> _activeProjectiles;
-    private readonly ConcurrentDictionary<(ulong ShooterId, ushort TraceRef), (uint Material, ushort HitShort, uint ReceivedAt)> _reportedHits = new();
+    private readonly ConcurrentDictionary<(ulong ShooterId, ushort TraceRef), (uint Material, ushort HitShort, float HitOffsetMs, uint ReceivedAt)> _reportedHits = new();
 
     public ProjectileSim(Shard shard, DebugProjectileHitCallbacks? debugCallbacks = null)
     {
@@ -49,7 +53,7 @@ public class ProjectileSim
         var lifetimeMs = ammo.ConstLifetime > 0
             ? ammo.ConstLifetime
             : ComputeDefaultLifetimeMs(range, actualSpeed);
-        if (ammo.ConstLifetime == 0 && actualSpeed * lifetimeMs / 1000f > range * 1.01f && actualSpeed > 0f)
+        if (ammo.ConstLifetime == 0 && actualSpeed > 0f && range * 1000f / actualSpeed < 0.5f)
         {
             projectileSpeed = range * 1000f / lifetimeMs;
             velocity = velocity / actualSpeed * projectileSpeed;
@@ -130,10 +134,10 @@ public class ProjectileSim
         return count;
     }
 
-    public void OnReportedHit(ulong shooterId, ushort traceRef, ushort hitShort, uint material)
+    public void OnReportedHit(ulong shooterId, ushort traceRef, ushort hitShort, uint material, float hitOffsetMs = 0f)
     {
-        _reportedHits[(shooterId, traceRef)] = (material, hitShort, _shard.CurrentTime);
-        _logger.Debug("Reported hit from {Shooter} trace={TraceRef} step={HitShort} material={Material} at {Now}", shooterId, traceRef, hitShort, material, (ushort)_shard.CurrentTime);
+        _reportedHits[(shooterId, traceRef)] = (material, hitShort, hitOffsetMs, _shard.CurrentTime);
+        _logger.Debug("Reported hit from {Shooter} trace={TraceRef} step={HitShort}+{Offset:0.0}ms material={Material} at {Now}", shooterId, traceRef, hitShort, hitOffsetMs, material, (ushort)_shard.CurrentTime);
     }
 
     public void Tick(double deltaTime, ulong currentTime, CancellationToken ct)
@@ -216,15 +220,34 @@ public class ProjectileSim
             var segmentTime = projectile.StepTime;
             projectile.StepTime = (uint)currentTime;
             var playerShooter = PlayerShooter(projectile);
-            var hit = segmentTime < (uint)currentTime && playerShooter != null
-                ? _shard.Physics.SegmentRayCastAt(projectile.PreviousPosition, projectile.CurrentPosition, projectile.EntityId, ClientStepPoseTime(projectile, segmentTime, playerShooter), projectile.IgnoreEntityId)
-                : _shard.Physics.SegmentRayCast(projectile.PreviousPosition, projectile.CurrentPosition, projectile.EntityId, ignoreSecondEntityId: projectile.IgnoreEntityId);
+            var hit = CastSegment(projectile, segmentTime, (uint)currentTime, playerShooter);
+            var hold = false;
+            while (playerShooter != null && hit.Hit && IsRagdollTested(hit.HitEntityId) && !ReportedHitMatches(projectile, hit, segmentTime, (uint)currentTime))
+            {
+                if (ReportMayBeInFlight(projectile, hit, segmentTime, (uint)currentTime))
+                {
+                    hold = true;
+                    break;
+                }
+
+                (projectile.PassedEntityIds ??= []).Add(hit.HitEntityId);
+                _logger.Debug("Projectile trace={Trace} passes {Entity}, no reported hit on it", projectile.TraceId, hit.HitEntityId);
+                hit = CastSegment(projectile, segmentTime, (uint)currentTime, playerShooter);
+            }
+
+            if (hold)
+            {
+                projectile.CurrentPosition = projectile.PreviousPosition;
+                projectile.StepTime = segmentTime;
+                _activeProjectiles[key] = projectile;
+                continue;
+            }
 
             if (playerShooter != null && (!hit.Hit || hit.HitEntityId == 0))
             {
                 var reported = TryPeekReport(projectile, out var reportedMaterial, out var reportedStep);
                 var reportedPoseTime = reportedStep - playerShooter.ProcessDelay.DelayMs;
-                if (reported && _shard.Physics.TryReportedPoseHit(projectile.PreviousPosition, projectile.CurrentPosition, projectile.EntityId, reportedPoseTime, reportedMaterial, projectile.Ammo.RagdollCastRadius, hit.Hit ? hit.T : float.MaxValue, out var reportedHit))
+                if (reported && _shard.Physics.TryReportedPoseHit(projectile.PreviousPosition, projectile.CurrentPosition, projectile.EntityId, reportedPoseTime, reportedMaterial, projectile.Ammo.RagdollCastRadius, hit.Hit ? hit.T : float.MaxValue, out var reportedHit, reportedStep, projectile.PassedEntityIds))
                 {
                     hit = reportedHit;
                 }
@@ -373,6 +396,21 @@ public class ProjectileSim
         return proj.Direction.LengthSquared() > 1e-8f ? Vector3.Normalize(proj.Direction) : -Vector3.UnitZ;
     }
 
+    private static float CrossingAfterFireMs(ActiveProjectile projectile, SegmentRaycastHit hit, uint segmentTime, uint currentTime, out float msPerMeter)
+    {
+        var length = Vector3.Distance(projectile.PreviousPosition, projectile.CurrentPosition);
+        var end = currentTime;
+        if (projectile.Type != AmmoFlags.SimulationMode.Homing && unchecked((int)(projectile.StartTime + projectile.LifetimeMs - end)) < 0)
+        {
+            end = projectile.StartTime + projectile.LifetimeMs;
+        }
+
+        var span = (float)Math.Max(0, unchecked((int)(end - segmentTime)));
+        msPerMeter = length > 0.001f ? span / length : 0f;
+        var start = (float)unchecked((int)(segmentTime - projectile.FireTime));
+        return start + (length > 0.001f ? span * (hit.T / length) : 0f);
+    }
+
     private static uint ClientStepPoseTime(ActiveProjectile projectile, uint segmentTime, CharacterEntity shooter)
     {
         var elapsed = (uint)Math.Max(0, unchecked((int)(segmentTime - projectile.FireTime)));
@@ -391,7 +429,7 @@ public class ProjectileSim
         projectile.MissedSegments = null;
         foreach (var (from, to, time) in segments)
         {
-            if (_shard.Physics.TryReportedPoseHit(from, to, projectile.EntityId, poseTime, reported, projectile.Ammo.RagdollCastRadius, float.MaxValue, out hit))
+            if (_shard.Physics.TryReportedPoseHit(from, to, projectile.EntityId, poseTime, reported, projectile.Ammo.RagdollCastRadius, float.MaxValue, out hit, time))
             {
                 _logger.Debug("Projectile trace={Trace} late reported hit on {Entity} at {Position}, segment from {Age}ms", projectile.TraceId, hit.HitEntityId, hit.HitPosition, unchecked(time - projectile.StartTime));
                 return true;
@@ -411,8 +449,14 @@ public class ProjectileSim
 
     private bool TryPeekReport(ActiveProjectile projectile, out uint material, out uint step)
     {
+        return TryPeekReport(projectile, out material, out step, out _);
+    }
+
+    private bool TryPeekReport(ActiveProjectile projectile, out uint material, out uint step, out float hitAfterFireMs)
+    {
         material = 0;
         step = 0;
+        hitAfterFireMs = 0f;
         if (!_reportedHits.TryGetValue((projectile.EntityId, (ushort)projectile.TraceId), out var report))
         {
             return false;
@@ -426,6 +470,7 @@ public class ProjectileSim
 
         material = report.Material;
         step = projectile.FireTime + offset;
+        hitAfterFireMs = offset + report.HitOffsetMs;
         return material != 0;
     }
 
@@ -449,6 +494,49 @@ public class ProjectileSim
                 _reportedHits.TryRemove(key, out _);
             }
         }
+    }
+
+    private SegmentRaycastHit CastSegment(ActiveProjectile projectile, uint segmentTime, uint currentTime, CharacterEntity playerShooter)
+    {
+        return segmentTime < currentTime && playerShooter != null
+            ? _shard.Physics.SegmentRayCastAt(projectile.PreviousPosition, projectile.CurrentPosition, projectile.EntityId, ClientStepPoseTime(projectile, segmentTime, playerShooter), projectile.IgnoreEntityId, segmentTime, projectile.PassedEntityIds)
+            : _shard.Physics.SegmentRayCast(projectile.PreviousPosition, projectile.CurrentPosition, projectile.EntityId, ignoreSecondEntityId: projectile.IgnoreEntityId, shotTime: segmentTime, passThrough: projectile.PassedEntityIds);
+    }
+
+    private bool IsRagdollTested(ulong entityId)
+    {
+        return entityId != 0
+            && _shard.Entities.TryGetValue(entityId, out var entity)
+            && entity is CharacterEntity { Collision: CharacterCollisionComponent { RequiresRagdoll: true, RagdollCollisionId: not 0 } };
+    }
+
+    private bool ReportedHitMatches(ActiveProjectile projectile, SegmentRaycastHit hit, uint segmentTime, uint currentTime)
+    {
+        if (!TryPeekReport(projectile, out _, out _, out var reportedAfterFireMs))
+        {
+            return false;
+        }
+
+        var crossing = CrossingAfterFireMs(projectile, hit, segmentTime, currentTime, out var msPerMeter);
+        var tolerance = MathF.Max(_reportTimeToleranceMs, _catchAllCrossingMeters * msPerMeter);
+        return MathF.Abs(reportedAfterFireMs - crossing) <= tolerance;
+    }
+
+    private bool ReportMayBeInFlight(ActiveProjectile projectile, SegmentRaycastHit hit, uint segmentTime, uint currentTime)
+    {
+        if (TryPeekReport(projectile, out _, out _))
+        {
+            return false;
+        }
+
+        var crossing = CrossingAfterFireMs(projectile, hit, segmentTime, currentTime, out _);
+        if (crossing < _clientProjectileStepMs)
+        {
+            return false;
+        }
+
+        var stepStart = projectile.FireTime + ((uint)crossing / _clientProjectileStepMs * _clientProjectileStepMs);
+        return unchecked((int)(_shard.CurrentTime - stepStart)) < _reportWaitMs;
     }
 
     private CharacterEntity PlayerShooter(ActiveProjectile projectile)

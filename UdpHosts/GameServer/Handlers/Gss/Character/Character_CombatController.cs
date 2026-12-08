@@ -120,7 +120,7 @@ public static class Character_CombatController
         var report = packet.Unpack<ReportProjectileHit>();
         if (player.CharacterEntity is { } character)
         {
-            shard.ProjectileSim.OnReportedHit(character.EntityId, report.TraceRef, report.ShortTime, report.PhysicsMaterialId);
+            shard.ProjectileSim.OnReportedHit(character.EntityId, report.TraceRef, report.ShortTime, report.PhysicsMaterialId, report.StepCount * 50f * report.SegmentFraction);
         }
     }
 
