@@ -1,4 +1,5 @@
 using System;
+using System.Numerics;
 
 namespace GameServer.Entities.Character;
 
@@ -24,4 +25,6 @@ public struct PendingAbilityProjectile
     public uint SourceAbilityId;
     public uint QueueTime;
     public uint FireTime;
+    public Vector3? Origin;
+    public Vector3? Aim;
 }

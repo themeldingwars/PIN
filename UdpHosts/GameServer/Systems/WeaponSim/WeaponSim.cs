@@ -95,7 +95,7 @@ public class WeaponSim
     /// <summary>
     ///     Fires an ability projectile using the aim vector from the client's FireWeaponProjectile.
     ///     Homing runs in the projectile simulation and a ballistic solution is applied for arcing
-    ///     ammo; only the body/hardpoint origin offset is still missing (see the muzzle stub below).
+    ///     ammo unless the ability resolved its own origin and aim.
     /// </summary>
     /// <param name="entity">Character that fires</param>
     /// <param name="pending">Ability projectile info</param>
@@ -115,12 +115,19 @@ public class WeaponSim
         float impactRadius = AbilityAmmoStat(entity, ammo.ImpactRadiusStat, ammo.ImpactRadius);
         float maxRadius = AbilityAmmoStat(entity, ammo.MaxRadiusStat, ammo.MaxRadius);
 
-        // Parabolic monster ammo needs a ballistic firing solution; a flat muzzle-to-chest aim drops into the ground.
-        var preliminaryOrigin = entity.GetProjectileOrigin(time, localAimDir, shooterVelocity);
-        localAimDir = ResolveBallisticAim(entity, preliminaryOrigin, localAimDir, ammo, projectileSpeed);
-
-        // Stub: spawn from the weapon muzzle origin (body/hardpoint offset not implemented yet).
-        var origin = entity.GetProjectileOrigin(time, localAimDir, shooterVelocity);
+        Vector3 origin;
+        if (pending.Aim is { } fixedAim)
+        {
+            localAimDir = fixedAim;
+            origin = pending.Origin ?? entity.GetProjectileOrigin(time, localAimDir, shooterVelocity);
+        }
+        else
+        {
+            // Parabolic monster ammo needs a ballistic firing solution; a flat muzzle-to-chest aim drops into the ground.
+            var preliminaryOrigin = pending.Origin ?? entity.GetProjectileOrigin(time, localAimDir, shooterVelocity);
+            localAimDir = ResolveBallisticAim(entity, preliminaryOrigin, localAimDir, ammo, projectileSpeed);
+            origin = pending.Origin ?? entity.GetProjectileOrigin(time, localAimDir, shooterVelocity);
+        }
 
         var activeWeaponDetails = entity.GetActiveWeaponDetails();
         float damage = pending.UseWeaponDamage && activeWeaponDetails != null && activeWeaponDetails.Weapon != null
@@ -147,7 +154,7 @@ public class WeaponSim
             BroadcastWeaponProjectileFired(entity, time, localAimDir, shooterVelocity);
         }
 
-        BroadcastAbilityProjectileFired(entity, time, localAimDir, pending, shooterVelocity, roundsToFire);
+        BroadcastAbilityProjectileFired(entity, time, localAimDir, pending, shooterVelocity, roundsToFire, pending.Origin.HasValue ? origin - entity.Position : Vector3.Zero);
 
         for (byte round = 0; round < roundsToFire; round++)
         {
@@ -270,59 +277,6 @@ public class WeaponSim
     }
 
     private static bool NeedsAmmo(int ammo, int max) => ammo < max && (max < 10000 || ammo <= max / 2);
-
-    private static bool TrySolveBallisticAim(Vector3 origin, Vector3 target, float speed, float gravity, out Vector3 aim)
-    {
-        aim = Vector3.Zero;
-        if (speed <= 0f || gravity <= 0f)
-        {
-            return false;
-        }
-
-        var delta = target - origin;
-        double dx = delta.X;
-        double dy = delta.Y;
-        double dz = delta.Z;
-        double horizontal = Math.Sqrt((dx * dx) + (dy * dy));
-        double v = speed;
-        double g = gravity;
-
-        if (horizontal < 0.01)
-        {
-            aim = dz >= 0f ? Vector3.UnitZ : -Vector3.UnitZ;
-            return true;
-        }
-
-        double dirX = dx / horizontal;
-        double dirY = dy / horizontal;
-
-        // Solve z = x*tan(theta) - g*x^2/(2*v^2*cos^2(theta)) for tan(theta), using the low arc.
-        double a = (g * horizontal * horizontal) / (2.0 * v * v);
-        double c = dz + a;
-        double discriminant = (horizontal * horizontal) - (4.0 * a * c);
-
-        double tan;
-        if (discriminant < 0.0)
-        {
-            // Out of reach for this speed/gravity pair: aim at the maximum-range angle toward the target instead of
-            // firing flat into the ground.
-            tan = (v * v) / (g * horizontal);
-        }
-        else
-        {
-            double sqrt = Math.Sqrt(discriminant);
-            double denominator = horizontal + sqrt;
-            tan = denominator > 1e-6 ? (2.0 * c) / denominator : (horizontal - sqrt) / (2.0 * a);
-        }
-
-        if (double.IsNaN(tan) || double.IsInfinity(tan))
-        {
-            return false;
-        }
-
-        aim = Vector3.Normalize(new Vector3((float)dirX, (float)dirY, (float)tan));
-        return true;
-    }
 
     // Crossing a straight up or down aim with Z gives a zero vector and NaN spread directions
     private static void AimBasis(Vector3 forward, out Vector3 right, out Vector3 up)
@@ -774,12 +728,12 @@ public class WeaponSim
 
     // Sends AbilityProjectileFired to every player that has the shooter scoped in, so clients render the ability
     // projectile on the server's aim/ammo. Mirrors BroadcastWeaponProjectileFired for weapon shots.
-    private void BroadcastAbilityProjectileFired(CharacterEntity entity, uint time, Vector3 aim, PendingAbilityProjectile pending, Vector3? velocity, byte burstCount)
+    private void BroadcastAbilityProjectileFired(CharacterEntity entity, uint time, Vector3 aim, PendingAbilityProjectile pending, Vector3? velocity, byte burstCount, Vector3 originOffset)
     {
         var message = new AbilityProjectileFired
         {
             ShortTime = (ushort)time,
-            OriginOffset = Vector3.Zero,
+            OriginOffset = originOffset,
             Aim = aim,
             AmmoType = (ushort)pending.AmmoType,
             Range = pending.Range,
@@ -1559,7 +1513,7 @@ public class WeaponSim
             return aim;
         }
 
-        return TrySolveBallisticAim(origin, target, projectileSpeed, ammo.Gravity, out var solved) ? solved : aim;
+        return BallisticAim.TrySolve(origin, target, projectileSpeed, ammo.Gravity, out var solved) ? solved : aim;
     }
 
     private bool TryGetNpcBallisticTarget(CharacterEntity entity, out Vector3 target)
