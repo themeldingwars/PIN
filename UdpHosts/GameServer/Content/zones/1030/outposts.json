@@ -13,7 +13,19 @@
       "outpost_type": 0,
       "possible_buffs_id": 0,
       "marker_type": 10,
-      "spawn_points": []
+      "spawn_points": [
+        {
+          "position": [-458.13, -237.21, 736.55],
+          "orientation": [0, 0, -0.7071, 0.7071],
+          "aim_direction": [-1, 0, 0]
+        },
+        {
+          "position": [-464.62, -243.19, 736.55],
+          "orientation": [0, 0, 0.0413, 0.9991],
+          "aim_direction": [0.0826, 0.9966, 0]
+        }
+      ],
+      "notes": "Spawn points are a guess, picked on the zone's collision: the nearest open ground around the position, outside the SIN tower where there is one, facing the position"
     },
     {
       "id": 56,
@@ -27,7 +39,19 @@
       "outpost_type": 0,
       "possible_buffs_id": 0,
       "marker_type": 10,
-      "spawn_points": []
+      "spawn_points": [
+        {
+          "position": [679.1, 451.23, 724.02],
+          "orientation": [0, 0, -0.7071, 0.7071],
+          "aim_direction": [-1, 0, 0]
+        },
+        {
+          "position": [672.6, 457.21, 724.02],
+          "orientation": [0, 0, 0.9991, 0.0413],
+          "aim_direction": [0.0826, -0.9966, 0]
+        }
+      ],
+      "notes": "Spawn points are a guess, picked on the zone's collision: the nearest open ground around the position, outside the SIN tower where there is one, facing the position"
     },
     {
       "id": 57,
@@ -41,7 +65,19 @@
       "outpost_type": 1,
       "possible_buffs_id": 0,
       "marker_type": 13,
-      "spawn_points": []
+      "spawn_points": [
+        {
+          "position": [-932.69, 405.35, 779.13],
+          "orientation": [0, 0, 0.0769, 0.997],
+          "aim_direction": [0.1534, 0.9882, 0]
+        },
+        {
+          "position": [-923.1, 406.84, 780.69],
+          "orientation": [0, 0, -0.229, 0.9734],
+          "aim_direction": [-0.4457, 0.8952, 0]
+        }
+      ],
+      "notes": "Spawn points are a guess, picked on the zone's collision: the nearest open ground around the position, outside the SIN tower where there is one, facing the position"
     },
     {
       "id": 58,
@@ -55,7 +91,19 @@
       "outpost_type": 1,
       "possible_buffs_id": 0,
       "marker_type": 13,
-      "spawn_points": []
+      "spawn_points": [
+        {
+          "position": [121.93, 477.58, 727.77],
+          "orientation": [0, 0, 0.4319, 0.9019],
+          "aim_direction": [0.7791, 0.6269, 0]
+        },
+        {
+          "position": [135.87, 471.68, 727.09],
+          "orientation": [0, 0, -0.0462, 0.9989],
+          "aim_direction": [-0.0923, 0.9957, 0]
+        }
+      ],
+      "notes": "Spawn points are a guess, picked on the zone's collision: the nearest open ground around the position, outside the SIN tower where there is one, facing the position"
     },
     {
       "id": 59,
@@ -69,7 +117,19 @@
       "outpost_type": 0,
       "possible_buffs_id": 0,
       "marker_type": 10,
-      "spawn_points": []
+      "spawn_points": [
+        {
+          "position": [495.05, -1008.43, 760.94],
+          "orientation": [0, 0, 0.9923, -0.1237],
+          "aim_direction": [-0.2455, -0.9694, 0]
+        },
+        {
+          "position": [487.66, -1015.23, 760.94],
+          "orientation": [0, 0, 0.6463, 0.7631],
+          "aim_direction": [0.9864, 0.1646, 0]
+        }
+      ],
+      "notes": "Spawn points are a guess, picked on the zone's collision: the nearest open ground around the position, outside the SIN tower where there is one, facing the position"
     },
     {
       "id": 60,
@@ -83,7 +143,14 @@
       "outpost_type": 1,
       "possible_buffs_id": 0,
       "marker_type": 13,
-      "spawn_points": []
+      "spawn_points": [
+        {
+          "position": [769.71, -312.82, 721.82],
+          "orientation": [0, 0, 0.3178, 0.9482],
+          "aim_direction": [0.6026, 0.798, 0]
+        }
+      ],
+      "notes": "Spawn points are a guess, picked on the zone's collision: the nearest open ground around the position, outside the SIN tower where there is one, facing the position"
     },
     {
       "id": 61,
@@ -97,7 +164,19 @@
       "outpost_type": 1,
       "possible_buffs_id": 0,
       "marker_type": 13,
-      "spawn_points": []
+      "spawn_points": [
+        {
+          "position": [-255.49, -161.01, 726.04],
+          "orientation": [0, 0, 0.6747, 0.7381],
+          "aim_direction": [0.996, 0.0896, 0]
+        },
+        {
+          "position": [-253.4, -168.58, 723.39],
+          "orientation": [0, 0, 0.532, 0.8467],
+          "aim_direction": [0.901, 0.4339, 0]
+        }
+      ],
+      "notes": "Spawn points are a guess, picked on the zone's collision: the nearest open ground around the position, outside the SIN tower where there is one, facing the position"
     },
     {
       "id": 62,
@@ -111,7 +190,19 @@
       "outpost_type": 0,
       "possible_buffs_id": 0,
       "marker_type": 10,
-      "spawn_points": []
+      "spawn_points": [
+        {
+          "position": [-367.96, 367.79, 928.22],
+          "orientation": [0, 0, 0.8591, 0.5119],
+          "aim_direction": [0.8795, -0.4759, 0]
+        },
+        {
+          "position": [-368.83, 346.72, 928.22],
+          "orientation": [0, 0, 0.5469, 0.8372],
+          "aim_direction": [0.9158, 0.4017, 0]
+        }
+      ],
+      "notes": "Spawn points are a guess, picked on the zone's collision: the nearest open ground around the position, outside the SIN tower where there is one, facing the position"
     },
     {
       "id": 63,
@@ -125,7 +216,19 @@
       "outpost_type": 0,
       "possible_buffs_id": 0,
       "marker_type": 10,
-      "spawn_points": []
+      "spawn_points": [
+        {
+          "position": [-176.12, 1203.27, 740.09],
+          "orientation": [0, 0, -0.7071, 0.7071],
+          "aim_direction": [-1, 0, 0]
+        },
+        {
+          "position": [-182.62, 1209.25, 740.35],
+          "orientation": [0, 0, 0.9991, 0.0413],
+          "aim_direction": [0.0826, -0.9966, 0]
+        }
+      ],
+      "notes": "Spawn points are a guess, picked on the zone's collision: the nearest open ground around the position, outside the SIN tower where there is one, facing the position"
     },
     {
       "id": 64,
@@ -139,7 +242,14 @@
       "outpost_type": 1,
       "possible_buffs_id": 0,
       "marker_type": 13,
-      "spawn_points": []
+      "spawn_points": [
+        {
+          "position": [-500.17, 1069.22, 842.67],
+          "orientation": [0, 0, -0.229, 0.9734],
+          "aim_direction": [-0.4457, 0.8952, 0]
+        }
+      ],
+      "notes": "Spawn points are a guess, picked on the zone's collision: the nearest open ground around the position, outside the SIN tower where there is one, facing the position"
     },
     {
       "id": 65,
@@ -153,7 +263,19 @@
       "outpost_type": 0,
       "possible_buffs_id": 0,
       "marker_type": 10,
-      "spawn_points": []
+      "spawn_points": [
+        {
+          "position": [-904.38, 1030.44, 760.55],
+          "orientation": [0, 0, -0.7071, 0.7071],
+          "aim_direction": [-1, 0, 0]
+        },
+        {
+          "position": [-910.88, 1036.42, 760.55],
+          "orientation": [0, 0, 0.9991, 0.0413],
+          "aim_direction": [0.0826, -0.9966, 0]
+        }
+      ],
+      "notes": "Spawn points are a guess, picked on the zone's collision: the nearest open ground around the position, outside the SIN tower where there is one, facing the position"
     },
     {
       "id": 66,
@@ -167,7 +289,19 @@
       "outpost_type": 0,
       "possible_buffs_id": 0,
       "marker_type": 10,
-      "spawn_points": []
+      "spawn_points": [
+        {
+          "position": [-1410.33, 18.57, 763.24],
+          "orientation": [0, 0, -0.7071, 0.7071],
+          "aim_direction": [-1, 0, 0]
+        },
+        {
+          "position": [-1416.82, 24.55, 763.24],
+          "orientation": [0, 0, 0.9991, 0.0413],
+          "aim_direction": [0.0826, -0.9966, 0]
+        }
+      ],
+      "notes": "Spawn points are a guess, picked on the zone's collision: the nearest open ground around the position, outside the SIN tower where there is one, facing the position"
     }
   ]
 }
