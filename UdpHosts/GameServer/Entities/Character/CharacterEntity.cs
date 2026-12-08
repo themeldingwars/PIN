@@ -215,6 +215,8 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     // The most recent damage instance taken, used to pick a matching dbcharacter::HitFeedbackEntry result on death.
     public DamageInfo LastDamage { get; private set; }
 
+    public uint? CorpseLingerMs { get; set; }
+
     public byte Level { get; set; }
     public byte EffectiveLevel { get; set; }
     public uint EliteLevel { get; set; }

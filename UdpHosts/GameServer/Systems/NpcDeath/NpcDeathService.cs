@@ -1,5 +1,9 @@
+using AeroMessages.GSS;
+using AeroMessages.GSS.Character;
+using AeroMessages.GSS.Character.Event;
 using GameServer.Entities.Character;
 using GameServer.Systems.CharacterLifecycle;
+using GameServer.Systems.Combat;
 using GameServer.Systems.SystemEvents;
 using Serilog;
 
@@ -37,6 +41,15 @@ public class NpcDeathService
             Logger.Debug("No gib visuals id available for {Name}, skipping gib visuals", character);
         }
 
-        _shard.EntityMan.SetRemainingLifetime(character, (uint)_rules.CorpseLingerMs);
+        _shard.EntityMan.SendToScopedReliable(character, new Killed
+        {
+            ShortTime = (ushort)_shard.CurrentTime,
+            Killer = evt.Source?.AeroEntityId ?? default,
+            Unk1 = (byte)CharacterStateData.CharacterStatus.Living,
+            State = CharacterStateData.CharacterStatus.Dead,
+            SourceType = character.LastDamage.Origin == DamageOrigin.Ability ? CombatLogRow.CombatSourceType.Ability : CombatLogRow.CombatSourceType.Weapon,
+        });
+
+        _shard.EntityMan.SetRemainingLifetime(character, character.CorpseLingerMs ?? (uint)_rules.CorpseLingerMs);
     }
 }
