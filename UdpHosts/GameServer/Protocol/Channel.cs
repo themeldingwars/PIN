@@ -42,6 +42,8 @@ public class Channel
     private const byte _gssMessageControllerKeyframe = 4;
     private const byte _gssMessageControllerRemove = 5;
     private const byte _gssMessageScopeOut = 6;
+    private const byte _gssMessageRefIdAssign = 9;
+    private const int _refIdSize = 2;
 
     private static readonly byte[] _xorByte = [0xFF, 0xAA, 0xCC];
 
@@ -298,9 +300,25 @@ public class Channel
     /// <returns>true if the operation succeeded, false in all other cases</returns>
     public bool SendGssScopeOut(ulong entityId, byte typecode)
     {
+        _client.Views.Removed(entityId, typecode);
         Span<byte> prefix = stackalloc byte[_gssHeaderSize];
         WriteGssHeader(prefix, entityId, _gssMessageScopeOut, typecode);
         return SendGss(prefix, ReadOnlySpan<byte>.Empty, typecode, entityId, _gssMessageScopeOut);
+    }
+
+    /// <summary>
+    ///     Send the ref id the client gives a view, it only takes a checksum as a match for views with one
+    /// </summary>
+    /// <param name="entityId">Id of the entity the view represents</param>
+    /// <param name="typecode">Typecode of the view</param>
+    /// <param name="refId">Ref id of the view</param>
+    /// <returns>true if the operation succeeded, false in all other cases</returns>
+    public bool SendGssRefIdAssign(ulong entityId, byte typecode, ushort refId)
+    {
+        Span<byte> prefix = stackalloc byte[_gssHeaderSize + _refIdSize];
+        WriteGssHeader(prefix, entityId, _gssMessageRefIdAssign, typecode);
+        BinaryPrimitives.WriteUInt16LittleEndian(prefix[_gssHeaderSize..], refId);
+        return SendGss(prefix, ReadOnlySpan<byte>.Empty, typecode, entityId, _gssMessageRefIdAssign);
     }
 
     /// <summary>
@@ -382,7 +400,22 @@ public class Channel
 
         // Generate and send
         view.SerializeToMemory(out var packetMemory);
-        return SendGssViewKeyframe(entityId, wireTypecode, packetMemory.Span);
+        if (!SendGssViewKeyframe(entityId, wireTypecode, packetMemory.Span))
+        {
+            return false;
+        }
+
+        // Live sent ref ids unreliable, a lost one costs a keyframe request
+        if (view is IAeroViewInterface tracked)
+        {
+            var refId = _client.Views.KeyframeSent(entityId, wireTypecode, tracked, Environment.TickCount64);
+            if (refId != ViewSync.NoRefId)
+            {
+                _client.NetChannels[ChannelType.UnreliableGss].SendGssRefIdAssign(entityId, wireTypecode, refId);
+            }
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -705,6 +738,7 @@ public class Channel
             _logger.Verbose("<-- {Channel}: Typecode = {Typecode} Entity = 0x{EntityId:X16} MsgID = 0x{MessageId:X2}", Type, typecode, entityId, messageId);
         }
 
+        _client.Views.Sent(entityId, typecode, Environment.TickCount64);
         return Send(prefix, messageData);
     }
 

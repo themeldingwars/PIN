@@ -47,6 +47,7 @@ public class NetworkClient : INetworkClient
     public IShard AssignedShard { get; private set; }
     public ConcurrentQueue<Memory<byte>> SequencedMessages { get; private set; }
     public IPlayer Player { get; private set; }
+    public ViewSync Views { get; } = new();
 
     protected IPacketSender Sender { get; private set; }
 

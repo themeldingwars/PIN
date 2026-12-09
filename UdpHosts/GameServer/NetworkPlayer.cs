@@ -363,5 +363,6 @@ public class NetworkPlayer : NetworkClient, INetworkPlayer
     {
         AssignedShard.EntityMan.OnPlayerLeft(this);
         AssignedShard.EntityMan.Remove(CharacterEntity);
+        Views.Clear();
     }
 }

@@ -24,6 +24,11 @@ public interface INetworkClient
     /// </summary>
     IPlayer Player { get; }
 
+    /// <summary>
+    ///     The views this connection got a keyframe of
+    /// </summary>
+    ViewSync Views { get; }
+
     void Init(IPlayer player, IShard shard, IPacketSender sender);
     void AssignShard(IShard shard);
     void HandlePacket(ReadOnlyMemory<byte> data, Packet packet);
