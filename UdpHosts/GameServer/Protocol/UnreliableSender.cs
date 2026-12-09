@@ -9,7 +9,8 @@ namespace GameServer.Protocol;
 ///     Holds the frames of the unreliable GSS channel until the network tick sends them. The client drops every
 ///     unreliable frame that isn't newer than the last one it got, so the sequence numbers get written when the frames
 ///     go out, in the order they were sent from any thread. The routed entries of a tick go out after the other frames,
-///     in routed multiple messages that are as full as a frame allows, the way live sent them.
+///     in routed multiple messages that are as full as a frame allows, the way live sent them. Only a frame for a view
+///     with entries waiting has to wait for those.
 /// </summary>
 internal sealed class UnreliableSender(ChannelType channel, int maxMessageSize)
 {
@@ -23,10 +24,8 @@ internal sealed class UnreliableSender(ChannelType channel, int maxMessageSize)
     private const int _payloadOffset = _sequenceOffset + 2;
 
     private readonly object _lock = new();
-    private List<Pending> _pendingFrames = [];
-    private List<Pending> _pendingEntries = [];
-    private List<Pending> _sendingFrames = [];
-    private List<Pending> _sendingEntries = [];
+    private List<Pending> _pending = [];
+    private List<Pending> _sending = [];
     private ushort _nextSequence = 1;
 
     /// <summary>
@@ -40,7 +39,7 @@ internal sealed class UnreliableSender(ChannelType channel, int maxMessageSize)
         {
             foreach (var frame in frames)
             {
-                _pendingFrames.Add(new Pending(wireId, frame));
+                _pending.Add(new Pending(wireId, frame, false));
             }
         }
     }
@@ -55,7 +54,7 @@ internal sealed class UnreliableSender(ChannelType channel, int maxMessageSize)
     {
         lock (_lock)
         {
-            _pendingEntries.Add(new Pending(wireId, entry));
+            _pending.Add(new Pending(wireId, entry, true));
         }
     }
 
@@ -66,8 +65,7 @@ internal sealed class UnreliableSender(ChannelType channel, int maxMessageSize)
     {
         lock (_lock)
         {
-            _pendingFrames.RemoveAll(pending => pending.WireId == wireId);
-            _pendingEntries.RemoveAll(pending => pending.WireId == wireId);
+            _pending.RemoveAll(pending => pending.WireId == wireId);
         }
     }
 
@@ -78,37 +76,51 @@ internal sealed class UnreliableSender(ChannelType channel, int maxMessageSize)
     {
         lock (_lock)
         {
-            (_pendingFrames, _sendingFrames) = (_sendingFrames, _pendingFrames);
-            (_pendingEntries, _sendingEntries) = (_sendingEntries, _pendingEntries);
-        }
-
-        foreach (var pending in _sendingFrames)
-        {
-            Send(pending.Data, send);
+            (_pending, _sending) = (_sending, _pending);
         }
 
         var routed = new List<byte[]>();
         var routedSize = RoutedHeaderSize;
-        foreach (var pending in _sendingEntries)
+        var routedViews = new HashSet<ulong>();
+        foreach (var pending in _sending)
         {
+            if (!pending.Routed)
+            {
+                // A view's messages have to arrive in order, the client applies an older update over a newer one
+                if (routedViews.Contains(pending.WireId))
+                {
+                    SendRouted();
+                }
+
+                Send(pending.Data, send);
+                continue;
+            }
+
             if (routedSize + pending.Data.Length > maxMessageSize)
             {
-                Send(RoutedFrame(routed, routedSize), send);
-                routed.Clear();
-                routedSize = RoutedHeaderSize;
+                SendRouted();
             }
 
             routed.Add(pending.Data);
             routedSize += pending.Data.Length;
+            routedViews.Add(pending.WireId);
         }
 
-        if (routed.Count > 0)
+        SendRouted();
+        _sending.Clear();
+
+        void SendRouted()
         {
-            Send(RoutedFrame(routed, routedSize), send);
-        }
+            if (routed.Count == 0)
+            {
+                return;
+            }
 
-        _sendingFrames.Clear();
-        _sendingEntries.Clear();
+            Send(RoutedFrame(routed, routedSize), send);
+            routed.Clear();
+            routedSize = RoutedHeaderSize;
+            routedViews.Clear();
+        }
     }
 
     private byte[] RoutedFrame(List<byte[]> entries, int size)
@@ -133,5 +145,5 @@ internal sealed class UnreliableSender(ChannelType channel, int maxMessageSize)
         send(frame);
     }
 
-    private readonly record struct Pending(ulong WireId, byte[] Data);
+    private readonly record struct Pending(ulong WireId, byte[] Data, bool Routed);
 }
