@@ -129,6 +129,8 @@ public class NetworkClient : INetworkClient
             NetChannels[channelType].Flush();
         }
 
+        NetChannels[ChannelType.ReliableGss].FlushHeldBack();
+
         FlushOutgoing();
     }
 
