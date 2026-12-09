@@ -791,7 +791,8 @@
     },
     {
         "id": 1087794,
-        "comment": "Triggered by Ability 35568 - Artillery Strike - Target Painted\u0000 "
+        "comment": "Triggered by Ability 35568 - Artillery Strike - Target Painted\u0000 | The beacon deployable 998 runs ability 35697 Artillery Strike - Spawned on spawn",
+        "deployable_type_id": 998
     },
     {
         "id": 1101223,
@@ -1370,7 +1371,8 @@
     },
     {
         "id": 1519960,
-        "comment": "Triggered by Ability 41739 - PvP Artillery Strike - Target Painted\u0000 "
+        "comment": "Triggered by Ability 41739 - PvP Artillery Strike - Target Painted\u0000 | The beacon deployable 4294 runs ability 41740 PvP Artillery Strike - Spawned on spawn",
+        "deployable_type_id": 4294
     },
     {
         "id": 1520917,
