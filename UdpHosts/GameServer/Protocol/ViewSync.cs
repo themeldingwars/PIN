@@ -74,6 +74,34 @@ public sealed class ViewSync
     }
 
     /// <summary>
+    ///     Gives a view the ref id it had back, unless another view got it in the meantime
+    /// </summary>
+    public void Reclaim(ulong entityId, byte typecode, ushort refId)
+    {
+        var wireId = WireId(entityId, typecode);
+        lock (_lock)
+        {
+            if (_refIds.ContainsKey(wireId) || _wireIdsByRefId.ContainsKey(refId))
+            {
+                return;
+            }
+
+            var free = _freeRefIds.ToArray();
+            _freeRefIds.Clear();
+            foreach (var freeRefId in free)
+            {
+                if (freeRefId != refId)
+                {
+                    _freeRefIds.Enqueue(freeRefId);
+                }
+            }
+
+            _refIds[wireId] = refId;
+            _wireIdsByRefId[refId] = wireId;
+        }
+    }
+
+    /// <summary>
     ///     Notes that something went out for the entity id and typecode, every GSS message counts for the client
     /// </summary>
     public void Sent(ulong entityId, byte typecode, long nowMs)
