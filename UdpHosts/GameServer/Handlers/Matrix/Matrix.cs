@@ -47,16 +47,21 @@ public static class Matrix
             shard.EntityMan.GetNumberOfScopedEntities(player));
         }
 
-        if (query.EntityRequests == null)
-        {
-            return;
-        }
-
-        foreach (var request in query.EntityRequests)
+        foreach (var request in query.EntityRequests ?? [])
         {
             byte typecode = (byte)(request.Entity & 0x00000000000000FFul);
             var entityId = request.Entity & 0xffffffffffffff00;
             shard.EntityMan.KeyframeRequest(client, player, entityId, typecode, request.Checksum, request.RefID);
+        }
+
+        // Ref ids of routed messages the client couldn't resolve, it dropped those messages. Live answered with the
+        // assign alone, the client asks for a keyframe on its own when it doesn't have the view.
+        foreach (var refId in query.RefRequests ?? [])
+        {
+            if (client.Views.TryGetView(refId, out var entityId, out var typecode))
+            {
+                client.NetChannels[ChannelType.UnreliableGss].SendGssRefIdAssign(entityId, typecode, refId);
+            }
         }
     }
 

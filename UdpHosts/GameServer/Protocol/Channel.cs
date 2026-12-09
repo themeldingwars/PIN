@@ -423,7 +423,7 @@ public class Channel
             return false;
         }
 
-        // Live sent ref ids unreliable, a lost one costs a keyframe request
+        // Live sent ref ids unreliable, the client asks for a lost one when a routed message uses it
         if (view is IAeroViewInterface tracked)
         {
             var refId = _client.Views.KeyframeSent(entityId, wireTypecode, tracked, Environment.TickCount64);

@@ -21,6 +21,7 @@ public sealed class ViewSync
     private readonly object _lock = new();
     private readonly Dictionary<ulong, TrackedView> _views = [];
     private readonly Dictionary<ulong, ushort> _refIds = [];
+    private readonly Dictionary<ushort, ulong> _wireIdsByRefId = [];
 
     // Freed ids are reused oldest first, the client warns when an id it still maps comes back for another view
     private readonly Queue<ushort> _freeRefIds = new();
@@ -47,6 +48,7 @@ public sealed class ViewSync
                 if (refId != NoRefId)
                 {
                     _refIds[wireId] = refId;
+                    _wireIdsByRefId[refId] = wireId;
                 }
             }
 
@@ -65,6 +67,7 @@ public sealed class ViewSync
             _views.Remove(wireId);
             if (_refIds.Remove(wireId, out var refId))
             {
+                _wireIdsByRefId.Remove(refId);
                 _freeRefIds.Enqueue(refId);
             }
         }
@@ -100,6 +103,7 @@ public sealed class ViewSync
 
             _views.Clear();
             _refIds.Clear();
+            _wireIdsByRefId.Clear();
         }
     }
 
@@ -108,6 +112,20 @@ public sealed class ViewSync
         lock (_lock)
         {
             return _refIds.TryGetValue(WireId(entityId, typecode), out refId);
+        }
+    }
+
+    /// <summary>
+    ///     The view a ref id stands for
+    /// </summary>
+    public bool TryGetView(ushort refId, out ulong entityId, out byte typecode)
+    {
+        lock (_lock)
+        {
+            var found = _wireIdsByRefId.TryGetValue(refId, out var wireId);
+            entityId = wireId & 0xFFFFFFFFFFFFFF00ul;
+            typecode = (byte)wireId;
+            return found;
         }
     }
 
