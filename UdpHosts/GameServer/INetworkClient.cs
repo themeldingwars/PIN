@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using System.Net;
 using System.Threading;
@@ -17,7 +16,6 @@ public interface INetworkClient
     DateTime? NetClosedAt { get; }
     ImmutableDictionary<ChannelType, Channel> NetChannels { get; }
     IShard AssignedShard { get; }
-    ConcurrentQueue<Memory<byte>> SequencedMessages { get; }
 
     /// <summary>
     ///     The player this connection belongs to
