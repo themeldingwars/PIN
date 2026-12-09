@@ -798,9 +798,10 @@ public class Channel
     /// <summary>
     ///     Forgets the queued messages of views and controllers, see <see cref="ViewSync.Clear" />
     /// </summary>
-    public void DropViews()
+    /// <param name="instanceId">Id of the instance the client leaves</param>
+    public void DropViews(ulong instanceId)
     {
-        _unreliable?.DropViews();
+        _unreliable?.DropViews(instanceId);
     }
 
     /// <summary>
