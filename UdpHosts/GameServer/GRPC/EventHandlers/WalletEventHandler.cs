@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using GameServer.Enums;
+using GameServer.StaticDB;
 using GrpcGameServerAPIClient;
 using Serilog;
 using Serilog.Events;
@@ -88,7 +90,19 @@ public static class WalletEventHandler
             foreach (var delivery in resp.Deliveries)
             {
                 _logger.Information("Delivering {Quantity} of {SdbId} to {CharacterGuid:X16}", delivery.Quantity, delivery.SdbId, characterGuid);
-                inventory.AddResource(delivery.SdbId, delivery.Quantity);
+
+                // Store purchases deliver items as well, each one its own item
+                if (SDBInterface.GetRootItem(delivery.SdbId) is { } item && !((ItemFlags)item.Flags).HasFlag(ItemFlags.Resource))
+                {
+                    for (var i = 0; i < delivery.Quantity; i++)
+                    {
+                        inventory.CreateItem(delivery.SdbId);
+                    }
+                }
+                else
+                {
+                    inventory.AddResource(delivery.SdbId, delivery.Quantity);
+                }
             }
         });
     }
