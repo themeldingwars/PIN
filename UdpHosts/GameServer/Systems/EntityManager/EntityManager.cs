@@ -46,16 +46,19 @@ public class EntityManager
     private readonly int _scopeInsPerInterval = 5;
     private readonly ulong _scopeCheckIntervalMs = 1000;
     private readonly ulong _lifetimeCheckIntervalMs = 1000;
+    private readonly ulong _viewChecksumIntervalMs = 250;
     private readonly ConcurrentDictionary<ulong, HashSet<INetworkPlayer>> _scopedPlayersByEntity = new();
     private readonly ConcurrentQueue<ScopeInRequest> _queuedScopeIn = new();
     private readonly Dictionary<INetworkPlayer, int> _scopeInsThisInterval = new();
     private readonly ConcurrentDictionary<ulong, Lifetime> _lifetimeByEntity = new();
     private readonly Dictionary<string, DeployableEntity> _contentDeployables = new();
+    private readonly Dictionary<IAeroViewInterface, uint> _viewChecksums = new(ReferenceEqualityComparer.Instance);
     private uint _counter;
     private ulong _lastUpdateFlush;
     private ulong _lastScopeIn;
     private ulong _lastScopeCheck;
     private ulong _lastLifetimeCheck;
+    private ulong _lastViewChecksums;
     private bool _hasSpawnedZoneEntities;
 
     public EntityManager(Shard shard)
@@ -685,6 +688,12 @@ public class EntityManager
             {
                 FlushChanges(entity);
             }
+        }
+
+        if (currentTime > _lastViewChecksums + _viewChecksumIntervalMs)
+        {
+            _lastViewChecksums = currentTime;
+            SendViewChecksums();
         }
 
         // Check if any entities have ran out lifetime
@@ -1435,6 +1444,43 @@ public class EntityManager
     public void QueueScopeIn(INetworkPlayer player, IEntity entity)
     {
         _queuedScopeIn.Enqueue(new ScopeInRequest { Player = player, Entity = entity });
+    }
+
+    private void SendViewChecksums()
+    {
+        var now = Environment.TickCount64;
+        _viewChecksums.Clear();
+        foreach (var client in _shard.Clients.Values)
+        {
+            if (!client.CanReceiveGSS)
+            {
+                continue;
+            }
+
+            foreach (var view in client.Views.Silent(now))
+            {
+                // The client still has the view, e.g. after a keyframe request for an entity out of its scope
+                if (!_scopedPlayersByEntity.TryGetValue(view.EntityId, out var players) || !players.Contains(client))
+                {
+                    client.NetChannels[ChannelType.ReliableGss].SendScopeOut(view.EntityId, view.Typecode);
+                    continue;
+                }
+
+                // The update goes out with the next flush, a checksum of it now would arrive first
+                if (view.View.GetPackedChangesSize() > 0)
+                {
+                    continue;
+                }
+
+                if (!_viewChecksums.TryGetValue(view.View, out var checksum))
+                {
+                    checksum = view.View.SerializeToChecksum();
+                    _viewChecksums[view.View] = checksum;
+                }
+
+                client.NetChannels[ChannelType.UnreliableGss].SendChecksum(view.EntityId, view.Typecode, checksum);
+            }
+        }
     }
 
     public void ScopeIn(INetworkPlayer player, IEntity entity)
