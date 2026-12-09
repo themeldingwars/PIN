@@ -64,6 +64,7 @@ public class Channel
     private readonly UnreliableSender? _unreliable;
     private readonly object _heldBackLock = new();
     private readonly List<(ulong WireId, byte[][] Frames)> _heldBack = [];
+    private readonly Dictionary<ulong, ushort> _heldBackRefIds = [];
 
     private ushort _lastAck;
     private ushort _lastReceivedSequenceNumber;
@@ -320,6 +321,14 @@ public class Channel
         // Reliable frames go out before the unreliable ones, and the client drops what comes for a view after its
         // scope out, so this waits for the view's unreliable messages of the tick
         var holdBack = _reliable != null && _client.NetChannels[ChannelType.UnreliableGss].HasQueued(entityId, typecode);
+        if (holdBack && _client.Views.TryGetRefId(entityId, typecode, out var refId))
+        {
+            lock (_heldBackLock)
+            {
+                _heldBackRefIds[ViewSync.WireId(entityId, typecode)] = refId;
+            }
+        }
+
         _client.Views.Removed(entityId, typecode);
         Span<byte> prefix = stackalloc byte[_gssHeaderSize];
         WriteGssHeader(prefix, entityId, _gssMessageScopeOut, typecode);
@@ -420,7 +429,11 @@ public class Channel
 
         // The view scoped out and in again within the tick, the client takes a keyframe for a view it still has as a
         // refresh. Its held back scope out would also wipe the ref id assigned below.
-        CancelHeldBack(ViewSync.WireId(entityId, wireTypecode));
+        if (CancelHeldBack(ViewSync.WireId(entityId, wireTypecode)) is { } oldRefId)
+        {
+            // The client still maps the old one
+            _client.Views.Reclaim(entityId, wireTypecode, oldRefId);
+        }
 
         // Generate and send
         view.SerializeToMemory(out var packetMemory);
@@ -804,11 +817,13 @@ public class Channel
         }
     }
 
-    private void CancelHeldBack(ulong wireId)
+    /// <returns>The ref id the view had before its scope out, if one was held back</returns>
+    private ushort? CancelHeldBack(ulong wireId)
     {
         lock (_heldBackLock)
         {
             _heldBack.RemoveAll(heldBack => heldBack.WireId == wireId);
+            return _heldBackRefIds.Remove(wireId, out var refId) ? refId : null;
         }
     }
 
@@ -831,6 +846,7 @@ public class Channel
             }
 
             _heldBack.Clear();
+            _heldBackRefIds.Clear();
         }
 
         if (_reliable.Pump(DateTime.UtcNow, _client.Send) is { } failure)
