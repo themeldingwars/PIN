@@ -5,7 +5,9 @@ using GameServer.Entities.Character;
 using GameServer.Entities.Deployable;
 using GameServer.Entities.Vehicle;
 using GameServer.Protocol;
+using GameServer.StaticDB.Records.customdata.Encounters;
 using GameServer.Systems.Encounters;
+using GameServer.Systems.Encounters.Encounters;
 using Serilog;
 
 namespace GameServer.Systems.Aptitude.Commands.Interaction;
@@ -90,6 +92,11 @@ public class EndInteractionCommand : ICommand
         if (interactionEntity is DeployableEntity deployable && character.IsPlayerControlled)
         {
             ZoneTransfer.BoardTransitDropship(character.Player, deployable.Type);
+
+            if (deployable.Type == LgvRental.TerminalTypeId)
+            {
+                context.Shard.EncounterMan.Factory.SpawnEncounter(new LgvRentalDef { Terminal = SpawnPose.Of(deployable) }, character);
+            }
         }
 
         var interactionType = interactionEntity.Interaction.Type;
