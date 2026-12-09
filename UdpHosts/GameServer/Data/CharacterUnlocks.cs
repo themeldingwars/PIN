@@ -138,6 +138,9 @@ public class CharacterUnlocks
                 if (player.Unlocks == this && player.AssignedShard == shard)
                 {
                     LoadRemote(response);
+
+                    // The client only learns of the new unlocks when it's sent them, the store shows bought ones as owned that way
+                    SendFullUnlocks();
                 }
             });
         }
