@@ -819,6 +819,12 @@ public class EntityManager
     {
         WireIds.ResolveGssRoute(client.AssignedShard.Settings.GssProtocolVersion, typecode, out var ns, out var ordinal);
 
+        // The scope out answers it, a keyframe would bring the view back
+        if (client.NetChannels[ChannelType.ReliableGss].IsScopingOut(entityId, typecode))
+        {
+            return;
+        }
+
         _shard.Entities.TryGetValue(entityId, out IEntity entity);
         if (entity == null)
         {
