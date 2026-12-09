@@ -70,6 +70,17 @@ internal sealed class UnreliableSender(ChannelType channel, int maxMessageSize)
     }
 
     /// <summary>
+    ///     Forgets the routed entries, their ref ids and assigns are about views the client drops
+    /// </summary>
+    public void DropRouted()
+    {
+        lock (_lock)
+        {
+            _pending.RemoveAll(pending => pending.Routed);
+        }
+    }
+
+    /// <summary>
     ///     Numbers and sends everything enqueued so far. Has to run on one thread only.
     /// </summary>
     public void Flush(Action<Memory<byte>> send)
