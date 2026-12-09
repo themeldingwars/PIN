@@ -56,8 +56,8 @@ public class Channel
     private readonly int _channelFramingSize;
     private readonly int _maxMessageSize;
     private readonly ReliableSender? _reliable;
+    private readonly UnreliableSender? _unreliable;
 
-    private int _sendSequenceNumber;
     private ushort _lastAck;
     private ushort _lastReceivedSequenceNumber;
     private ulong _receivedSequenceMask;
@@ -82,6 +82,7 @@ public class Channel
         _outgoingPackets = new ConcurrentQueue<Memory<byte>>();
         _incomingSplitMessagePackets = [];
         _reliable = isReliable ? new ReliableSender() : null;
+        _unreliable = isSequenced && !isReliable ? new UnreliableSender() : null;
     }
 
     public delegate void PacketAvailableDelegate(GamePacket packet);
@@ -111,7 +112,11 @@ public class Channel
         _incomingPackets.Enqueue(packet);
     }
 
-    public void Process(CancellationToken ct)
+    /// <summary>
+    ///     Sends what was queued since the last call: resends and new frames on reliable channels, the numbered frames
+    ///     on the unreliable one
+    /// </summary>
+    public void Flush()
     {
         while (_outgoingPackets.TryDequeue(out var qi))
         {
@@ -124,6 +129,11 @@ public class Channel
             return;
         }
 
+        _unreliable?.Flush(_client.Send);
+    }
+
+    public void Process(CancellationToken ct)
+    {
         while (_incomingPackets.TryDequeue(out var packet))
         {
             var sequenceNumber = (ushort)0;
@@ -300,6 +310,9 @@ public class Channel
     /// <returns>true if the operation succeeded, false in all other cases</returns>
     public bool SendGssScopeOut(ulong entityId, byte typecode)
     {
+        // Unreliable frames go out after the reliable ones, and the client brings back a view it scoped out when a
+        // message for it arrives
+        _client.NetChannels[ChannelType.UnreliableGss].DropQueued(entityId, typecode);
         _client.Views.Removed(entityId, typecode);
         Span<byte> prefix = stackalloc byte[_gssHeaderSize];
         WriteGssHeader(prefix, entityId, _gssMessageScopeOut, typecode);
@@ -739,7 +752,17 @@ public class Channel
         }
 
         _client.Views.Sent(entityId, typecode, Environment.TickCount64);
-        return Send(prefix, messageData);
+        return Send(prefix, messageData, ViewSync.WireId(entityId, typecode));
+    }
+
+    /// <summary>
+    ///     Forgets the unsent messages of a view, only the unreliable channel holds them back
+    /// </summary>
+    /// <param name="entityId">Id of the entity the view represents</param>
+    /// <param name="typecode">Typecode of the view</param>
+    public void DropQueued(ulong entityId, byte typecode)
+    {
+        _unreliable?.Drop(ViewSync.WireId(entityId, typecode));
     }
 
     /// <summary>
@@ -748,8 +771,9 @@ public class Channel
     /// </summary>
     /// <param name="prefix">Message header and any inline fields, written before the message body</param>
     /// <param name="messageData">Serialized message body</param>
+    /// <param name="wireId">For GSS messages, the entity id with the typecode in its low byte</param>
     /// <returns>true if the operation succeeded, false in all other cases</returns>
-    private bool Send(ReadOnlySpan<byte> prefix, ReadOnlySpan<byte> messageData)
+    private bool Send(ReadOnlySpan<byte> prefix, ReadOnlySpan<byte> messageData, ulong wireId = 0)
     {
         // TODO: Send UGSS messages that are split over RGSS
         var totalSize = prefix.Length + messageData.Length;
@@ -760,7 +784,7 @@ public class Channel
             prefix.CopyTo(destination);
             messageData.CopyTo(destination[prefix.Length..]);
             WriteFraming(buffer, (ushort)buffer.Length, false);
-            Enqueue([buffer]);
+            Enqueue([buffer], wireId);
             return true;
         }
 
@@ -784,33 +808,17 @@ public class Channel
             fragments.Add(buffer);
         }
 
-        Enqueue(fragments.ToArray());
+        Enqueue(fragments.ToArray(), wireId);
         return true;
     }
 
     private void WriteFraming(byte[] buffer, ushort packetLength, bool isSplit)
     {
-        var destination = buffer.AsSpan();
-
-        // Reliable frames get their sequence number when they go out, see ReliableSender
-        if (IsSequenced && _reliable == null)
-        {
-            unchecked
-            {
-                var sequenceNumber = (ushort)Interlocked.Increment(ref _sendSequenceNumber);
-                if (IsReliable && _logger.IsEnabled(LogEventLevel.Verbose))
-                {
-                    _logger.Verbose("<- {Channel} SeqNum = {SeqNum}", Type, sequenceNumber);
-                }
-
-                BinaryPrimitives.WriteUInt16BigEndian(destination[_channelHeaderSize..], sequenceNumber);
-            }
-        }
-
-        new GamePacketHeader(Type, 0, isSplit, packetLength).Write(destination);
+        // Sequenced frames get their sequence number when they go out, see ReliableSender and UnreliableSender
+        new GamePacketHeader(Type, 0, isSplit, packetLength).Write(buffer);
     }
 
-    private void Enqueue(byte[][] frames)
+    private void Enqueue(byte[][] frames, ulong wireId)
     {
         if (_reliable != null)
         {
@@ -818,16 +826,15 @@ public class Channel
             return;
         }
 
+        if (_unreliable != null)
+        {
+            _unreliable.Enqueue(wireId, frames);
+            return;
+        }
+
         foreach (var frame in frames)
         {
-            if (IsGSS)
-            {
-                _client.SequencedMessages.Enqueue(frame);
-            }
-            else
-            {
-                _outgoingPackets.Enqueue(frame);
-            }
+            _outgoingPackets.Enqueue(frame);
         }
     }
 
