@@ -177,35 +177,19 @@ public class EntityManager
             deployableEntity.SetLevel(owner.EffectiveLevel, 0);
         }
 
-        // Determine faction
-        byte factionId = 1;
-        if (useOwnerFaction)
+        // The replays show the owner's faction also on deployables whose default is 0, e.g. the Icarus Glider Pad
+        var factionId = deployableInfo.DefaultFaction;
+        if (useOwnerFaction && owner != null)
         {
-            if (owner == null)
-            {
-                _logger.Warning("Cant use owner faction when owner is not provided!");
-            }
-            else
-            {
-                factionId = owner.HostilityInfo.FactionId;
-            }
+            factionId = owner.HostilityInfo.FactionId;
         }
         else if (overrideFactionId != 0)
         {
             factionId = overrideFactionId;
         }
-        else if (deployableInfo.DefaultFaction != 0)
-        {
-            factionId = deployableInfo.DefaultFaction;
-        }
-        else
-        {
-            _logger.Warning("Default faction of deployable is 0, what do?");
-        }
 
-        // Set faction
         var hostilityInfo = deployableEntity.HostilityInfo;
-        hostilityInfo.FactionId = deployableInfo.DefaultFaction;
+        hostilityInfo.FactionId = factionId;
         deployableEntity.SetHostilityInfo(hostilityInfo);
 
         if (deployableInfo.InteractionType != 0)

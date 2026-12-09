@@ -23,7 +23,14 @@ public class DeployableCalldownCommand : Command, ICommand
             var typeId = Params.DeployableType;
             var position = request.Position;
             var orientation = request.Rotation;
-            entityMan.SpawnDeployable(typeId, position, orientation, caller as CharacterEntity, abilitySrcId: context.SourceAbilityId);
+            entityMan.SpawnDeployable(
+                typeId,
+                position,
+                orientation,
+                caller as CharacterEntity,
+                useOwnerFaction: Params.UseOwnerFaction != 0,
+                overrideFactionId: Params.OverrideFactionId,
+                abilitySrcId: context.SourceAbilityId);
 
             result.SetPass();
             return;
