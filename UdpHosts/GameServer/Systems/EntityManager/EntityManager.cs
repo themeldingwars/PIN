@@ -1892,7 +1892,7 @@ public class EntityManager
             bool haveObserver = observer != null;
             if (haveObserver)
             {
-                player.NetChannels[ChannelType.UnreliableGss].SendViewScopeOut(observer, entity.EntityId);
+                player.NetChannels[ChannelType.ReliableGss].SendViewScopeOut(observer, entity.EntityId);
             }
         }
         else if (entity is TurretEntity turret)
