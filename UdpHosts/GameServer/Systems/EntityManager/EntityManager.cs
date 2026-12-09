@@ -46,16 +46,19 @@ public class EntityManager
     private readonly int _scopeInsPerInterval = 5;
     private readonly ulong _scopeCheckIntervalMs = 1000;
     private readonly ulong _lifetimeCheckIntervalMs = 1000;
+    private readonly ulong _viewChecksumIntervalMs = 250;
     private readonly ConcurrentDictionary<ulong, HashSet<INetworkPlayer>> _scopedPlayersByEntity = new();
     private readonly ConcurrentQueue<ScopeInRequest> _queuedScopeIn = new();
     private readonly Dictionary<INetworkPlayer, int> _scopeInsThisInterval = new();
     private readonly ConcurrentDictionary<ulong, Lifetime> _lifetimeByEntity = new();
     private readonly Dictionary<string, DeployableEntity> _contentDeployables = new();
+    private readonly Dictionary<IAeroViewInterface, uint> _viewChecksums = new(ReferenceEqualityComparer.Instance);
     private uint _counter;
     private ulong _lastUpdateFlush;
     private ulong _lastScopeIn;
     private ulong _lastScopeCheck;
     private ulong _lastLifetimeCheck;
+    private ulong _lastViewChecksums;
     private bool _hasSpawnedZoneEntities;
 
     public EntityManager(Shard shard)
@@ -687,6 +690,12 @@ public class EntityManager
             }
         }
 
+        if (currentTime > _lastViewChecksums + _viewChecksumIntervalMs)
+        {
+            _lastViewChecksums = currentTime;
+            SendViewChecksums();
+        }
+
         // Check if any entities have ran out lifetime
         if (currentTime > _lastLifetimeCheck + _lifetimeCheckIntervalMs)
         {
@@ -806,7 +815,7 @@ public class EntityManager
         Remove(gunner.EntityId);
     }
 
-    public void KeyframeRequest(INetworkClient client, IPlayer player, ulong entityId, byte typecode, uint clientChecksum)
+    public void KeyframeRequest(INetworkClient client, IPlayer player, ulong entityId, byte typecode, uint clientChecksum, ushort clientRefId)
     {
         WireIds.ResolveGssRoute(client.AssignedShard.Settings.GssProtocolVersion, typecode, out var ns, out var ordinal);
 
@@ -916,9 +925,9 @@ public class EntityManager
                         if (character.Character_ObserverView != null)
                         {
                             uint ourChecksum = character.Character_ObserverView.SerializeToChecksum();
-                            if (clientChecksum == ourChecksum)
+                            if (clientChecksum == ourChecksum && client.Views.TryGetRefId(entity.EntityId, typecode, out _))
                             {
-                                client.NetChannels[ChannelType.ReliableGss].SendChecksum(entity.EntityId, typecode, clientChecksum);
+                                SendViewChecksum(client, entity.EntityId, typecode, clientChecksum, clientRefId);
                             }
                             else
                             {
@@ -931,9 +940,9 @@ public class EntityManager
                         if (character.Character_EquipmentView != null)
                         {
                             uint ourChecksum = character.Character_EquipmentView.SerializeToChecksum();
-                            if (clientChecksum == ourChecksum)
+                            if (clientChecksum == ourChecksum && client.Views.TryGetRefId(entity.EntityId, typecode, out _))
                             {
-                                client.NetChannels[ChannelType.ReliableGss].SendChecksum(entity.EntityId, typecode, clientChecksum);
+                                SendViewChecksum(client, entity.EntityId, typecode, clientChecksum, clientRefId);
                             }
                             else
                             {
@@ -946,9 +955,9 @@ public class EntityManager
                         if (character.Character_CombatView != null)
                         {
                             uint ourChecksum = character.Character_CombatView.SerializeToChecksum();
-                            if (clientChecksum == ourChecksum)
+                            if (clientChecksum == ourChecksum && client.Views.TryGetRefId(entity.EntityId, typecode, out _))
                             {
-                                client.NetChannels[ChannelType.ReliableGss].SendChecksum(entity.EntityId, typecode, clientChecksum);
+                                SendViewChecksum(client, entity.EntityId, typecode, clientChecksum, clientRefId);
                             }
                             else
                             {
@@ -961,9 +970,9 @@ public class EntityManager
                         if (character.Character_MovementView != null)
                         {
                             uint ourChecksum = character.Character_MovementView.SerializeToChecksum();
-                            if (clientChecksum == ourChecksum)
+                            if (clientChecksum == ourChecksum && client.Views.TryGetRefId(entity.EntityId, typecode, out _))
                             {
-                                client.NetChannels[ChannelType.ReliableGss].SendChecksum(entity.EntityId, typecode, clientChecksum);
+                                SendViewChecksum(client, entity.EntityId, typecode, clientChecksum, clientRefId);
                             }
                             else
                             {
@@ -976,9 +985,9 @@ public class EntityManager
                         if (character.Character_TinyObjectView != null)
                         {
                             uint ourChecksum = character.Character_TinyObjectView.SerializeToChecksum();
-                            if (clientChecksum == ourChecksum)
+                            if (clientChecksum == ourChecksum && client.Views.TryGetRefId(entity.EntityId, typecode, out _))
                             {
-                                client.NetChannels[ChannelType.ReliableGss].SendChecksum(entity.EntityId, typecode, clientChecksum);
+                                SendViewChecksum(client, entity.EntityId, typecode, clientChecksum, clientRefId);
                             }
                             else
                             {
@@ -1007,9 +1016,9 @@ public class EntityManager
                         if (melding.Melding_ObserverView != null)
                         {
                             uint ourChecksum = melding.Melding_ObserverView.SerializeToChecksum();
-                            if (clientChecksum == ourChecksum)
+                            if (clientChecksum == ourChecksum && client.Views.TryGetRefId(entity.EntityId, typecode, out _))
                             {
-                                client.NetChannels[ChannelType.ReliableGss].SendChecksum(entity.EntityId, typecode, clientChecksum);
+                                SendViewChecksum(client, entity.EntityId, typecode, clientChecksum, clientRefId);
                             }
                             else
                             {
@@ -1038,9 +1047,9 @@ public class EntityManager
                         if (meldingBubble.MeldingBubble_ObserverView != null)
                         {
                             uint ourChecksum = meldingBubble.MeldingBubble_ObserverView.SerializeToChecksum();
-                            if (clientChecksum == ourChecksum)
+                            if (clientChecksum == ourChecksum && client.Views.TryGetRefId(entity.EntityId, typecode, out _))
                             {
-                                client.NetChannels[ChannelType.ReliableGss].SendChecksum(entity.EntityId, typecode, clientChecksum);
+                                SendViewChecksum(client, entity.EntityId, typecode, clientChecksum, clientRefId);
                             }
                             else
                             {
@@ -1069,9 +1078,9 @@ public class EntityManager
                         if (areaVisualData.AreaVisualData_ObserverView != null)
                         {
                             uint ourChecksum = areaVisualData.AreaVisualData_ObserverView.SerializeToChecksum();
-                            if (clientChecksum == ourChecksum)
+                            if (clientChecksum == ourChecksum && client.Views.TryGetRefId(entity.EntityId, typecode, out _))
                             {
-                                client.NetChannels[ChannelType.ReliableGss].SendChecksum(entity.EntityId, typecode, clientChecksum);
+                                SendViewChecksum(client, entity.EntityId, typecode, clientChecksum, clientRefId);
                             }
                             else
                             {
@@ -1084,9 +1093,9 @@ public class EntityManager
                         if (areaVisualData.AreaVisualData_ParticleEffectsView != null)
                         {
                             uint ourChecksum = areaVisualData.AreaVisualData_ParticleEffectsView.SerializeToChecksum();
-                            if (clientChecksum == ourChecksum)
+                            if (clientChecksum == ourChecksum && client.Views.TryGetRefId(entity.EntityId, typecode, out _))
                             {
-                                client.NetChannels[ChannelType.ReliableGss].SendChecksum(entity.EntityId, typecode, clientChecksum);
+                                SendViewChecksum(client, entity.EntityId, typecode, clientChecksum, clientRefId);
                             }
                             else
                             {
@@ -1099,9 +1108,9 @@ public class EntityManager
                         if (areaVisualData.AreaVisualData_MapMarkerView != null)
                         {
                             uint ourChecksum = areaVisualData.AreaVisualData_MapMarkerView.SerializeToChecksum();
-                            if (clientChecksum == ourChecksum)
+                            if (clientChecksum == ourChecksum && client.Views.TryGetRefId(entity.EntityId, typecode, out _))
                             {
-                                client.NetChannels[ChannelType.ReliableGss].SendChecksum(entity.EntityId, typecode, clientChecksum);
+                                SendViewChecksum(client, entity.EntityId, typecode, clientChecksum, clientRefId);
                             }
                             else
                             {
@@ -1114,9 +1123,9 @@ public class EntityManager
                         if (areaVisualData.AreaVisualData_TinyObjectView != null)
                         {
                             uint ourChecksum = areaVisualData.AreaVisualData_TinyObjectView.SerializeToChecksum();
-                            if (clientChecksum == ourChecksum)
+                            if (clientChecksum == ourChecksum && client.Views.TryGetRefId(entity.EntityId, typecode, out _))
                             {
-                                client.NetChannels[ChannelType.ReliableGss].SendChecksum(entity.EntityId, typecode, clientChecksum);
+                                SendViewChecksum(client, entity.EntityId, typecode, clientChecksum, clientRefId);
                             }
                             else
                             {
@@ -1129,9 +1138,9 @@ public class EntityManager
                         if (areaVisualData.AreaVisualData_LootObjectView != null)
                         {
                             uint ourChecksum = areaVisualData.AreaVisualData_LootObjectView.SerializeToChecksum();
-                            if (clientChecksum == ourChecksum)
+                            if (clientChecksum == ourChecksum && client.Views.TryGetRefId(entity.EntityId, typecode, out _))
                             {
-                                client.NetChannels[ChannelType.ReliableGss].SendChecksum(entity.EntityId, typecode, clientChecksum);
+                                SendViewChecksum(client, entity.EntityId, typecode, clientChecksum, clientRefId);
                             }
                             else
                             {
@@ -1144,9 +1153,9 @@ public class EntityManager
                         if (areaVisualData.AreaVisualData_ForceShieldView != null)
                         {
                             uint ourChecksum = areaVisualData.AreaVisualData_ForceShieldView.SerializeToChecksum();
-                            if (clientChecksum == ourChecksum)
+                            if (clientChecksum == ourChecksum && client.Views.TryGetRefId(entity.EntityId, typecode, out _))
                             {
-                                client.NetChannels[ChannelType.ReliableGss].SendChecksum(entity.EntityId, typecode, clientChecksum);
+                                SendViewChecksum(client, entity.EntityId, typecode, clientChecksum, clientRefId);
                             }
                             else
                             {
@@ -1206,9 +1215,9 @@ public class EntityManager
                         if (vehicle.Vehicle_ObserverView != null)
                         {
                             uint ourChecksum = vehicle.Vehicle_ObserverView.SerializeToChecksum();
-                            if (clientChecksum == ourChecksum)
+                            if (clientChecksum == ourChecksum && client.Views.TryGetRefId(entity.EntityId, typecode, out _))
                             {
-                                client.NetChannels[ChannelType.ReliableGss].SendChecksum(entity.EntityId, typecode, clientChecksum);
+                                SendViewChecksum(client, entity.EntityId, typecode, clientChecksum, clientRefId);
                             }
                             else
                             {
@@ -1221,9 +1230,9 @@ public class EntityManager
                         if (vehicle.Vehicle_CombatView != null)
                         {
                             uint ourChecksum = vehicle.Vehicle_CombatView.SerializeToChecksum();
-                            if (clientChecksum == ourChecksum)
+                            if (clientChecksum == ourChecksum && client.Views.TryGetRefId(entity.EntityId, typecode, out _))
                             {
-                                client.NetChannels[ChannelType.ReliableGss].SendChecksum(entity.EntityId, typecode, clientChecksum);
+                                SendViewChecksum(client, entity.EntityId, typecode, clientChecksum, clientRefId);
                             }
                             else
                             {
@@ -1236,9 +1245,9 @@ public class EntityManager
                         if (vehicle.Vehicle_MovementView != null)
                         {
                             uint ourChecksum = vehicle.Vehicle_MovementView.SerializeToChecksum();
-                            if (clientChecksum == ourChecksum)
+                            if (clientChecksum == ourChecksum && client.Views.TryGetRefId(entity.EntityId, typecode, out _))
                             {
-                                client.NetChannels[ChannelType.ReliableGss].SendChecksum(entity.EntityId, typecode, clientChecksum);
+                                SendViewChecksum(client, entity.EntityId, typecode, clientChecksum, clientRefId);
                             }
                             else
                             {
@@ -1268,9 +1277,9 @@ public class EntityManager
                         if (deployable.Deployable_ObserverView != null)
                         {
                             uint ourChecksum = deployable.Deployable_ObserverView.SerializeToChecksum();
-                            if (clientChecksum == ourChecksum)
+                            if (clientChecksum == ourChecksum && client.Views.TryGetRefId(entity.EntityId, typecode, out _))
                             {
-                                client.NetChannels[ChannelType.ReliableGss].SendChecksum(entity.EntityId, typecode, clientChecksum);
+                                SendViewChecksum(client, entity.EntityId, typecode, clientChecksum, clientRefId);
                             }
                             else
                             {
@@ -1315,9 +1324,9 @@ public class EntityManager
                         if (turret.Turret_ObserverView != null)
                         {
                             uint ourChecksum = turret.Turret_ObserverView.SerializeToChecksum();
-                            if (clientChecksum == ourChecksum)
+                            if (clientChecksum == ourChecksum && client.Views.TryGetRefId(entity.EntityId, typecode, out _))
                             {
-                                client.NetChannels[ChannelType.ReliableGss].SendChecksum(entity.EntityId, typecode, clientChecksum);
+                                SendViewChecksum(client, entity.EntityId, typecode, clientChecksum, clientRefId);
                             }
                             else
                             {
@@ -1346,9 +1355,9 @@ public class EntityManager
                         if (outpost.Outpost_ObserverView != null)
                         {
                             uint ourChecksum = outpost.Outpost_ObserverView.SerializeToChecksum();
-                            if (clientChecksum == ourChecksum)
+                            if (clientChecksum == ourChecksum && client.Views.TryGetRefId(entity.EntityId, typecode, out _))
                             {
-                                client.NetChannels[ChannelType.ReliableGss].SendChecksum(entity.EntityId, typecode, clientChecksum);
+                                SendViewChecksum(client, entity.EntityId, typecode, clientChecksum, clientRefId);
                             }
                             else
                             {
@@ -1377,9 +1386,9 @@ public class EntityManager
                         if (thumper.ResourceNode_ObserverView != null)
                         {
                             uint ourChecksum = thumper.ResourceNode_ObserverView.SerializeToChecksum();
-                            if (clientChecksum == ourChecksum)
+                            if (clientChecksum == ourChecksum && client.Views.TryGetRefId(entity.EntityId, typecode, out _))
                             {
-                                client.NetChannels[ChannelType.ReliableGss].SendChecksum(entity.EntityId, typecode, clientChecksum);
+                                SendViewChecksum(client, entity.EntityId, typecode, clientChecksum, clientRefId);
                             }
                             else
                             {
@@ -1408,9 +1417,9 @@ public class EntityManager
                         if (carryable.CarryableObject_ObserverView != null)
                         {
                             uint ourChecksum = carryable.CarryableObject_ObserverView.SerializeToChecksum();
-                            if (clientChecksum == ourChecksum)
+                            if (clientChecksum == ourChecksum && client.Views.TryGetRefId(entity.EntityId, typecode, out _))
                             {
-                                client.NetChannels[ChannelType.ReliableGss].SendChecksum(entity.EntityId, typecode, clientChecksum);
+                                SendViewChecksum(client, entity.EntityId, typecode, clientChecksum, clientRefId);
                             }
                             else
                             {
@@ -1435,6 +1444,56 @@ public class EntityManager
     public void QueueScopeIn(INetworkPlayer player, IEntity entity)
     {
         _queuedScopeIn.Enqueue(new ScopeInRequest { Player = player, Entity = entity });
+    }
+
+    // The client takes a checksum without a ref id as a mismatch and keeps asking, live sent both unreliable.
+    // Views the server doesn't track get a keyframe instead, so the checksum pass picks them up again.
+    private static void SendViewChecksum(INetworkClient client, ulong entityId, byte typecode, uint checksum, ushort clientRefId)
+    {
+        var channel = client.NetChannels[ChannelType.UnreliableGss];
+        if (client.Views.TryGetRefId(entityId, typecode, out var refId) && clientRefId != refId)
+        {
+            channel.SendGssRefIdAssign(entityId, typecode, refId);
+        }
+
+        channel.SendChecksum(entityId, typecode, checksum);
+    }
+
+    private void SendViewChecksums()
+    {
+        var now = Environment.TickCount64;
+        _viewChecksums.Clear();
+        foreach (var client in _shard.Clients.Values)
+        {
+            if (!client.CanReceiveGSS)
+            {
+                continue;
+            }
+
+            foreach (var view in client.Views.Silent(now))
+            {
+                // The client still has the view, e.g. after a keyframe request for an entity out of its scope
+                if (!_scopedPlayersByEntity.TryGetValue(view.EntityId, out var players) || !players.Contains(client))
+                {
+                    client.NetChannels[ChannelType.ReliableGss].SendScopeOut(view.EntityId, view.Typecode);
+                    continue;
+                }
+
+                // The update goes out with the next flush, a checksum of it now would arrive first
+                if (view.View.GetPackedChangesSize() > 0)
+                {
+                    continue;
+                }
+
+                if (!_viewChecksums.TryGetValue(view.View, out var checksum))
+                {
+                    checksum = view.View.SerializeToChecksum();
+                    _viewChecksums[view.View] = checksum;
+                }
+
+                client.NetChannels[ChannelType.UnreliableGss].SendChecksum(view.EntityId, view.Typecode, checksum);
+            }
+        }
     }
 
     public void ScopeIn(INetworkPlayer player, IEntity entity)
@@ -1833,7 +1892,7 @@ public class EntityManager
             bool haveObserver = observer != null;
             if (haveObserver)
             {
-                player.NetChannels[ChannelType.UnreliableGss].SendViewScopeOut(observer, entity.EntityId);
+                player.NetChannels[ChannelType.ReliableGss].SendViewScopeOut(observer, entity.EntityId);
             }
         }
         else if (entity is TurretEntity turret)
