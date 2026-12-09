@@ -779,6 +779,14 @@ public class Channel
     }
 
     /// <summary>
+    ///     Forgets the queued messages addressed by ref id, see <see cref="ViewSync.Clear" />
+    /// </summary>
+    public void DropRouted()
+    {
+        _unreliable?.DropRouted();
+    }
+
+    /// <summary>
     ///     Sends the reliable frames held back until the unreliable ones of the tick were out, see
     ///     <see cref="SendGssScopeOut" />
     /// </summary>
