@@ -32,6 +32,7 @@ internal sealed class ReliableSender
     private readonly List<InFlight> _inFlight = [];
 
     private ushort _nextSequence = 1;
+    private ushort _cumulativeAck;
     private DateTime? _windowFullSince;
 
     /// <summary>Frames waiting for room in the window.</summary>
@@ -42,6 +43,10 @@ internal sealed class ReliableSender
     public TimeSpan ResendTimeout { get; private set; } = InitialResendTimeout;
 
     public long Resent { get; private set; }
+
+    // The client drops frames a window or more past the one it waits for, even when selective acks emptied the
+    // frames in flight
+    private bool HasRoom => _inFlight.Count < Window && (ushort)(_nextSequence - _cumulativeAck - 1) < Window;
 
     /// <summary>
     ///     Takes the frames of one message. The sequence number gets written when a frame goes out, so the fragments
@@ -87,7 +92,7 @@ internal sealed class ReliableSender
             }
         }
 
-        while (_waiting.Count > 0 && _inFlight.Count < Window)
+        while (_waiting.Count > 0 && HasRoom)
         {
             var frame = _waiting.Dequeue();
             var sequence = _nextSequence++;
@@ -96,7 +101,7 @@ internal sealed class ReliableSender
             send(frame);
         }
 
-        if (_inFlight.Count < Window)
+        if (HasRoom)
         {
             _windowFullSince = null;
             return null;
@@ -121,6 +126,11 @@ internal sealed class ReliableSender
         if (unchecked((short)(cumulative - lastSent)) > 0)
         {
             return acked;
+        }
+
+        if (unchecked((short)(cumulative - _cumulativeAck)) > 0)
+        {
+            _cumulativeAck = cumulative;
         }
 
         for (var i = _inFlight.Count - 1; i >= 0; i--)
