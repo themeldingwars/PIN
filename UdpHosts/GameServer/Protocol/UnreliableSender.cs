@@ -70,13 +70,13 @@ internal sealed class UnreliableSender(ChannelType channel, int maxMessageSize)
     }
 
     /// <summary>
-    ///     Forgets the routed entries, their ref ids and assigns are about views the client drops
+    ///     Forgets the messages of entities, the client drops its views and controllers when it leaves the zone
     /// </summary>
-    public void DropRouted()
+    public void DropViews()
     {
         lock (_lock)
         {
-            _pending.RemoveAll(pending => pending.Routed);
+            _pending.RemoveAll(pending => (pending.WireId & 0xFFFFFFFFFFFFFF00ul) != 0);
         }
     }
 

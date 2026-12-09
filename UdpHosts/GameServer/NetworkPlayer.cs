@@ -364,6 +364,6 @@ public class NetworkPlayer : NetworkClient, INetworkPlayer
         AssignedShard.EntityMan.OnPlayerLeft(this);
         AssignedShard.EntityMan.Remove(CharacterEntity);
         Views.Clear();
-        NetChannels[ChannelType.UnreliableGss].DropRouted();
+        NetChannels[ChannelType.UnreliableGss].DropViews();
     }
 }

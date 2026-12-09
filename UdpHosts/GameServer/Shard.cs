@@ -300,7 +300,7 @@ public class Shard : IShard
 
             Clients.Remove(player.SocketId);
             player.Views.Clear();
-            player.NetChannels[ChannelType.UnreliableGss].DropRouted();
+            player.NetChannels[ChannelType.UnreliableGss].DropViews();
             EntityMan.OnPlayerLeft(player);
             Admin.ClearPlayer(player);
             return true;
