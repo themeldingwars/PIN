@@ -45,6 +45,11 @@ public class Channel
     private const byte _gssMessageRefIdAssign = 9;
     private const int _refIdSize = 2;
 
+    // An entry of a routed multiple message: its size (1 byte below 32, 2 bytes up to 8191), the view's ref id or
+    // 0xFFFF followed by the entity id, the message id and the message
+    private const int _maxRoutedEntrySize = 0x1FFF;
+    private const int _routedEntityIdSize = 8;
+
     private static readonly byte[] _xorByte = [0xFF, 0xAA, 0xCC];
 
     private readonly ILogger _logger;
@@ -82,7 +87,7 @@ public class Channel
         _outgoingPackets = new ConcurrentQueue<Memory<byte>>();
         _incomingSplitMessagePackets = [];
         _reliable = isReliable ? new ReliableSender() : null;
-        _unreliable = isSequenced && !isReliable ? new UnreliableSender() : null;
+        _unreliable = isSequenced && !isReliable ? new UnreliableSender(channelType, _maxMessageSize) : null;
     }
 
     public delegate void PacketAvailableDelegate(GamePacket packet);
@@ -752,7 +757,13 @@ public class Channel
         }
 
         _client.Views.Sent(entityId, typecode, Environment.TickCount64);
-        return Send(prefix, messageData, ViewSync.WireId(entityId, typecode));
+        var wireId = ViewSync.WireId(entityId, typecode);
+        if (_unreliable != null && TrySendRouted(prefix, messageData, entityId, typecode, messageId))
+        {
+            return true;
+        }
+
+        return Send(prefix, messageData, wireId);
     }
 
     /// <summary>
@@ -763,6 +774,58 @@ public class Channel
     public void DropQueued(ulong entityId, byte typecode)
     {
         _unreliable?.Drop(ViewSync.WireId(entityId, typecode));
+    }
+
+    /// <summary>
+    ///     Queue a message as an entry of a routed multiple message, the way live sent the unreliable messages of views:
+    ///     addressed by the view's ref id, and the ref id assigns by entity id. Controllers and anything else without a
+    ///     ref id go out on their own.
+    /// </summary>
+    /// <returns>true if the message was queued, false if it has to be sent on its own</returns>
+    private bool TrySendRouted(ReadOnlySpan<byte> prefix, ReadOnlySpan<byte> messageData, ulong entityId, byte typecode, byte messageId)
+    {
+        var byEntity = messageId == _gssMessageRefIdAssign;
+        var refId = ViewSync.NoRefId;
+        if (!byEntity && !_client.Views.TryGetRefId(entityId, typecode, out refId))
+        {
+            return false;
+        }
+
+        var inlineFields = prefix[_gssHeaderSize..];
+        var bodySize = _refIdSize + (byEntity ? _routedEntityIdSize : 0) + _messageIdSize + inlineFields.Length + messageData.Length;
+        var sizeSize = bodySize < 0x20 ? 1 : 2;
+        if (bodySize > _maxRoutedEntrySize || UnreliableSender.RoutedHeaderSize + sizeSize + bodySize > _maxMessageSize)
+        {
+            return false;
+        }
+
+        var entry = new byte[sizeSize + bodySize];
+        if (sizeSize == 1)
+        {
+            entry[0] = (byte)bodySize;
+        }
+        else
+        {
+            entry[0] = (byte)(0x80 | (bodySize >> 8));
+            entry[1] = (byte)bodySize;
+        }
+
+        var body = entry.AsSpan(sizeSize);
+        BinaryPrimitives.WriteUInt16LittleEndian(body, refId);
+        body = body[_refIdSize..];
+        if (byEntity)
+        {
+            // The entity id with the typecode in its low byte, as in the GSS header
+            prefix[.._routedEntityIdSize].CopyTo(body);
+            body = body[_routedEntityIdSize..];
+        }
+
+        body[0] = messageId;
+        inlineFields.CopyTo(body[_messageIdSize..]);
+        messageData.CopyTo(body[(_messageIdSize + inlineFields.Length)..]);
+
+        _unreliable!.EnqueueRouted(ViewSync.WireId(entityId, typecode), entry);
+        return true;
     }
 
     /// <summary>
