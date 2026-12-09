@@ -995,23 +995,28 @@
     },
     {
         "id": 1218625,
-        "comment": " through logic 1218639 -  through logic 1218644 - Triggered by Ability 39407 - Quick Deploy Forcefield Impact\u0000 "
+        "comment": " through logic 1218639 -  through logic 1218644 - Triggered by Ability 39407 - Quick Deploy Forcefield Impact\u0000 | Energy Shield Element Type 0, every 1962 module has it, the 1962 replays show deployable 3156 with AbilitySrcId 39406 and 41639",
+        "deployable_type_id": 3156
     },
     {
         "id": 1218627,
-        "comment": " through logic 1218638 -  through logic 1218644 - Triggered by Ability 39407 - Quick Deploy Forcefield Impact\u0000 "
+        "comment": " through logic 1218638 -  through logic 1218644 - Triggered by Ability 39407 - Quick Deploy Forcefield Impact\u0000 | Energy Shield Element Type 1, guess by id order between types 0 and 4, no 1962 module sets the type above 0",
+        "deployable_type_id": 3735
     },
     {
         "id": 1218629,
-        "comment": " through logic 1218637 -  through logic 1218644 - Triggered by Ability 39407 - Quick Deploy Forcefield Impact\u0000 "
+        "comment": " through logic 1218637 -  through logic 1218644 - Triggered by Ability 39407 - Quick Deploy Forcefield Impact\u0000 | Energy Shield Element Type 2, guess by id order between types 0 and 4, no 1962 module sets the type above 0",
+        "deployable_type_id": 3736
     },
     {
         "id": 1218631,
-        "comment": " through logic 1218636 -  through logic 1218644 - Triggered by Ability 39407 - Quick Deploy Forcefield Impact\u0000 "
+        "comment": " through logic 1218636 -  through logic 1218644 - Triggered by Ability 39407 - Quick Deploy Forcefield Impact\u0000 | Energy Shield Element Type 3, guess by id order between types 0 and 4, no 1962 module sets the type above 0",
+        "deployable_type_id": 3737
     },
     {
         "id": 1218633,
-        "comment": " through logic 1218635 -  through logic 1218644 - Triggered by Ability 39407 - Quick Deploy Forcefield Impact\u0000 "
+        "comment": " through logic 1218635 -  through logic 1218644 - Triggered by Ability 39407 - Quick Deploy Forcefield Impact\u0000 | Energy Shield Element Type 4, the PTS 1298 replays show deployable 3738 with AbilitySrcId 39406 and effect 12492, which the spawn ability applies for type 4",
+        "deployable_type_id": 3738
     },
     {
         "id": 1228705,
@@ -1464,7 +1469,8 @@
     },
     {
         "id": 1630422,
-        "comment": "Triggered by Ability 42026 "
+        "comment": "Triggered by Ability 42026 | Guess: the newest Energy Shield deployable, ability 42017 never shows up in the replays",
+        "deployable_type_id": 4374
     },
     {
         "id": 1634363,
