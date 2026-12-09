@@ -301,6 +301,7 @@ public class Shard : IShard
             }
 
             Clients.Remove(player.SocketId);
+            player.Views.Clear();
             EntityMan.OnPlayerLeft(player);
             Admin.ClearPlayer(player);
             return true;
