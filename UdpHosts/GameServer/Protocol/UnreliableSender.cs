@@ -70,13 +70,15 @@ internal sealed class UnreliableSender(ChannelType channel, int maxMessageSize)
     }
 
     /// <summary>
-    ///     Forgets the messages of entities, the client drops its views and controllers when it leaves the zone
+    ///     Forgets the messages of entities, the client drops its views and controllers when it leaves the zone. Those
+    ///     for the instance, e.g. chat, still go out.
     /// </summary>
-    public void DropViews()
+    public void DropViews(ulong instanceId)
     {
+        const ulong entityMask = 0xFFFFFFFFFFFFFF00ul;
         lock (_lock)
         {
-            _pending.RemoveAll(pending => (pending.WireId & 0xFFFFFFFFFFFFFF00ul) != 0);
+            _pending.RemoveAll(pending => (pending.WireId & entityMask) is var entityId && entityId != 0 && entityId != (instanceId & entityMask));
         }
     }
 
