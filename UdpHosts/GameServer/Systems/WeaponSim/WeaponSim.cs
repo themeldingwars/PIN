@@ -222,6 +222,11 @@ public class WeaponSim
         return false;
     }
 
+    public void Forget(ulong entityId)
+    {
+        _weaponSimState.Remove(entityId);
+    }
+
     public void ResetAmmoState(CharacterEntity entity)
     {
         _weaponSimState.Remove(entity.EntityId);

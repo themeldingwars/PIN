@@ -152,7 +152,8 @@ public partial class PhysicsEngine
         _simThreadId = Environment.CurrentManagedThreadId;
         DrainPending();
 
-        TimeAccumulator += deltaTime;
+        // After a stall the time is dropped, a catch-up burst would drive NPCs with stale motor targets
+        TimeAccumulator = Math.Min(TimeAccumulator + deltaTime, TimeStepMs * 4);
         var tookTimestep = false;
 
         while (!ct.IsCancellationRequested && TimeAccumulator >= TimeStepMs)
@@ -780,8 +781,9 @@ public partial class PhysicsEngine
 
         var hitHandler = default(RayHitHandler);
         hitHandler.T = distance;
-        hitHandler.AvoidSourceBody = ignoreEntityId != 0;
-        hitHandler.SourceBody = _entityIdToBody.GetValueOrDefault(ignoreEntityId);
+
+        // Handle 0 is a real body, an entity without one must not hide it
+        hitHandler.AvoidSourceBody = ignoreEntityId != 0 && _entityIdToBody.TryGetValue(ignoreEntityId, out hitHandler.SourceBody);
         hitHandler.AvoidSecondBody = ignoreSecondEntityId != 0 && _entityIdToBody.ContainsKey(ignoreSecondEntityId);
         hitHandler.SecondBody = _entityIdToBody.GetValueOrDefault(ignoreSecondEntityId);
         hitHandler.IgnoreNpcs = ignoreNpcs;

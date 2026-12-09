@@ -774,6 +774,8 @@ public class EntityManager
             {
                 _shard.CharacterLifecycle.OnCharacterRemoved(characterEntity);
                 _shard.Duels.OnCharacterRemoved(characterEntity);
+                _shard.WeaponSim.Forget(characterEntity.EntityId);
+                _shard.AI.Forget(characterEntity.EntityId);
                 if (characterEntity.IsNpc)
                 {
                     _shard.Physics.UnregisterNpcEntity(characterEntity.EntityId);

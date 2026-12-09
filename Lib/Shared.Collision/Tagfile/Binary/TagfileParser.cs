@@ -123,18 +123,25 @@ public static class TagfileParser
     {
         byte input;
         bool hasMore;
-        uint result = 0;
+        ulong result = 0;
         byte index = 0;
         do
         {
+            // Ints can be 64-bit (e.g. hkpPropertyValue), they're read whole and truncated. More than 10 bytes is a
+            // corrupt file.
+            if (index == 10)
+            {
+                throw new InvalidDataException("Tagfile varint is longer than 10 bytes");
+            }
+
             input = reader.ReadByte();
             hasMore = (byte)(input >> 7) == 1;
-            result = ((input & 0x7Fu) << (7 * index)) | result;
+            result |= (input & 0x7Ful) << (7 * index);
             index++;
         }
         while (hasMore);
 
-        return (result >> 1, (byte)(result & 0x01) == 1);
+        return ((uint)(result >> 1), (result & 0x01) == 1);
     }
 
     private static string ParseString(BinaryReader reader, BinaryTagfile data)
@@ -371,7 +378,7 @@ public static class TagfileParser
         {
             if (isStruct)
             {
-                var classMeta = data.Metadata.Select(m => m.Value).Where(v => v.Name.Equals(member.ClassName)).First() ?? throw new InvalidDataException($"Could not get metadata for ${member.ClassName}");
+                var classMeta = data.Metadata.Select(m => m.Value).FirstOrDefault(v => v.Name.Equals(member.ClassName)) ?? throw new InvalidDataException($"Could not get metadata for {member.ClassName}");
 
                 if (arrayLength == 1 && classMeta.Members.Length == 1)
                 {
@@ -402,10 +409,9 @@ public static class TagfileParser
         }
         else if (isStruct)
         {
-            var classMeta = data.Metadata.Select(m => m.Value).Where(v => v.Name.Equals(member.ClassName)).First();
-            return classMeta == null
-                ? throw new InvalidDataException($"Could not get meta for ${member.ClassName}")
-                : ParseObject(reader, classMeta, data);
+            var classMeta = data.Metadata.Select(m => m.Value).FirstOrDefault(v => v.Name.Equals(member.ClassName))
+                            ?? throw new InvalidDataException($"Could not get meta for {member.ClassName}");
+            return ParseObject(reader, classMeta, data);
         }
         else
         {

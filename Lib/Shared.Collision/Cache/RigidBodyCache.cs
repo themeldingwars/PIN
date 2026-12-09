@@ -9,7 +9,8 @@ namespace Shared.Collision.Cache;
 
 public static class RigidBodyCache
 {
-    private const int _formatVersion = 1;
+    public const int FormatVersion = 2;
+
     private static readonly byte[] _magic = "PRBC"u8.ToArray();
     private static readonly ILogger _logger = Log.ForContext(typeof(RigidBodyCache));
 
@@ -28,7 +29,10 @@ public static class RigidBodyCache
         using var writer = new BinaryWriter(fs);
 
         writer.Write(_magic);
-        writer.Write(_formatVersion);
+        writer.Write(FormatVersion);
+
+        // Convex hulls are stored as SIMD bundles, so the cache only fits machines with the same vector width
+        writer.Write(Vector<float>.Count);
         writer.Write(statics.Length);
 
         for (int i = 0; i < statics.Length; i++)
@@ -76,9 +80,16 @@ public static class RigidBodyCache
             }
 
             var version = reader.ReadInt32();
-            if (version != _formatVersion)
+            if (version != FormatVersion)
             {
-                _logger.Information("RigidBodyCache: Version mismatch (expected {_formatVersion}, got {version}).", _formatVersion, version);
+                _logger.Information("RigidBodyCache: Version mismatch (expected {FormatVersion}, got {version}).", FormatVersion, version);
+                return false;
+            }
+
+            var lanes = reader.ReadInt32();
+            if (lanes != Vector<float>.Count)
+            {
+                _logger.Information("RigidBodyCache: Built for {Lanes} SIMD lanes, this machine has {MachineLanes}.", lanes, Vector<float>.Count);
                 return false;
             }
 
