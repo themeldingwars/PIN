@@ -790,6 +790,20 @@ public class Channel
         _unreliable?.DropRouted();
     }
 
+    /// <summary>
+    ///     Whether the view's scope out waits for the end of the network tick, see <see cref="SendGssScopeOut" />
+    /// </summary>
+    /// <param name="entityId">Id of the entity the view represents</param>
+    /// <param name="typecode">Typecode of the view</param>
+    public bool IsScopingOut(ulong entityId, byte typecode)
+    {
+        var wireId = ViewSync.WireId(entityId, typecode);
+        lock (_heldBackLock)
+        {
+            return _heldBack.Exists(heldBack => heldBack.WireId == wireId);
+        }
+    }
+
     private void CancelHeldBack(ulong wireId)
     {
         lock (_heldBackLock)
