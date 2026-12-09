@@ -26,6 +26,8 @@ internal sealed class UnreliableSender(ChannelType channel, int maxMessageSize)
     private readonly object _lock = new();
     private List<Pending> _pending = [];
     private List<Pending> _sending = [];
+    private readonly List<byte[]> _routed = [];
+    private readonly HashSet<ulong> _routedViews = [];
     private ushort _nextSequence = 1;
 
     /// <summary>
@@ -92,9 +94,14 @@ internal sealed class UnreliableSender(ChannelType channel, int maxMessageSize)
             (_pending, _sending) = (_sending, _pending);
         }
 
-        var routed = new List<byte[]>();
+        if (_sending.Count == 0)
+        {
+            return;
+        }
+
+        var routed = _routed;
         var routedSize = RoutedHeaderSize;
-        var routedViews = new HashSet<ulong>();
+        var routedViews = _routedViews;
         foreach (var pending in _sending)
         {
             if (!pending.Routed)
