@@ -56,7 +56,7 @@ public static class Matrix
         {
             byte typecode = (byte)(request.Entity & 0x00000000000000FFul);
             var entityId = request.Entity & 0xffffffffffffff00;
-            shard.EntityMan.KeyframeRequest(client, player, entityId, typecode, request.Checksum);
+            shard.EntityMan.KeyframeRequest(client, player, entityId, typecode, request.Checksum, request.RefID);
         }
     }
 
