@@ -59,13 +59,13 @@ internal sealed class UnreliableSender(ChannelType channel, int maxMessageSize)
     }
 
     /// <summary>
-    ///     Forgets what's queued for a view, see <see cref="Channel.SendGssScopeOut" />
+    ///     Whether anything for the view waits for the next flush
     /// </summary>
-    public void Drop(ulong wireId)
+    public bool HasQueued(ulong wireId)
     {
         lock (_lock)
         {
-            _pending.RemoveAll(pending => pending.WireId == wireId);
+            return _pending.Exists(pending => pending.WireId == wireId);
         }
     }
 
