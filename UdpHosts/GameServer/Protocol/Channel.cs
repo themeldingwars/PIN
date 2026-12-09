@@ -796,11 +796,11 @@ public class Channel
     }
 
     /// <summary>
-    ///     Forgets the queued messages addressed by ref id, see <see cref="ViewSync.Clear" />
+    ///     Forgets the queued messages of views and controllers, see <see cref="ViewSync.Clear" />
     /// </summary>
-    public void DropRouted()
+    public void DropViews()
     {
-        _unreliable?.DropRouted();
+        _unreliable?.DropViews();
     }
 
     /// <summary>
