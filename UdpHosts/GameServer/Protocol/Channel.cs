@@ -418,6 +418,10 @@ public class Channel
             return false;
         }
 
+        // The view scoped out and in again within the tick, the client takes a keyframe for a view it still has as a
+        // refresh. Its held back scope out would also wipe the ref id assigned below.
+        CancelHeldBack(ViewSync.WireId(entityId, wireTypecode));
+
         // Generate and send
         view.SerializeToMemory(out var packetMemory);
         if (!SendGssViewKeyframe(entityId, wireTypecode, packetMemory.Span))
@@ -784,6 +788,14 @@ public class Channel
     public void DropRouted()
     {
         _unreliable?.DropRouted();
+    }
+
+    private void CancelHeldBack(ulong wireId)
+    {
+        lock (_heldBackLock)
+        {
+            _heldBack.RemoveAll(heldBack => heldBack.WireId == wireId);
+        }
     }
 
     /// <summary>
