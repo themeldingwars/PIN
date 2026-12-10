@@ -142,7 +142,8 @@ public class ProjectileSim
 
     public void Tick(double deltaTime, ulong currentTime, CancellationToken ct)
     {
-        PruneReportedHits((uint)currentTime);
+        var now = unchecked((uint)currentTime);
+        PruneReportedHits(now);
         var keys = _activeProjectiles.Keys.ToArray();
 
         foreach (var key in keys)
@@ -198,17 +199,22 @@ public class ProjectileSim
 
             projectile.CurrentPosition = basePosition + projectile.DrunkOffset;
 
-            if (projectile.Ammo.PeriodAbilityId != 0 && projectile.Ammo.PeriodAbilityMs > 0 && currentTime >= projectile.NextPeriodAbilityTime)
+            if (projectile.Ammo.PeriodAbilityId != 0 && projectile.Ammo.PeriodAbilityMs > 0 && unchecked((int)(now - projectile.NextPeriodAbilityTime)) >= 0)
             {
                 var periodSource = GetSourceEntity(projectile);
-                if (periodSource != null)
+                var stepStart = projectile.StepTime;
+                var stepSpan = (float)unchecked(now - stepStart);
+                while (periodSource != null && unchecked((int)(now - projectile.NextPeriodAbilityTime)) >= 0)
                 {
-                    ActivateProjectileAbility(periodSource, projectile, ProjectileHitReason.Period, projectile.Ammo.PeriodAbilityId, (uint)currentTime, new AptitudeTargets(), projectile.CurrentPosition);
+                    var periodTime = projectile.NextPeriodAbilityTime;
+                    var fraction = stepSpan <= 0f ? 1f : Math.Clamp((int)(periodTime - stepStart) / stepSpan, 0f, 1f);
+                    var periodPosition = Vector3.Lerp(projectile.PreviousPosition, projectile.CurrentPosition, fraction);
+                    ActivateProjectileAbility(periodSource, projectile, ProjectileHitReason.Period, projectile.Ammo.PeriodAbilityId, periodTime, new AptitudeTargets(), periodPosition);
                     projectile.NextPeriodAbilityTime += projectile.Ammo.PeriodAbilityMs;
                 }
             }
 
-            if (projectile.DetonateReason != ProjectileHitReason.None && currentTime >= projectile.DetonateTime)
+            if (projectile.DetonateReason != ProjectileHitReason.None && unchecked((int)(now - projectile.DetonateTime)) >= 0)
             {
                 Detonate(projectile, projectile.DetonateReason, (uint)currentTime);
                 _activeProjectiles.TryRemove(key, out _);
