@@ -1825,11 +1825,13 @@
   },
   {
     "id": 1488829,
-    "comment": ""
+    "comment": "Healing Dome, refreshes 6100 on the caster",
+    "effect_id": 6100
   },
   {
     "id": 1488837,
-    "comment": ""
+    "comment": "Healing Dome, refreshes 6100 on friendlies",
+    "effect_id": 6100
   },
   {
     "id": 1489029,
@@ -2302,7 +2304,8 @@
   },
   {
     "id": 1613827,
-    "comment": ""
+    "comment": "Fuel cloud 466, refreshes slow 15278 on hostiles",
+    "effect_id": 15278
   },
   {
     "id": 1617331,

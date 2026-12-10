@@ -1783,7 +1783,8 @@
   },
   {
     "id": 1601917,
-    "comment": ""
+    "comment": "Healing Dome 6100, 1000 ms dome update plus slack, 1100 ms lifetime in the replays",
+    "duration_ms": 1100
   },
   {
     "id": 1604732,

@@ -1454,7 +1454,8 @@
   },
   {
     "id": 1281349,
-    "comment": ""
+    "comment": "Poison Trail, poison cloud 386",
+    "type": 386
   },
   {
     "id": 1281704,
@@ -1566,7 +1567,8 @@
   },
   {
     "id": 1318811,
-    "comment": ""
+    "comment": "NPC fuel air bomb 40762, cloud 397",
+    "type": 397
   },
   {
     "id": 1319145,
@@ -1930,7 +1932,8 @@
   },
   {
     "id": 1523899,
-    "comment": ""
+    "comment": "Fuel Air Bomb impact, cloud 375",
+    "type": 375
   },
   {
     "id": 1533562,
@@ -2154,7 +2157,8 @@
   },
   {
     "id": 1587911,
-    "comment": ""
+    "comment": "Pulsar missed, the pulling orb 340",
+    "type": 340
   },
   {
     "id": 1587964,
@@ -2174,7 +2178,8 @@
   },
   {
     "id": 1589642,
-    "comment": ""
+    "comment": "Fuel Cloud impact, fuel cloud 466",
+    "type": 466
   },
   {
     "id": 1589644,
@@ -2220,7 +2225,8 @@
   },
   {
     "id": 1613836,
-    "comment": ""
+    "comment": "Fuel cloud 466 ends (15300 removed by expiry or hit), burning cloud 465",
+    "type": 465
   },
   {
     "id": 1617337,
@@ -2293,15 +2299,18 @@
   },
   {
     "id": 1631803,
-    "comment": ""
+    "comment": "Pulsar orb 340 removed, explosion 346",
+    "type": 346
   },
   {
     "id": 1631818,
-    "comment": ""
+    "comment": "Pulsar hit a target, explosion 346",
+    "type": 346
   },
   {
     "id": 1634373,
-    "comment": ""
+    "comment": "Smoke Screen impact, smoke cloud 91",
+    "type": 91
   },
   {
     "id": 1635485,

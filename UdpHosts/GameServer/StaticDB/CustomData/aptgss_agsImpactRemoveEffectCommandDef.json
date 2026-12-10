@@ -15013,11 +15013,15 @@
 	},
 	{
 		"id": 1613780,
-		"comment": "Triggered by Effect 15301  "
+		"comment": "Triggered by Effect 15301 | Fuel cloud 466 hit, removes its 15300 to ignite",
+		"effect_id": 15300,
+		"remove_from_self": true
 	},
 	{
 		"id": 1613839,
-		"comment": "Triggered by Effect 12199  "
+		"comment": "Triggered by Effect 12199 | Pulsar orb 340 hit, removes its 12198 to explode",
+		"effect_id": 12198,
+		"remove_from_self": true
 	},
 	{
 		"id": 1614221,

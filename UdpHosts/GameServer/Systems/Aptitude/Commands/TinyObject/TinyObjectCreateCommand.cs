@@ -27,7 +27,7 @@ public class TinyObjectCreateCommand : Command, ICommand
         if (context.Self is CharacterEntity character)
         {
             container = character;
-            position = context.ExecutionHint == ExecutionHint.UpdateEffect ? character.Position : context.InitPosition;
+            position = context.ExecutionHint is ExecutionHint.UpdateEffect or ExecutionHint.RemoveEffect ? character.Position : context.InitPosition;
         }
         else if (context.Self is TinyObjectEntity { Container: CharacterEntity owner } creator)
         {

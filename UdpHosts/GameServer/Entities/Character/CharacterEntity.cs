@@ -251,7 +251,6 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     public AttachedToData? AttachedTo { get; set; }
     public IEntity AttachedToEntity { get; set; }
     public int SelectedLoadout { get; set; }
-    public List<DeployableEntity> OwnedDeployables { get; set; } = [];
     public RespawnTimesData? RespawnTimes { get; private set; }
     public IEntity InteractionTarget { get; set; }
     public Guid? InteractionExecutionId { get; set; }
