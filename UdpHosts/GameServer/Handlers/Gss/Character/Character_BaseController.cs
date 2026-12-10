@@ -345,7 +345,8 @@ public static class Character_BaseController
     public static void PickupCarryableObjectByProximity(NetworkClient client, IShard shard, IPlayer player, ulong entityId, GamePacket packet)
     {
         var request = packet.Unpack<PickupCarryableObjectByProximity>();
-        if (shard.Entities.TryGetValue(request.Carryable.Id << 8, out var entity) && entity is CarryableEntity carryable)
+        // Carryables picked up by interaction go through EndInteractionCommand, walking over them doesn't count
+        if (shard.Entities.TryGetValue(request.Carryable.Id << 8, out var entity) && entity is CarryableEntity { Interaction: null } carryable)
         {
             shard.Carryables.TryPickup(player.CharacterEntity, carryable);
         }
