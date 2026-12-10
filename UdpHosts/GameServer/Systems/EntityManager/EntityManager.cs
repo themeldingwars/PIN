@@ -2029,6 +2029,10 @@ public class EntityManager
         {
             FlushViewChangesToScoped(thumper.ResourceNode_ObserverView, thumper.EntityId);
         }
+        else if (entity is CarryableEntity carryable)
+        {
+            FlushViewChangesToScoped(carryable.CarryableObject_ObserverView, carryable.EntityId);
+        }
         else if (entity is AreaVisualDataEntity avd)
         {
             FlushViewChangesToScoped(avd.AreaVisualData_ObserverView, avd.EntityId);
