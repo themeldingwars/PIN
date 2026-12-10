@@ -2179,6 +2179,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
 
             if (_mapMarkers[i].EncounterId.Backing == encounterId)
             {
+                _mapMarkers[i] = null;
                 SetMapMarker(i, null);
             }
         }
