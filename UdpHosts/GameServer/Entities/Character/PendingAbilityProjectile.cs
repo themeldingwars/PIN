@@ -23,6 +23,7 @@ public struct PendingAbilityProjectile
     public uint ActivationTime;
     public Guid ExecutionId;
     public uint SourceAbilityId;
+    public byte SpreadSeed;
     public uint QueueTime;
     public uint FireTime;
     public Vector3? Origin;

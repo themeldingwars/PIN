@@ -170,9 +170,12 @@ public class WeaponSim
 
         BroadcastAbilityProjectileFired(entity, time, localAimDir, pending, shooterVelocity, roundsToFire, pending.Origin.HasValue ? origin - entity.Position : Vector3.Zero);
 
+        var sim = GetOrCreatePlayerSim(entity.EntityId);
         for (byte round = 0; round < roundsToFire; round++)
         {
-            PRNG.PRNG.Spread(time, 0, round, aimForward, aimRight, aimUp, pending.Spread, Vector3.Zero, 0, out Vector3 direction);
+            PRNG.PRNG.Spread(time, 0, (byte)(pending.SpreadSeed + round), aimForward, aimRight, aimUp, pending.Spread, sim.LastSpreadDirection, sim.LastSpreadTime, out Vector3 direction);
+            sim.LastSpreadDirection = direction;
+            sim.LastSpreadTime = time;
             uint trace = PRNG.PRNG.Trace(time, round);
             _shard.ProjectileSim.FireProjectile(entity, trace, origin, direction, ammo, pending.Range, projectileSpeed, impactRadius, maxRadius, damage, isAbilityProjectile: true, sourceExecutionId: pending.ExecutionId, fireTime: time, sourceAbilityId: pending.SourceAbilityId);
         }
