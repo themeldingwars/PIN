@@ -429,7 +429,7 @@ public sealed class TurretSystem
 
     private bool HasLineOfSight(TurretEntity turret, Vector3 muzzle, CharacterEntity target)
     {
-        var hit = _shard.Physics.SegmentRayCast(muzzle, TargetCenter(target), turret.EntityId, ignoreNpcs: true);
+        var hit = _shard.Physics.SegmentRayCast(muzzle, TargetCenter(target), turret.EntityId, ignoreNpcs: true, lineOfSight: true);
         return !hit.Hit || hit.HitEntityId == target.EntityId;
     }
 

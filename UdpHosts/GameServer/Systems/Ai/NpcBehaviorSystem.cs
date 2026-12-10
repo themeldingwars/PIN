@@ -594,7 +594,7 @@ public sealed class NpcBehaviorSystem
     {
         var from = new Vector3(npc.Position.X, npc.Position.Y, npc.Position.Z + _losMuzzleHeight);
         var to = new Vector3(target.Position.X, target.Position.Y, target.Position.Z + _losChestHeight);
-        var hit = _shard.Physics.SegmentRayCast(from, to, npc.EntityId, ignoreNpcs: true);
+        var hit = _shard.Physics.SegmentRayCast(from, to, npc.EntityId, ignoreNpcs: true, lineOfSight: true);
         return !hit.Hit || hit.HitEntityId == target.EntityId;
     }
 
