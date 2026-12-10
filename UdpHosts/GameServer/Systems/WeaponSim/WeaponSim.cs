@@ -748,6 +748,13 @@ public class WeaponSim
         return context => context.DamagePoints = damage;
     }
 
+    private static uint BurstSpacing(CharacterEntity entity, CharacterEntity.ActiveWeaponDetails details, uint time)
+    {
+        var fireRate = MathF.Max(0.01f, entity.FireRateAt(time));
+        var spacing = (uint)((ulong)details.WeaponProfile.MsPerBurst * (uint)MathF.Round(fireRate * 1000f) / 1000);
+        return Math.Max(Math.Max(1u, spacing), entity.IsPlayerControlled ? 0u : entity.NpcShotIntervalMs);
+    }
+
     /// <summary>
     ///     Spawns a single weapon projectile directly from the weapon/ammo templates.
     /// </summary>
@@ -1703,6 +1710,7 @@ public class WeaponSim
     private bool TryFireScheduledShot(CharacterEntity entity, WeaponPlayerSim sim, CharacterEntity.ActiveWeaponDetails details, WeaponModeState modeState, WeaponFireState fire)
     {
         var shotTime = fire.NextShotTime;
+        var releaseShot = fire.ChargeRelease;
         if (fire.ChargeRelease)
         {
             var autoFire = fire.TriggerHeld;
@@ -1756,7 +1764,9 @@ public class WeaponSim
         }
         else
         {
-            fire.NextShotTime += BurstSpacing(entity, details);
+            var spacing = BurstSpacing(entity, details, shotTime);
+            var sincePress = shotTime - fire.FireStartTime;
+            fire.NextShotTime = entity.IsPlayerControlled && !releaseShot && unchecked((int)sincePress) >= 0 ? shotTime + spacing - (sincePress % spacing) : fire.NextShotTime + spacing;
         }
 
         if (fire.ShotsRemainingInBurst >= 0)
@@ -1798,12 +1808,6 @@ public class WeaponSim
         }
     }
 
-    private static uint BurstSpacing(CharacterEntity entity, CharacterEntity.ActiveWeaponDetails details)
-    {
-        var fireRate = MathF.Max(0.01f, entity.GetCurrentStatModifierValue(AptitudeStat.FireRateModifier));
-        return Math.Max(Math.Max(1u, (uint)MathF.Round(details.WeaponProfile.MsPerBurst * fireRate)), entity.IsPlayerControlled ? 0u : entity.NpcShotIntervalMs);
-    }
-
     private void PressSpinUp(CharacterEntity entity, WeaponPlayerSim sim, CharacterEntity.ActiveWeaponDetails details, uint time)
     {
         var weapon = details.Weapon;
@@ -1842,7 +1846,7 @@ public class WeaponSim
 
     private static uint NextSpinBurst(CharacterEntity entity, WeaponPlayerSim sim, CharacterEntity.ActiveWeaponDetails details, uint time)
     {
-        uint spacing = BurstSpacing(entity, details);
+        uint spacing = BurstSpacing(entity, details, time);
         uint charge = sim.ChargeAt(time);
         if (!sim.ChargeRising)
         {

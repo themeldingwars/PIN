@@ -72,6 +72,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     private readonly List<MovementEffect> _movementEffects = [];
     private readonly Queue<PendingAbilityProjectile> _pendingAbilityProjectiles = new();
     private readonly List<(uint Time, Vector3 Aim, Vector3? Velocity)> _heldFires = [];
+    private readonly List<(uint Time, float Before, float After)> _fireRateChanges = [];
     private readonly Dictionary<uint, Context> _activatedDefaultAbilities = new();
     private readonly List<Context> _weaponModuleAbilities = new();
     private readonly List<uint> _ammoRiders = new();
@@ -1396,8 +1397,31 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         }
     }
 
+    public float FireRateAt(uint time)
+    {
+        for (var i = _fireRateChanges.Count - 1; i >= 0; i--)
+        {
+            if (unchecked((int)(time - _fireRateChanges[i].Time)) >= 0)
+            {
+                return i == _fireRateChanges.Count - 1 ? GetCurrentStatModifierValue(AptitudeStat.FireRateModifier) : _fireRateChanges[i].After;
+            }
+        }
+
+        return _fireRateChanges.Count > 0 ? _fireRateChanges[0].Before : GetCurrentStatModifierValue(AptitudeStat.FireRateModifier);
+    }
+
     public override void RefreshStatModifier(AptitudeStat stat)
     {
+        if (stat == AptitudeStat.FireRateModifier)
+        {
+            var before = _fireRateChanges.Count > 0 ? _fireRateChanges[^1].After : BaseStatModifiers.GetValueOrDefault(stat, 1.0f);
+            _fireRateChanges.Add((Shard.CurrentTime, before, GetCurrentStatModifierValue(stat)));
+            if (_fireRateChanges.Count > 8)
+            {
+                _fireRateChanges.RemoveAt(0);
+            }
+        }
+
         if (Character_CombatController != null)
         {
             StatMultiplierData value = new()
