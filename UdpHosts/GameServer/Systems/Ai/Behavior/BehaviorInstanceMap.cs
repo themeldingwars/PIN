@@ -75,6 +75,13 @@ public static class BehaviorInstanceMap
         [318] = _rangedCreature,
         [377] = _rangedCreature,
 
+        // Crash Down's Melding Carcass, Melding Culex, Melding Ultra Culex and Swamp Hisser, by their weapon types
+        // 11952, 49 and 50, which the ranged creatures above use too.
+        [393] = _rangedCreature,
+        [351] = _rangedCreature,
+        [429] = _rangedCreature,
+        [173] = _rangedCreature,
+
         // Melee creatures (aranha, feral canine, giant beetle).
         [140] = _meleeCreature,
         [142] = _meleeCreature,
