@@ -2241,6 +2241,7 @@ public class EntityManager
     {
         var hostility = container.HostilityInfo;
         var tinyObjectEntity = new TinyObjectEntity(_shard, _shard.GetNextGuid(), tinyObjectInfo, position, hostility, container, containerIndex);
+        tinyObjectEntity.PersonalFactionStance = container.PersonalFactionStance;
         if (tinyObjectEntity.Collision != null)
         {
             _shard.Physics.CreateKineticEntity(tinyObjectEntity);

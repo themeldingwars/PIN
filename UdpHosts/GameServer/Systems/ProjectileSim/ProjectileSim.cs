@@ -9,11 +9,13 @@ using BepuPhysics;
 using BepuPhysics.Collidables;
 using GameServer.Entities;
 using GameServer.Entities.Character;
+using GameServer.Entities.TinyObject;
 using GameServer.Enums;
 using GameServer.Physics;
 using GameServer.StaticDB;
 using GameServer.StaticDB.Records.dbitems;
 using GameServer.Systems.Aptitude;
+using GameServer.Systems.Combat;
 
 namespace GameServer.Systems.ProjectileSim;
 
@@ -298,6 +300,11 @@ public class ProjectileSim
 
                         if (projectile.Ammo.AbilityId != 0)
                         {
+                            if (_shard.Entities.TryGetValue(hit.HitEntityId, out var hitTiny) && hitTiny is TinyObjectEntity)
+                            {
+                                _shard.EventBus.Enqueue(new ProjectileHitEvent("body", hit.HitEntityId, 0, source.EntityId, false, false, projectile.DamageType, -1f, projectile.IsAbilityProjectile));
+                            }
+
                             var (hitMaterial, critical) = _shard.Physics.ResolveHitShape(hit, reportedMaterial);
                             if (_shard.Entities.TryGetValue(hit.HitEntityId, out var hitEntity) && hitEntity is CharacterEntity armored && armored.HasIntactArmor(hitMaterial))
                             {

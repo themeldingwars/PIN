@@ -17,6 +17,7 @@ public sealed class TinyObjectEntity : BaseAptitudeEntity, IAptitudeTarget
             Position = position,
             HostilityInfo = hostility,
         };
+        HostilityInfo = hostility;
         Position = position;
         Container = container;
         ContainerIndex = containerIndex;
