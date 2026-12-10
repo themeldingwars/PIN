@@ -758,6 +758,46 @@ public class WeaponSim
         return Math.Max(Math.Max(1u, spacing), entity.IsPlayerControlled ? 0u : entity.NpcShotIntervalMs);
     }
 
+    private static bool EventBeforeShot(WeaponFireEvent evt, WeaponFireState fire) => evt.Time < fire.NextShotTime
+        || (evt.Time == fire.NextShotTime && (evt.Type is WeaponFireEventType.FireAimSample or WeaponFireEventType.AcquireTarget or WeaponFireEventType.LoseTarget
+            || (evt.Type is WeaponFireEventType.FireEnd or WeaponFireEventType.FireCancel or WeaponFireEventType.SelectFireMode && fire.TriggerHeldTime != fire.NextShotTime)));
+
+    private static bool SpinBurstFires(WeaponPlayerSim sim, CharacterEntity.ActiveWeaponDetails details)
+    {
+        return !IsChargeOnlyMode(details.Weapon, details.WeaponProfile) && sim.ChargeAt(sim.Fire.NextShotTime) >= sim.ChargeMin;
+    }
+
+    private static uint NextSpinBurst(CharacterEntity entity, WeaponPlayerSim sim, CharacterEntity.ActiveWeaponDetails details, uint time)
+    {
+        uint spacing = BurstSpacing(entity, details, time);
+        uint charge = sim.ChargeAt(time);
+        if (!sim.ChargeRising)
+        {
+            return charge < sim.ChargeMin ? time + (sim.ChargeMin - charge) : time + spacing;
+        }
+
+        uint origin = sim.ChargeTime - sim.Charge;
+        uint next = origin;
+        while (unchecked((int)(next - time)) <= 0)
+        {
+            charge = next - origin;
+            if (charge < sim.ChargeMin)
+            {
+                next += sim.ChargeMin - charge;
+            }
+            else if (charge < sim.ChargeCap)
+            {
+                next += (uint)((ulong)(sim.ChargeCap - charge) * (spacing * (_spinRampStartBursts - 1)) / sim.ChargeCap) + spacing;
+            }
+            else
+            {
+                next = time - ((time - next) % spacing) + spacing;
+            }
+        }
+
+        return next;
+    }
+
     /// <summary>
     ///     Spawns a single weapon projectile directly from the weapon/ammo templates.
     /// </summary>
@@ -1391,10 +1431,6 @@ public class WeaponSim
         return false;
     }
 
-    private static bool EventBeforeShot(WeaponFireEvent evt, WeaponFireState fire) => evt.Time < fire.NextShotTime
-        || (evt.Time == fire.NextShotTime && (evt.Type is WeaponFireEventType.FireAimSample or WeaponFireEventType.AcquireTarget or WeaponFireEventType.LoseTarget
-            || (evt.Type is WeaponFireEventType.FireEnd or WeaponFireEventType.FireCancel or WeaponFireEventType.SelectFireMode && fire.TriggerHeldTime != fire.NextShotTime)));
-
     private bool HandleFireEventSwitchesMode(CharacterEntity entity, WeaponPlayerSim sim, CharacterEntity.ActiveWeaponDetails details, WeaponFireEvent evt)
     {
         HandleFireEvent(entity, sim, details, evt);
@@ -1840,42 +1876,6 @@ public class WeaponSim
         fire.ShotsRemainingInBurst = -1;
         fire.BurstAbilityOnFirstShot = true;
         _logger.Debug("[FireSim] Spin up press (server={ServerTime} client={ClientTime} burst={BurstTime} charge={Charge}/{Min})", _shard.CurrentTime, time, slot, sim.Charge, sim.ChargeMin);
-    }
-
-    private static bool SpinBurstFires(WeaponPlayerSim sim, CharacterEntity.ActiveWeaponDetails details)
-    {
-        return !IsChargeOnlyMode(details.Weapon, details.WeaponProfile) && sim.ChargeAt(sim.Fire.NextShotTime) >= sim.ChargeMin;
-    }
-
-    private static uint NextSpinBurst(CharacterEntity entity, WeaponPlayerSim sim, CharacterEntity.ActiveWeaponDetails details, uint time)
-    {
-        uint spacing = BurstSpacing(entity, details, time);
-        uint charge = sim.ChargeAt(time);
-        if (!sim.ChargeRising)
-        {
-            return charge < sim.ChargeMin ? time + (sim.ChargeMin - charge) : time + spacing;
-        }
-
-        uint origin = sim.ChargeTime - sim.Charge;
-        uint next = origin;
-        while (unchecked((int)(next - time)) <= 0)
-        {
-            charge = next - origin;
-            if (charge < sim.ChargeMin)
-            {
-                next += sim.ChargeMin - charge;
-            }
-            else if (charge < sim.ChargeCap)
-            {
-                next += (uint)((ulong)(sim.ChargeCap - charge) * (spacing * (_spinRampStartBursts - 1)) / sim.ChargeCap) + spacing;
-            }
-            else
-            {
-                next = time - (time - next) % spacing + spacing;
-            }
-        }
-
-        return next;
     }
 
     private void SkipSpinBurst(CharacterEntity entity, WeaponPlayerSim sim, CharacterEntity.ActiveWeaponDetails details)

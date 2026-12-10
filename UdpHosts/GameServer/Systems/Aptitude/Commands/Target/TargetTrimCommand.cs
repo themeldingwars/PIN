@@ -30,6 +30,11 @@ public class TargetTrimCommand : Command, ICommand
         result.SetPass();
     }
 
+    public override void Reset(Context context)
+    {
+        return;
+    }
+
     private void Trim(AptitudeTargets targets, int trimSize)
     {
         var kept = Math.Min(trimSize, targets.Count);
@@ -47,10 +52,5 @@ public class TargetTrimCommand : Command, ICommand
         {
             targets.PopN(remove);
         }
-    }
-
-    public override void Reset(Context context)
-    {
-        return;
     }
 }
