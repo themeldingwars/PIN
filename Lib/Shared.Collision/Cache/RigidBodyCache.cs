@@ -9,7 +9,7 @@ namespace Shared.Collision.Cache;
 
 public static class RigidBodyCache
 {
-    private const int _formatVersion = 1;
+    private const int _formatVersion = 2;
     private static readonly byte[] _magic = "PRBC"u8.ToArray();
     private static readonly ILogger _logger = Log.ForContext(typeof(RigidBodyCache));
 

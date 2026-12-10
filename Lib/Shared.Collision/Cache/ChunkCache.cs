@@ -9,7 +9,7 @@ namespace Shared.Collision.Cache;
 
 public static class ChunkCache
 {
-    private const int _formatVersion = 1;
+    private const int _formatVersion = 2;
     private static readonly byte[] _magic = "PCCK"u8.ToArray();
     private static readonly ILogger _logger = Log.ForContext(typeof(ChunkCache));
 
