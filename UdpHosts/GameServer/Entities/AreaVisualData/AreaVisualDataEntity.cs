@@ -252,7 +252,7 @@ public sealed class AreaVisualDataEntity : BaseEntity
 
     public void ClearForceShield(uint index)
     {
-        ClearIndexOfArrayProperty(AreaVisualData_ForceShieldView, "ForceShield", index);
+        ClearIndexOfArrayProperty(AreaVisualData_ForceShieldView, "ForceShields", index);
     }
 
     public void ClearLootObject(uint index)
