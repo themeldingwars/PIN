@@ -1,0 +1,17 @@
+{
+  "$schema": "../schemas/loot-fixes.schema.json",
+  "loot_fixes": [
+    {
+      "id": "brontodon-ivory",
+      "table": 5445,
+      "items": [
+        {
+          "item": 95084,
+          "probability": 1,
+          "count": 1
+        }
+      ],
+      "notes": "5445 \"Brontodon Kill Crafting Component (Ivory)\" has no item in the 1962 SDB. 95084 is the Brontodon Ivory \"Recovered from Brontodon\", the Brontodon loot tables 5441 to 5444 roll 5445 at 3 to 25 percent"
+    }
+  ]
+}

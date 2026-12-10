@@ -99,7 +99,7 @@ public class LootService
     /// <param name="excludeRetired">Leaves retired items out of the rolls, see <see cref="LootRollContext.ExcludeRetired" />.</param>
     public void DropLoot(uint lootTableId, uint secondLootTableId, int level, Vector3 origin, IEntity owner = null, bool excludeRetired = false)
     {
-        var context = new LootRollContext { Level = level, RequiredLevelWindow = _rules.RequiredLevelWindow, RequiredLevelBelow = _rules.RequiredLevelBelow, ExcludeRetired = excludeRetired };
+        var context = new LootRollContext { Level = level, RequiredLevelWindow = _rules.RequiredLevelWindow, RequiredLevelBelow = _rules.RequiredLevelBelow, ExcludeRetired = excludeRetired, ExtraItems = _shard.LootFixes };
         var results = new List<LootRollResult>();
 
         if (lootTableId != 0)

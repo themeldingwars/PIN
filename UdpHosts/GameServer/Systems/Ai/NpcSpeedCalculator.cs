@@ -37,7 +37,10 @@ public static class NpcSpeedCalculator
 
         var speedMult = npc.GetCurrentStatModifierValue(AptitudeStat.Speed);
 
-        return new NpcSpeeds(normal * speedMult, fast * speedMult, normal * crouchMult * speedMult);
+        // A Brontodon's chassis turns at 60 degrees per second, a soldier's at 450
+        var turnRate = battleframe is { RotationSpeed: > 0f } ? battleframe.RotationSpeed : 0f;
+
+        return new NpcSpeeds(normal * speedMult, fast * speedMult, normal * crouchMult * speedMult, turnRate);
     }
 
     /// <summary>

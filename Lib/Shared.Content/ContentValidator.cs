@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
+using Shared.Content.Loot;
 using Shared.Content.Spawns;
 using Shared.Content.Zones;
 
@@ -84,6 +85,11 @@ public static partial class ContentValidator
             problems.Add(new ContentProblem(null, kind, duplicate.Key, $"id used {duplicate.Count()} times, in {string.Join(", ", duplicate.Select(t => $"{t.Family}.json"))}"));
         }
 
+        foreach (var command in tables.SelectMany(t => (t.Table.ActivatedBy ?? []).Select(id => (Id: id, t.Table))).GroupBy(c => c.Id).Where(g => g.Count() > 1))
+        {
+            problems.Add(new ContentProblem(null, kind, null, $"command {command.Key} activates {string.Join(" and ", command.Select(c => c.Table.Id))}, it can only spawn one table"));
+        }
+
         foreach (var (_, table) in tables)
         {
             void Add(string message) => problems.Add(new ContentProblem(null, kind, table.Key, message));
@@ -116,6 +122,16 @@ public static partial class ContentValidator
                     Add($"group {i + 1} has a spread below 0");
                 }
 
+                if (group.LeashDistance is { } leash && !(leash > (group.Spread ?? 0)))
+                {
+                    Add($"group {i + 1} has a leash_distance within its spread, its members would never stop walking home");
+                }
+
+                if (group.AssistDistance is { } assist && !(assist >= 0))
+                {
+                    Add($"group {i + 1} has an assist_distance below 0");
+                }
+
                 if (group.Weight == 0)
                 {
                     Add($"group {i + 1} has weight 0, it would never spawn");
@@ -129,6 +145,43 @@ public static partial class ContentValidator
                 foreach (var member in group.Members)
                 {
                     CheckRange(member.Count, $"count of monster {member.Monster} in group {i + 1}", Add);
+                }
+            }
+        }
+
+        return problems;
+    }
+
+    public static IReadOnlyList<ContentProblem> Validate(IReadOnlyList<LootFixFile> files)
+    {
+        var kind = ContentKinds.LootFixes.Name;
+        var problems = new List<ContentProblem>();
+        var fixes = files.SelectMany(file => file.Fixes.Select(fix => (file.Family, Fix: fix))).ToList();
+        foreach (var duplicate in fixes.GroupBy(f => f.Fix.Id).Where(g => g.Count() > 1))
+        {
+            problems.Add(new ContentProblem(null, kind, duplicate.Key, $"id used {duplicate.Count()} times, in {string.Join(", ", duplicate.Select(f => $"{f.Family}.json"))}"));
+        }
+
+        foreach (var (_, fix) in fixes)
+        {
+            void Add(string message) => problems.Add(new ContentProblem(null, kind, fix.Key, message));
+
+            if (!IdFormat().IsMatch(fix.Id))
+            {
+                Add("ids are lowercase letters and digits with dashes, e.g. brontodon-ivory");
+            }
+
+            if (fix.Items.Count == 0)
+            {
+                Add("has no items");
+            }
+
+            foreach (var item in fix.Items)
+            {
+                CheckRange(item.Count, $"count of item {item.Item}", Add);
+                if (item.Probability <= 0)
+                {
+                    Add($"item {item.Item} has probability {item.Probability}, it would never drop");
                 }
             }
         }

@@ -88,6 +88,14 @@ public static class BehaviorInstanceMap
         [405] = _escortDrone,
         [365] = _escortDrone,
 
+        // Brontodons, their live behavior scripts are lost. All of them swing their melee weapon (its burst ability).
+        // Young Brontodons only do that, Brontodons and Elders charge from a distance (Charge, 34924) and slam up close
+        // (Over Head, 35193), the Herdmaster calls its herd (Herd Spawn, 35273) and throws rocks (34937). The attacks
+        // follow the wiki and the replays, the timings are a guess.
+        [425] = "Arch_FullbodyMelee_Base(combatDist=4)",
+        [426] = "Arch_FullbodyMelee_Base(combatDist=5,am1Id=34924,am1Cooldown=15000,am1MinDist=12,am1MaxDist=30,am1Chance=0.5,am2Id=35193,am2Cooldown=10000,am2MaxDist=6,am2Chance=0.6)",
+        [129] = "Arch_FullbodyMelee_Base(combatDist=5,am1Id=35273,am1Cooldown=60000,am1MaxDist=60,am2Id=34937,am2Cooldown=8000,am2MinDist=12,am2MaxDist=60,am2Chance=0.7)",
+
         // Pets / companion / drones / civilians (idle).
         [224] = _idle,
         [225] = _idle,

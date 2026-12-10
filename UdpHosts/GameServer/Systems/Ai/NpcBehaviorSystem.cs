@@ -1,11 +1,15 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using System.Threading;
 using AeroMessages.GSS.Character;
+using GameServer.Entities;
 using GameServer.Entities.Character;
+using GameServer.Entities.Vehicle;
 using GameServer.Physics;
+using GameServer.StaticDB;
 using GameServer.Systems.Ai.Behavior;
 using GameServer.Systems.Aptitude;
 using GameServer.Systems.Combat;
@@ -36,6 +40,18 @@ public sealed class NpcBehaviorSystem
 
     private const float _provokedLeashDistance = 250f;
 
+    // A monster that was hit within this long keeps chasing past its leash, so it can't be shot at from just outside of it
+    private const ulong _chaseAfterHitMs = 8000;
+
+    // Health regenerates once the NPC has been left alone this long, the SDB's health_regen is read as percent per second
+    private const ulong _regenDelayMs = 5000;
+
+    // Group members near one that gets hit join after a moment, the closest first. In the 1962 replays a Brontodon next to
+    // the one that was hit turned within a second, one 15 m away after several.
+    private const ulong _assistDelayMinMs = 500;
+    private const ulong _assistDelayPerAssistDistanceMs = 2500;
+    private const ulong _assistDelayJitterMs = 500;
+
     // Burst/rest fallbacks when the behavior declares no triggerPullTime (burst length) / fireRestDuration (rest).
     private const uint _defaultBurstMs = 1000;
     private const float _defaultRestSeconds = 1f;
@@ -58,6 +74,18 @@ public sealed class NpcBehaviorSystem
     private const uint _chargedShotReleaseMs = 400;
     private const uint _scopeInLeadMs = 1330;
 
+    // A charge slower than this after its first half second ran into something
+    private const float _chargeStuckSpeed = 2f;
+    private const float _chargeStuckGraceSeconds = 0.5f;
+
+    // Abilities whose chain only applies an effect that animates and hits whatever is in front, while the live AI ran the
+    // NPC, by ability id: the effect, the marker it puts on everyone it hit, and the speed. Charge (34924) is a Brontodon's,
+    // its effect 2800 runs for 6 s. The replays never show a Brontodon faster than about 13 m/s, the speed is a guess.
+    private static readonly Dictionary<uint, (uint Effect, uint HitMarker, float Speed)> _charges = new()
+    {
+        [34924] = (2800, 1387, 12f),
+    };
+
     private readonly IShard _shard;
     private readonly ILogger _logger;
     private readonly HostilityResolver _hostility;
@@ -68,6 +96,8 @@ public sealed class NpcBehaviorSystem
     private readonly Dictionary<ulong, float> _fireRest = [];
     private readonly Dictionary<ulong, BurstFireState> _burstFire = [];
     private readonly Dictionary<ulong, float[]> _abilityTimers = [];
+    private readonly List<(ulong Npc, ulong Attacker, ulong At)> _assists = [];
+    private readonly Dictionary<ulong, Charge> _activeCharges = [];
 
     // Drives the am1/am2 "chance" roll (probability the NPC actually uses a ready ability this cycle).
     private readonly Random _rng = new();
@@ -95,6 +125,8 @@ public sealed class NpcBehaviorSystem
         _accumulator = Math.Min(_accumulator - PhysicsEngine.TimeStepMs, PhysicsEngine.TimeStepMs);
         const float dt = PhysicsEngine.TimeStepSeconds;
 
+        RunAssists();
+        RunCharges(dt);
         foreach (var entity in _shard.Entities.Values)
         {
             if (entity is not CharacterEntity { IsNpc: true } npc || npc.NpcMovement is not { } comp)
@@ -122,13 +154,17 @@ public sealed class NpcBehaviorSystem
             }
 
             var config = comp.Behavior;
-            var aggro = !comp.Passive && IsCombatCapable(config) ? FindAggroTarget(npc, comp, ResolveAggroRadius(config) * comp.AggroRangeMultiplier) : null;
+            UpdateLeash(npc, comp);
+            var aggro = !comp.Passive && IsCombatCapable(config) && !comp.IsReturning ? FindAggroTarget(npc, comp, ResolveAggroRadius(config) * comp.AggroRangeMultiplier) : null;
 
             if (aggro != null)
             {
                 config.ActiveMode = config.OffensiveResolved != null ? NpcBehaviorMode.Offensive : NpcBehaviorMode.Base;
                 var combat = config.CurrentResolved;
-                var combatDist = combat.Spacing.CombatDist ?? DefaultCombatDist(combat.Style);
+
+                // Melee distances count from the body's edge, a large creature's center never gets close to anyone
+                var reach = IsMelee(combat.Style) ? npc.BodySize.Radius : 0f;
+                var combatDist = (combat.Spacing.CombatDist ?? DefaultCombatDist(combat.Style)) + reach;
                 var minDist = combat.Spacing.MinDist ?? 0f;
 
                 var engaging = !comp.HasCombat;
@@ -154,19 +190,22 @@ public sealed class NpcBehaviorSystem
                 var los = HasLineOfSight(npc, aggro);
                 comp.SetCombatLos(los);
 
-                RunCombatFire(npc, combat, aggro, combatDist, dt, los);
+                RunCombatFire(npc, combat, aggro, combatDist, reach, dt, los);
             }
             else
             {
                 if (comp.HasCombat)
                 {
+                    // Without the stop it keeps walking to where the fight was, and wandering or patrolling never resumes
                     comp.ClearCombat();
+                    comp.Stop();
                     npc.SetNpcTarget(null);
                 }
 
                 StopFiring(npc);
                 config.ActiveMode = NpcBehaviorMode.Base;
                 ApplyIdleBehavior(npc, comp, config.BaseResolved);
+                Regenerate(npc, comp, dt);
             }
         }
 
@@ -203,6 +242,11 @@ public sealed class NpcBehaviorSystem
         var b = config.BaseResolved.Perception;
         var o = config.OffensiveResolved?.Perception;
         return b.AggroDistance ?? b.PerceptionDist ?? o?.AggroDistance ?? o?.PerceptionDist ?? _defaultAggroRadius;
+    }
+
+    private static bool IsMelee(BehaviorStyle style)
+    {
+        return style is BehaviorStyle.Melee or BehaviorStyle.MeleeAdditive or BehaviorStyle.MeleeFullbody or BehaviorStyle.Charger or BehaviorStyle.Kamikaze;
     }
 
     private static float DefaultCombatDist(BehaviorStyle style)
@@ -269,7 +313,6 @@ public sealed class NpcBehaviorSystem
         return spacingMs > 0f ? spacingMs * _msToSeconds : _defaultShotIntervalSeconds;
     }
 
-    // Nearest live player the NPC is allowed to attack, within the aggro radius.
     private static bool IsHiddenFromNpcs(CharacterEntity character)
     {
         return character.GetCurrentStatModifierValue(Enums.AptitudeStat.SinVulnerability) <= 0f;
@@ -281,6 +324,19 @@ public sealed class NpcBehaviorSystem
         var charge = Math.Max(profile.MsChargeUpMin, profile.MsChargeUp);
         return WeaponSim.WeaponSim.IsContinuousFireMode(details.Weapon) ? charge + BurstMs(combat) : charge + _chargedShotReleaseMs;
     }
+
+    private static CharacterEntity? Attacker(IEntity? source)
+    {
+        return source switch
+        {
+            CharacterEntity character => character,
+            VehicleEntity vehicle => vehicle.ControllingPlayer?.CharacterEntity,
+            BaseAptitudeEntity entity => entity.Owner,
+            _ => null,
+        };
+    }
+
+    private static bool HasEffect(IAptitudeTarget target, uint effectId) => target.GetActiveEffects().Exists(state => state?.Effect.Id == effectId);
 
     private void UpdateAggroCounts()
     {
@@ -299,6 +355,26 @@ public sealed class NpcBehaviorSystem
             {
                 player.SetAggroCount(counts.GetValueOrDefault(player.EntityId));
             }
+        }
+    }
+
+    private void UpdateLeash(CharacterEntity npc, NpcMovementComponent comp)
+    {
+        if (comp.Group is not { } group)
+        {
+            return;
+        }
+
+        var fromHome = HorizontalDistance(npc.Position, group.HomeOf(npc));
+        if (!comp.IsReturning && fromHome > group.Rules.LeashDistance && !WasHitRecently(comp))
+        {
+            _logger.Debug("{Npc} gives up the chase {Distance:F0} m from its home and walks back", npc, fromHome);
+            comp.Calm();
+            comp.IsReturning = true;
+        }
+        else if (comp.IsReturning && fromHome <= group.Rules.Spread)
+        {
+            comp.IsReturning = false;
         }
     }
 
@@ -332,44 +408,171 @@ public sealed class NpcBehaviorSystem
 
     private void OnEntityDamaged(EntityDamagedEvent evt)
     {
-        if (evt.Target is CharacterEntity { IsNpc: true, NpcMovement: { } comp } && evt.Source is CharacterEntity { IsNpc: false } attacker)
+        // Whoever is behind the damage, the driver of a vehicle or the owner of a deployable too
+        if (evt.Target is CharacterEntity { IsNpc: true, NpcMovement: { } comp } npc && Attacker(evt.Source) is { } attacker && attacker.EntityId != npc.EntityId)
         {
-            comp.Provoke(attacker.EntityId, _shard.CurrentTimeLong + _provokedDurationMs);
+            if (comp.Group?.Contains(attacker) == true)
+            {
+                return;
+            }
+
+            var now = _shard.CurrentTimeLong;
+            comp.LastDamagedAt = now;
+            Aggro(npc, comp, attacker, now);
+            CallAssists(npc, comp, attacker, now);
         }
     }
 
+    private void CallAssists(CharacterEntity npc, NpcMovementComponent comp, CharacterEntity attacker, ulong now)
+    {
+        if (comp.Group is not { Rules.AssistDistance: > 0f } group)
+        {
+            return;
+        }
+
+        foreach (var member in group.Members)
+        {
+            if (member == npc || !member.IsAlive || member.NpcMovement is not { } other || other.IsProvokedBy(attacker.EntityId, now)
+                || _assists.Exists(assist => assist.Npc == member.EntityId && assist.Attacker == attacker.EntityId))
+            {
+                continue;
+            }
+
+            var distance = HorizontalDistance(npc.Position, member.Position);
+            if (distance <= group.Rules.AssistDistance)
+            {
+                var delay = _assistDelayMinMs + (ulong)(_assistDelayPerAssistDistanceMs * distance / group.Rules.AssistDistance) + (ulong)_rng.NextInt64((long)_assistDelayJitterMs);
+                _assists.Add((member.EntityId, attacker.EntityId, now + delay));
+            }
+        }
+    }
+
+    // A charge runs straight on until it hits its target, passes it or gets stuck, then its effect goes too, or it would keep
+    // hitting whatever the NPC walks into. Otherwise it ends with its effect.
+    private void RunCharges(float dt)
+    {
+        foreach (var (npcId, charge) in _activeCharges.ToList())
+        {
+            charge.Seconds += dt;
+            if (!_shard.Entities.TryGetValue(npcId, out var entity) || entity is not CharacterEntity { IsAlive: true } npc)
+            {
+                _activeCharges.Remove(npcId);
+                continue;
+            }
+
+            var running = HasEffect(npc, charge.Effect);
+            if (running && !ChargeIsOver(npc, charge))
+            {
+                _shard.Physics.ApplyPushVelocity(npc, charge.Velocity, PhysicsEngine.TimeStepSeconds * 2f);
+                continue;
+            }
+
+            _activeCharges.Remove(npcId);
+            if (running)
+            {
+                _shard.Abilities.DoRemoveEffect(npc, charge.Effect, _shard.CurrentTime);
+            }
+        }
+    }
+
+    private bool ChargeIsOver(CharacterEntity npc, Charge charge)
+    {
+        if (!_shard.Entities.TryGetValue(charge.TargetId, out var entity) || entity is not CharacterEntity { IsAlive: true } target
+            || HasEffect(target, charge.HitMarker))
+        {
+            return true;
+        }
+
+        var toTarget = new Vector3(target.Position.X - npc.Position.X, target.Position.Y - npc.Position.Y, 0f);
+        var velocity = _shard.Physics.GetNpcVelocity(npc);
+        return Vector3.Dot(toTarget, charge.Velocity) <= 0f
+            || (charge.Seconds > _chargeStuckGraceSeconds && new Vector2(velocity.X, velocity.Y).Length() < _chargeStuckSpeed);
+    }
+
+    private void RunAssists()
+    {
+        var now = _shard.CurrentTimeLong;
+        for (var i = _assists.Count - 1; i >= 0; i--)
+        {
+            var (npcId, attackerId, at) = _assists[i];
+            if (now < at)
+            {
+                continue;
+            }
+
+            _assists.RemoveAt(i);
+            if (_shard.Entities.TryGetValue(npcId, out var entity) && entity is CharacterEntity { IsAlive: true, NpcMovement: { } comp } npc
+                && _shard.Entities.TryGetValue(attackerId, out var other) && other is CharacterEntity { IsAlive: true } attacker)
+            {
+                Aggro(npc, comp, attacker, now);
+            }
+        }
+    }
+
+    // Damage turns one that is walking home around right away
+    private void Aggro(CharacterEntity npc, NpcMovementComponent comp, CharacterEntity attacker, ulong now)
+    {
+        if (comp.IsReturning)
+        {
+            _logger.Debug("{Npc} turns around for {Attacker}", npc, attacker);
+            comp.IsReturning = false;
+        }
+
+        comp.Provoke(attacker.EntityId, now + _provokedDurationMs);
+    }
+
+    private bool WasHitRecently(NpcMovementComponent comp) => comp.LastDamagedAt != 0 && _shard.CurrentTimeLong < comp.LastDamagedAt + _chaseAfterHitMs;
+
+    private void Regenerate(CharacterEntity npc, NpcMovementComponent comp, float dt)
+    {
+        var health = npc.CurrentHealth;
+        var max = npc.MaxHealth.Value;
+        if (health >= max || _shard.CurrentTimeLong < comp.LastDamagedAt + _regenDelayMs
+            || SDBInterface.GetMonster(npc.StaticInfo.CharacterTypeId) is not { HealthRegen: > 0f } monster)
+        {
+            return;
+        }
+
+        npc.SetCurrentHealth(Math.Min(max, health + Math.Max(1, (int)(max * monster.HealthRegen / 100f * dt))));
+    }
+
+    // Nearest hostile player in the aggro radius, unless its group only fights back, otherwise whoever provoked it. Neutral
+    // monsters only fight whoever provoked them.
     private CharacterEntity? FindAggroTarget(CharacterEntity npc, NpcMovementComponent comp, float radius)
     {
         CharacterEntity? best = null;
         var bestDist = float.MaxValue;
-        foreach (var entity in _shard.Entities.Values)
+        if (comp.Group is not { Rules.AttacksOnSight: false })
         {
-            if (entity is not CharacterEntity { IsNpc: false, IsAlive: true } player)
+            foreach (var entity in _shard.Entities.Values)
             {
-                continue;
-            }
+                if (entity is not CharacterEntity { IsNpc: false, IsAlive: true } player)
+                {
+                    continue;
+                }
 
-            if (!_hostility.CanDamage(npc, player))
-            {
-                continue;
-            }
+                if (_hostility.GetStance(npc, player) != HostilityStance.Hostile)
+                {
+                    continue;
+                }
 
-            if (player.NotTargetable || IsHiddenFromNpcs(player))
-            {
-                continue;
-            }
+                if (player.NotTargetable || IsHiddenFromNpcs(player))
+                {
+                    continue;
+                }
 
-            var d = HorizontalDistance(npc.Position, player.Position);
-            if (d <= radius && d < bestDist)
-            {
-                bestDist = d;
-                best = player;
+                var d = HorizontalDistance(npc.Position, player.Position);
+                if (d <= radius && d < bestDist)
+                {
+                    bestDist = d;
+                    best = player;
+                }
             }
         }
 
         if (best == null && comp.ProvokedBy != 0 && _shard.CurrentTimeLong < comp.ProvokedUntil
             && _shard.Entities.TryGetValue(comp.ProvokedBy, out var provoker)
-            && provoker is CharacterEntity { IsNpc: false, IsAlive: true, NotTargetable: false } attacker
+            && provoker is CharacterEntity { IsAlive: true, NotTargetable: false } attacker
             && !IsHiddenFromNpcs(attacker)
             && _hostility.CanDamage(npc, attacker)
             && HorizontalDistance(npc.Position, attacker.Position) <= _provokedLeashDistance)
@@ -383,7 +586,7 @@ public sealed class NpcBehaviorSystem
     // Ranged fire control: drives the WeaponSim fire state machine while the target is in weapon range AND visible.
     // NPC attacks are 1ms trigger presses: FireBurst at T, FireEnd at T+1. By default they repeat every shot spacing
     // for triggerPullTime and then rest for fireRestDuration; singlePress behaviors press once per attack interval.
-    private void RunCombatFire(CharacterEntity npc, ResolvedBehavior combat, CharacterEntity target, float combatDist, float dt, bool los)
+    private void RunCombatFire(CharacterEntity npc, ResolvedBehavior combat, CharacterEntity target, float combatDist, float reach, float dt, bool los)
     {
         var dist = HorizontalDistance(npc.Position, target.Position);
         var range = WeaponRange(npc);
@@ -402,7 +605,7 @@ public sealed class NpcBehaviorSystem
         if (!combat.Cadence.SinglePress)
         {
             RunBurstFire(npc, combat, details, inRange, dt);
-            RunAbilityTimers(npc, combat, target, combatDist, dist, dt, los);
+            RunAbilityTimers(npc, combat, target, combatDist - reach, dist - reach, dt, los);
             return;
         }
 
@@ -412,7 +615,7 @@ public sealed class NpcBehaviorSystem
         if (!inRange)
         {
             _fireRest[npc.EntityId] = interval;
-            RunAbilityTimers(npc, combat, target, combatDist, dist, dt, los);
+            RunAbilityTimers(npc, combat, target, combatDist - reach, dist - reach, dt, los);
             return;
         }
 
@@ -427,7 +630,7 @@ public sealed class NpcBehaviorSystem
 
         _fireRest[npc.EntityId] = restLeft;
 
-        RunAbilityTimers(npc, combat, target, combatDist, dist, dt, los);
+        RunAbilityTimers(npc, combat, target, combatDist - reach, dist - reach, dt, los);
     }
 
     private void RunHeldTrigger(CharacterEntity npc, ResolvedBehavior combat, CharacterEntity.ActiveWeaponDetails details, bool inRange, float dt)
@@ -598,7 +801,7 @@ public sealed class NpcBehaviorSystem
         return !hit.Hit || hit.HitEntityId == target.EntityId;
     }
 
-    // Ability (am1/am2) cadence: when a slot's cooldown has elapsed, the target is within the ability's max distance,
+    // Ability (am1/am2) cadence: when a slot's cooldown has elapsed, the target is between the ability's min and max distance,
     // the NPC can see the target, and the behavior's chance roll passes, activate the ability (see CastAbility). The
     // cooldown is spent whether or not the chance roll succeeds, so a failed roll just skips this cycle.
     private void RunAbilityTimers(CharacterEntity npc, ResolvedBehavior combat, CharacterEntity target, float combatDist, float dist, float dt, bool los)
@@ -624,7 +827,7 @@ public sealed class NpcBehaviorSystem
             var cooldown = a.Cooldown is float c ? c * _msToSeconds : _defaultAbilityCooldownSeconds;
             var maxDist = a.MaxDist ?? combatDist;
             timers[a.Slot] -= dt;
-            if (timers[a.Slot] > 0f || dist > maxDist || !los)
+            if (timers[a.Slot] > 0f || dist > maxDist || dist < (a.MinDist ?? 0f) || !los)
             {
                 continue;
             }
@@ -654,7 +857,17 @@ public sealed class NpcBehaviorSystem
     private void CastAbility(CharacterEntity npc, CharacterEntity target, uint abilityId, int slot)
     {
         var time = _shard.CurrentTime;
-        _shard.Abilities.HandleActivateAbility(_shard, npc, abilityId, time, new AptitudeTargets(target));
+
+        _shard.Abilities.HandleActivateAbility(_shard, npc, abilityId, time, new AptitudeTargets(target), initiate: context => context.DamagePoints = npc.GetActiveWeaponDetails()?.WeaponProfile.DamagePerRound ?? 0);
+
+        if (_charges.TryGetValue(abilityId, out var charge))
+        {
+            var toTarget = new Vector3(target.Position.X - npc.Position.X, target.Position.Y - npc.Position.Y, 0f);
+            if (toTarget.LengthSquared() > 0.01f)
+            {
+                _activeCharges[npc.EntityId] = new Charge(target.EntityId, charge.Effect, charge.HitMarker, Vector3.Normalize(toTarget) * charge.Speed);
+            }
+        }
 
         _logger.Debug(
             "[Behavior] npc={EntityId} cast am{Slot}Id={AbilityId} -> target={TargetId}",
@@ -734,5 +947,14 @@ public sealed class NpcBehaviorSystem
         public float RestLeft;
         public bool Scoped;
         public uint ScopeTime;
+    }
+
+    private sealed class Charge(ulong targetId, uint effect, uint hitMarker, Vector3 velocity)
+    {
+        public ulong TargetId { get; } = targetId;
+        public uint Effect { get; } = effect;
+        public uint HitMarker { get; } = hitMarker;
+        public Vector3 Velocity { get; } = velocity;
+        public float Seconds { get; set; }
     }
 }

@@ -3,15 +3,18 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using DotRecast.Detour.Crowd;
+using GameServer.Entities;
 using GameServer.Entities.Character;
+using GameServer.Entities.Vehicle;
 using GameServer.Enums;
 using GameServer.Navigation;
 using GameServer.Systems.Ai.Behavior;
+using GameServer.Systems.Combat;
 
 namespace GameServer.Systems.Ai;
 
-/// <summary>Precomputed NPC movement speeds (see <see cref="NpcSpeedCalculator" />).</summary>
-public readonly record struct NpcSpeeds(float Run, float Sprint, float Crouch);
+/// <summary>Precomputed NPC movement speeds (see <see cref="NpcSpeedCalculator" />), the turn rate in degrees per second, 0 for no limit.</summary>
+public readonly record struct NpcSpeeds(float Run, float Sprint, float Crouch, float TurnRate = 0f);
 
 /// <summary>
 ///     Per-NPC movement state, owned by a <see cref="CharacterEntity" />.
@@ -46,6 +49,16 @@ public sealed class NpcMovementComponent
     public NavigationLayer? Navigation { get; set; }
 
     public NpcBehaviorConfig Behavior { get; }
+
+    /// <summary>The herd or squad the NPC fights with, null for one on its own.</summary>
+    public NpcGroup? Group { get; set; }
+
+    /// <summary>Gave up a chase and walks back to its home, it only fights again once it gets hit.</summary>
+    public bool IsReturning { get; set; }
+
+    /// <summary>When it was last damaged, in shard time.</summary>
+    public ulong LastDamagedAt { get; set; }
+
     public NpcSpeeds Speeds { get; }
     public Vector3 Destination { get; private set; }
 
@@ -309,6 +322,33 @@ public sealed class NpcMovementComponent
     {
         ProvokedBy = attackerId;
         ProvokedUntil = until;
+    }
+
+    public bool IsProvokedBy(ulong entityId, ulong now) => ProvokedBy == entityId && now < ProvokedUntil;
+
+    public void Calm()
+    {
+        ProvokedBy = 0;
+        ProvokedUntil = 0;
+    }
+
+    /// <summary>
+    ///     Whether the NPC's attacks hurt <paramref name="target"/>: its enemies, players it isn't friendly to and whoever
+    ///     provoked it. Never its own group, and not an NPC it's only neutral to, e.g. a neighboring herd of another faction.
+    /// </summary>
+    public bool MayHurt(IEntity target, HostilityStance stance, ulong now)
+    {
+        if (Group?.Contains(target) == true)
+        {
+            return false;
+        }
+
+        return stance switch
+        {
+            HostilityStance.Hostile => true,
+            HostilityStance.Neutral => target is CharacterEntity { IsPlayerControlled: true } or VehicleEntity { IsPlayerControlled: true } || IsProvokedBy(target.EntityId, now),
+            _ => false,
+        };
     }
 
     /// <summary>Records whether the combat target is currently visible (set by the behavior system each tick).</summary>

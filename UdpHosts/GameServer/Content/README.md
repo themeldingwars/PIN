@@ -8,6 +8,7 @@ Everything the game server places in the world that the 1962 client never shippe
 schemas/<kind>.schema.json   one JSON schema per kind of content
 schemas/common.schema.json   data types the schemas share, e.g. vector3, quaternion and id
 spawn-tables/<family>.json   spawn tables, shared by every zone, e.g. brontodons.json
+loot-fixes/<family>.json     items the SDB's loot tables are missing
 zones/<zone id>/<kind>.json  what a zone has of that kind, a missing file means none
 zones/<zone id>/zone.json    settings of the whole zone, a missing file or field means the defaults
 ```
@@ -20,9 +21,11 @@ The kinds so far:
 - `encounters`: what runs in the zone, LGV races and melding repulsors so far, the `type` field says which
 - `regions`: where NPCs spawn, each with a shape (a circle or a polygon), a spawn table and how many groups it keeps alive
 
-A spawn table lists groups with a weight, e.g. a herd of a Herdmaster and three to five Brontodons. A spawn picks one group and spawns all of its members, the group respawns once all of them are dead. Table ids are unique across the files in `spawn-tables`, since regions refer to tables by id only. A group's `style` says how its members behave together: a `herd` shares a home and drifts around it, `solo` members each keep the spot they spawned at. `spread` is how far they spread around their home, the style's default when left out.
+A spawn table lists groups with a weight, e.g. a herd of a Herdmaster and three to five Brontodons. A spawn picks one group and spawns all of its members, the group respawns once all of them are dead. Table ids are unique across the files in `spawn-tables`, since regions refer to tables by id only. A group's `style` says how its members behave together: a `herd` shares a home and drifts around it, `solo` members each keep the spot they spawned at. `spread` is how far they spread around their home, `leash_distance` how far they chase someone from it, `assist_distance` how close the others have to be to a member that gets hit to join in and `attacks_on_sight` whether they start fights or only fight back, the style's defaults when left out. A table with `activated_by` is what an ability's ActivateSpawnTable command spawns next to its caster, e.g. a Herdmaster calling for help.
 
 `zone.json` holds the defaults of the zone's regions under `population`: `activation_radius`, how close a player has to come to a region's edge for it to fill (300 m), and `despawn_after_seconds`, how long it keeps its NPCs after the last player left (180 s). A region can override both. Everything else about spawning, the tick rate and how members find a spot, stays in the code.
+
+A loot fix adds items to one of the SDB's loot tables, for drops the 1962 SDB lost, e.g. the Brontodon Ivory.
 
 ## Rules
 
@@ -35,7 +38,7 @@ A spawn table lists groups with a weight, e.g. a herd of a Herdmaster and three 
 
 ## Trying changes
 
-Set `WatchContent` to `true` and `ContentPath` to this folder in the `GameServer` section of `appsettings.json`, then the game server reloads a zone whenever one of its files changes. Without `ContentPath` it reads the copy in the build output, which doesn't see your edits. Deployables, regions, spawn tables and the population settings in `zone.json` change in the running game right away, the other kinds only after a restart. A file with problems is logged and the zone keeps what it had.
+Set `WatchContent` to `true` and `ContentPath` to this folder in the `GameServer` section of `appsettings.json`, then the game server reloads a zone whenever one of its files changes. Without `ContentPath` it reads the copy in the build output, which doesn't see your edits. Deployables, regions, spawn tables, loot fixes and the population settings in `zone.json` change in the running game right away, the other kinds only after a restart. A file with problems is logged and the zone keeps what it had.
 
 In the game, `regions` lists the spawn regions near you with what's alive in them, and `region_respawn <id>` spawns a region's groups anew. A region only has NPCs while a player is within its activation radius.
 

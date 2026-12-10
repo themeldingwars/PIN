@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Numerics;
+using Shared.Content.Loot;
 using Shared.Content.Spawns;
 using Shared.Content.Zones;
 
@@ -97,6 +98,28 @@ public sealed class ContentValidatorTests
         var problems = ContentValidator.Validate([new SpawnTableFile("brontodons", [table])]);
 
         Assert.HasCount(3, problems);
+    }
+
+    [TestMethod]
+    public void Validate_FindsACommandThatActivatesTwoTables()
+    {
+        var herd = new SpawnTable { Id = "brontodon-herd", RespawnSeconds = new NumberRange(60, 60), Groups = [new SpawnGroup { Members = [new SpawnMember { Monster = 582 }] }], ActivatedBy = [515552] };
+
+        var problems = ContentValidator.Validate([new SpawnTableFile("brontodons", [herd, herd with { Id = "brontodon-call" }])]);
+
+        Assert.HasCount(1, problems);
+        StringAssert.Contains(problems[0].Message, "command 515552");
+    }
+
+    [TestMethod]
+    public void Validate_FindsALootFixThatCanNeverDrop()
+    {
+        var fix = new LootFix { Id = "brontodon-ivory", Table = 5445, Items = [new LootFixItem { Item = 95084, Probability = 0 }] };
+
+        var problems = ContentValidator.Validate([new LootFixFile("brontodons", [fix])]);
+
+        Assert.HasCount(1, problems);
+        StringAssert.Contains(problems[0].Message, "never drop");
     }
 
     [TestMethod]

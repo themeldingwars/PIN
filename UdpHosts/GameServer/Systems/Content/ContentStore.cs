@@ -8,6 +8,7 @@ using System.Threading;
 using GameServer.StaticDB;
 using Serilog;
 using Shared.Content;
+using Shared.Content.Loot;
 using Shared.Content.Spawns;
 using Shared.Content.Zones;
 using Shared.Content.Zones.Encounters;
@@ -18,6 +19,7 @@ namespace GameServer.Systems.Content;
 public sealed class ContentStore
 {
     private const string _spawnTablesReload = "spawn-tables";
+    private const string _lootFixesReload = "loot-fixes";
     private static readonly TimeSpan _reloadDelay = TimeSpan.FromMilliseconds(300);
 
     private readonly ConcurrentDictionary<uint, ZoneContent> _zones = new();
@@ -42,6 +44,8 @@ public sealed class ContentStore
 
     public IReadOnlyDictionary<string, SpawnTable> SpawnTables { get; private set; } = new Dictionary<string, SpawnTable>();
 
+    public IReadOnlyDictionary<uint, IReadOnlyList<LootFixItem>> LootFixes { get; private set; } = new Dictionary<uint, IReadOnlyList<LootFixItem>>();
+
     /// <summary>Loads the spawn tables and every zone. Needs the SDB, the content refers to it.</summary>
     /// <exception cref="InvalidDataException">A file can't be read or the content has problems, the log lists them.</exception>
     public void Load()
@@ -50,6 +54,8 @@ public sealed class ContentStore
 
         var failed = !TryLoadSpawnTables(out var spawnTables);
         SpawnTables = spawnTables ?? new Dictionary<string, SpawnTable>();
+        failed |= !TryLoadLootFixes(out var lootFixes);
+        LootFixes = lootFixes ?? new Dictionary<uint, IReadOnlyList<LootFixItem>>();
         foreach (var zoneId in ContentFolder.Zones(Root))
         {
             if (TryLoadZone(zoneId, SpawnTables, out var zone))
@@ -76,6 +82,11 @@ public sealed class ContentStore
             _zones.Values.Sum(z => z.Encounters.Count),
             _zones.Values.Sum(z => z.Regions.Count),
             SpawnTables.Count);
+
+        if (LootFixes.Count > 0)
+        {
+            _logger.Information("Fixed the loot of {LootTables} SDB loot tables", LootFixes.Count);
+        }
     }
 
     public ZoneContent Zone(uint zoneId) => _zones.TryGetValue(zoneId, out var zone) ? zone : new ZoneContent(zoneId);
@@ -125,6 +136,27 @@ public sealed class ContentStore
             {
                 yield return new ContentProblem(null, ContentKinds.SpawnTables.Name, table.Key, $"monster {monster} isn't in the SDB");
             }
+
+            foreach (var command in (table.ActivatedBy ?? []).Where(id => CustomDBInterface.GetActivateSpawnTableCommandDef(id) == null))
+            {
+                yield return new ContentProblem(null, ContentKinds.SpawnTables.Name, table.Key, $"{command} isn't an ActivateSpawnTable command");
+            }
+        }
+    }
+
+    private static IEnumerable<ContentProblem> CheckSdb(IEnumerable<LootFix> fixes)
+    {
+        foreach (var fix in fixes)
+        {
+            if (SDBInterface.GetLootTable(fix.Table) == null)
+            {
+                yield return new ContentProblem(null, ContentKinds.LootFixes.Name, fix.Key, $"loot table {fix.Table} isn't in the SDB");
+            }
+
+            foreach (var item in fix.Items.Where(i => SDBInterface.GetRootItem(i.Item) == null))
+            {
+                yield return new ContentProblem(null, ContentKinds.LootFixes.Name, fix.Key, $"item {item.Item} isn't in the SDB");
+            }
         }
     }
 
@@ -138,6 +170,10 @@ public sealed class ContentStore
         else if (ContentFolder.IsSpawnTableFile(Root, path))
         {
             ScheduleReload(_spawnTablesReload, ReloadSpawnTables);
+        }
+        else if (ContentFolder.IsLootFixFile(Root, path))
+        {
+            ScheduleReload(_lootFixesReload, ReloadLootFixes);
         }
     }
 
@@ -206,6 +242,46 @@ public sealed class ContentStore
         SpawnTables = after;
         _logger.Information("Reloaded the spawn tables");
         SpawnTablesChanged?.Invoke(before, after);
+    }
+
+    // Rolls read them live, nothing has to be told
+    private void ReloadLootFixes()
+    {
+        if (!TryLoadLootFixes(out var after))
+        {
+            _logger.Warning("Keeping the previous loot fixes");
+            return;
+        }
+
+        LootFixes = after;
+        _logger.Information("Reloaded the loot fixes");
+    }
+
+    private bool TryLoadLootFixes(out IReadOnlyDictionary<uint, IReadOnlyList<LootFixItem>> fixes)
+    {
+        IReadOnlyList<LootFixFile> files;
+        try
+        {
+            files = ContentFolder.LoadLootFixes(Root);
+        }
+        catch (Exception e) when (e is ContentException or IOException)
+        {
+            _logger.Error("Can't read the loot fixes: {Error}", e.Message);
+            fixes = null;
+            return false;
+        }
+
+        var all = files.SelectMany(file => file.Fixes).ToList();
+        var problems = ContentValidator.Validate(files).Concat(CheckSdb(all)).ToList();
+        foreach (var problem in problems)
+        {
+            _logger.Error("Content problem in {Problem}", problem);
+        }
+
+        fixes = problems.Count == 0
+            ? all.GroupBy(fix => fix.Table).ToDictionary(g => g.Key, g => (IReadOnlyList<LootFixItem>)g.SelectMany(fix => fix.Items).ToList())
+            : null;
+        return fixes != null;
     }
 
     private bool TryLoadSpawnTables(out IReadOnlyDictionary<string, SpawnTable> tables)
