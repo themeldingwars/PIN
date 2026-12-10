@@ -45,6 +45,11 @@ public class Channel
     private const byte _gssMessageRefIdAssign = 9;
     private const int _refIdSize = 2;
 
+    // An entry of a routed multiple message: its size (1 byte below 32, 2 bytes up to 8191), the view's ref id or
+    // 0xFFFF followed by the entity id, the message id and the message
+    private const int _maxRoutedEntrySize = 0x1FFF;
+    private const int _routedEntityIdSize = 8;
+
     private static readonly byte[] _xorByte = [0xFF, 0xAA, 0xCC];
 
     private readonly ILogger _logger;
@@ -56,8 +61,11 @@ public class Channel
     private readonly int _channelFramingSize;
     private readonly int _maxMessageSize;
     private readonly ReliableSender? _reliable;
+    private readonly UnreliableSender? _unreliable;
+    private readonly object _heldBackLock = new();
+    private readonly List<(ulong WireId, byte[][] Frames)> _heldBack = [];
+    private readonly Dictionary<ulong, ushort> _heldBackRefIds = [];
 
-    private int _sendSequenceNumber;
     private ushort _lastAck;
     private ushort _lastReceivedSequenceNumber;
     private ulong _receivedSequenceMask;
@@ -82,6 +90,7 @@ public class Channel
         _outgoingPackets = new ConcurrentQueue<Memory<byte>>();
         _incomingSplitMessagePackets = [];
         _reliable = isReliable ? new ReliableSender() : null;
+        _unreliable = isSequenced && !isReliable ? new UnreliableSender(channelType, _maxMessageSize) : null;
     }
 
     public delegate void PacketAvailableDelegate(GamePacket packet);
@@ -111,7 +120,11 @@ public class Channel
         _incomingPackets.Enqueue(packet);
     }
 
-    public void Process(CancellationToken ct)
+    /// <summary>
+    ///     Sends what was queued since the last call: resends and new frames on reliable channels, the numbered frames
+    ///     on the unreliable one
+    /// </summary>
+    public void Flush()
     {
         while (_outgoingPackets.TryDequeue(out var qi))
         {
@@ -124,6 +137,11 @@ public class Channel
             return;
         }
 
+        _unreliable?.Flush(_client.Send);
+    }
+
+    public void Process(CancellationToken ct)
+    {
         while (_incomingPackets.TryDequeue(out var packet))
         {
             var sequenceNumber = (ushort)0;
@@ -300,10 +318,21 @@ public class Channel
     /// <returns>true if the operation succeeded, false in all other cases</returns>
     public bool SendGssScopeOut(ulong entityId, byte typecode)
     {
+        // Reliable frames go out before the unreliable ones, and the client drops what comes for a view after its
+        // scope out, so this waits for the view's unreliable messages of the tick
+        var holdBack = _reliable != null && _client.NetChannels[ChannelType.UnreliableGss].HasQueued(entityId, typecode);
+        if (holdBack && _client.Views.TryGetRefId(entityId, typecode, out var refId))
+        {
+            lock (_heldBackLock)
+            {
+                _heldBackRefIds[ViewSync.WireId(entityId, typecode)] = refId;
+            }
+        }
+
         _client.Views.Removed(entityId, typecode);
         Span<byte> prefix = stackalloc byte[_gssHeaderSize];
         WriteGssHeader(prefix, entityId, _gssMessageScopeOut, typecode);
-        return SendGss(prefix, ReadOnlySpan<byte>.Empty, typecode, entityId, _gssMessageScopeOut);
+        return SendGss(prefix, ReadOnlySpan<byte>.Empty, typecode, entityId, _gssMessageScopeOut, holdBack);
     }
 
     /// <summary>
@@ -398,6 +427,14 @@ public class Channel
             return false;
         }
 
+        // The view scoped out and in again within the tick, the client takes a keyframe for a view it still has as a
+        // refresh. Its held back scope out would also wipe the ref id assigned below.
+        if (CancelHeldBack(ViewSync.WireId(entityId, wireTypecode)) is { } oldRefId)
+        {
+            // The client still maps the old one
+            _client.Views.Reclaim(entityId, wireTypecode, oldRefId);
+        }
+
         // Generate and send
         view.SerializeToMemory(out var packetMemory);
         if (!SendGssViewKeyframe(entityId, wireTypecode, packetMemory.Span))
@@ -405,7 +442,7 @@ public class Channel
             return false;
         }
 
-        // Live sent ref ids unreliable, a lost one costs a keyframe request
+        // Live sent ref ids unreliable, the client asks for a lost one when a routed message uses it
         if (view is IAeroViewInterface tracked)
         {
             var refId = _client.Views.KeyframeSent(entityId, wireTypecode, tracked, Environment.TickCount64);
@@ -731,7 +768,7 @@ public class Channel
         return Send(prefix, messageData);
     }
 
-    private bool SendGss(ReadOnlySpan<byte> prefix, ReadOnlySpan<byte> messageData, byte typecode, ulong entityId, byte messageId)
+    private bool SendGss(ReadOnlySpan<byte> prefix, ReadOnlySpan<byte> messageData, byte typecode, ulong entityId, byte messageId, bool holdBack = false)
     {
         if (_logger.IsEnabled(LogEventLevel.Verbose))
         {
@@ -739,7 +776,136 @@ public class Channel
         }
 
         _client.Views.Sent(entityId, typecode, Environment.TickCount64);
-        return Send(prefix, messageData);
+        var wireId = ViewSync.WireId(entityId, typecode);
+        if (_unreliable != null && TrySendRouted(prefix, messageData, entityId, typecode, messageId))
+        {
+            return true;
+        }
+
+        return Send(prefix, messageData, wireId, holdBack);
+    }
+
+    /// <summary>
+    ///     Whether messages for the view wait for the next flush
+    /// </summary>
+    /// <param name="entityId">Id of the entity the view represents</param>
+    /// <param name="typecode">Typecode of the view</param>
+    public bool HasQueued(ulong entityId, byte typecode)
+    {
+        return _unreliable?.HasQueued(ViewSync.WireId(entityId, typecode)) ?? false;
+    }
+
+    /// <summary>
+    ///     Forgets the queued messages of views and controllers, see <see cref="ViewSync.Clear" />
+    /// </summary>
+    /// <param name="instanceId">Id of the instance the client leaves</param>
+    public void DropViews(ulong instanceId)
+    {
+        _unreliable?.DropViews(instanceId);
+    }
+
+    /// <summary>
+    ///     Whether the view's scope out waits for the end of the network tick, see <see cref="SendGssScopeOut" />
+    /// </summary>
+    /// <param name="entityId">Id of the entity the view represents</param>
+    /// <param name="typecode">Typecode of the view</param>
+    public bool IsScopingOut(ulong entityId, byte typecode)
+    {
+        var wireId = ViewSync.WireId(entityId, typecode);
+        lock (_heldBackLock)
+        {
+            return _heldBack.Exists(heldBack => heldBack.WireId == wireId);
+        }
+    }
+
+    /// <returns>The ref id the view had before its scope out, if one was held back</returns>
+    private ushort? CancelHeldBack(ulong wireId)
+    {
+        lock (_heldBackLock)
+        {
+            _heldBack.RemoveAll(heldBack => heldBack.WireId == wireId);
+            return _heldBackRefIds.Remove(wireId, out var refId) ? refId : null;
+        }
+    }
+
+    /// <summary>
+    ///     Sends the reliable frames held back until the unreliable ones of the tick were out, see
+    ///     <see cref="SendGssScopeOut" />
+    /// </summary>
+    public void FlushHeldBack()
+    {
+        lock (_heldBackLock)
+        {
+            if (_reliable == null || _heldBack.Count == 0)
+            {
+                return;
+            }
+
+            foreach (var (_, frames) in _heldBack)
+            {
+                _reliable.Enqueue(frames);
+            }
+
+            _heldBack.Clear();
+            _heldBackRefIds.Clear();
+        }
+
+        if (_reliable.Pump(DateTime.UtcNow, _client.Send) is { } failure)
+        {
+            _client.Close($"{failure} on {Type}, {_reliable.InFlightCount} frames unacked");
+        }
+    }
+
+    /// <summary>
+    ///     Queue a message as an entry of a routed multiple message, the way live sent the unreliable messages of views:
+    ///     addressed by the view's ref id, and the ref id assigns by entity id. Controllers and anything else without a
+    ///     ref id go out on their own.
+    /// </summary>
+    /// <returns>true if the message was queued, false if it has to be sent on its own</returns>
+    private bool TrySendRouted(ReadOnlySpan<byte> prefix, ReadOnlySpan<byte> messageData, ulong entityId, byte typecode, byte messageId)
+    {
+        var byEntity = messageId == _gssMessageRefIdAssign;
+        var refId = ViewSync.NoRefId;
+        if (!byEntity && !_client.Views.TryGetRefId(entityId, typecode, out refId))
+        {
+            return false;
+        }
+
+        var inlineFields = prefix[_gssHeaderSize..];
+        var bodySize = _refIdSize + (byEntity ? _routedEntityIdSize : 0) + _messageIdSize + inlineFields.Length + messageData.Length;
+        var sizeSize = bodySize < 0x20 ? 1 : 2;
+        if (bodySize > _maxRoutedEntrySize || UnreliableSender.RoutedHeaderSize + sizeSize + bodySize > _maxMessageSize)
+        {
+            return false;
+        }
+
+        var entry = new byte[sizeSize + bodySize];
+        if (sizeSize == 1)
+        {
+            entry[0] = (byte)bodySize;
+        }
+        else
+        {
+            entry[0] = (byte)(0x80 | (bodySize >> 8));
+            entry[1] = (byte)bodySize;
+        }
+
+        var body = entry.AsSpan(sizeSize);
+        BinaryPrimitives.WriteUInt16LittleEndian(body, refId);
+        body = body[_refIdSize..];
+        if (byEntity)
+        {
+            // The entity id with the typecode in its low byte, as in the GSS header
+            prefix[.._routedEntityIdSize].CopyTo(body);
+            body = body[_routedEntityIdSize..];
+        }
+
+        body[0] = messageId;
+        inlineFields.CopyTo(body[_messageIdSize..]);
+        messageData.CopyTo(body[(_messageIdSize + inlineFields.Length)..]);
+
+        _unreliable!.EnqueueRouted(ViewSync.WireId(entityId, typecode), entry);
+        return true;
     }
 
     /// <summary>
@@ -748,8 +914,10 @@ public class Channel
     /// </summary>
     /// <param name="prefix">Message header and any inline fields, written before the message body</param>
     /// <param name="messageData">Serialized message body</param>
+    /// <param name="wireId">For GSS messages, the entity id with the typecode in its low byte</param>
+    /// <param name="holdBack">Send it on a reliable channel after the unreliable frames of the tick</param>
     /// <returns>true if the operation succeeded, false in all other cases</returns>
-    private bool Send(ReadOnlySpan<byte> prefix, ReadOnlySpan<byte> messageData)
+    private bool Send(ReadOnlySpan<byte> prefix, ReadOnlySpan<byte> messageData, ulong wireId = 0, bool holdBack = false)
     {
         // TODO: Send UGSS messages that are split over RGSS
         var totalSize = prefix.Length + messageData.Length;
@@ -760,7 +928,7 @@ public class Channel
             prefix.CopyTo(destination);
             messageData.CopyTo(destination[prefix.Length..]);
             WriteFraming(buffer, (ushort)buffer.Length, false);
-            Enqueue([buffer]);
+            Enqueue([buffer], wireId, holdBack);
             return true;
         }
 
@@ -784,50 +952,44 @@ public class Channel
             fragments.Add(buffer);
         }
 
-        Enqueue(fragments.ToArray());
+        Enqueue(fragments.ToArray(), wireId, holdBack);
         return true;
     }
 
     private void WriteFraming(byte[] buffer, ushort packetLength, bool isSplit)
     {
-        var destination = buffer.AsSpan();
-
-        // Reliable frames get their sequence number when they go out, see ReliableSender
-        if (IsSequenced && _reliable == null)
-        {
-            unchecked
-            {
-                var sequenceNumber = (ushort)Interlocked.Increment(ref _sendSequenceNumber);
-                if (IsReliable && _logger.IsEnabled(LogEventLevel.Verbose))
-                {
-                    _logger.Verbose("<- {Channel} SeqNum = {SeqNum}", Type, sequenceNumber);
-                }
-
-                BinaryPrimitives.WriteUInt16BigEndian(destination[_channelHeaderSize..], sequenceNumber);
-            }
-        }
-
-        new GamePacketHeader(Type, 0, isSplit, packetLength).Write(destination);
+        // Sequenced frames get their sequence number when they go out, see ReliableSender and UnreliableSender
+        new GamePacketHeader(Type, 0, isSplit, packetLength).Write(buffer);
     }
 
-    private void Enqueue(byte[][] frames)
+    private void Enqueue(byte[][] frames, ulong wireId, bool holdBack)
     {
         if (_reliable != null)
         {
+            lock (_heldBackLock)
+            {
+                // What follows a held back frame for the same view stays behind it, e.g. the keyframe of a view
+                // that scoped in again
+                if (holdBack || (wireId != 0 && _heldBack.Exists(heldBack => heldBack.WireId == wireId)))
+                {
+                    _heldBack.Add((wireId, frames));
+                    return;
+                }
+            }
+
             _reliable.Enqueue(frames);
+            return;
+        }
+
+        if (_unreliable != null)
+        {
+            _unreliable.Enqueue(wireId, frames);
             return;
         }
 
         foreach (var frame in frames)
         {
-            if (IsGSS)
-            {
-                _client.SequencedMessages.Enqueue(frame);
-            }
-            else
-            {
-                _outgoingPackets.Enqueue(frame);
-            }
+            _outgoingPackets.Enqueue(frame);
         }
     }
 

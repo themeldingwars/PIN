@@ -1,6 +1,5 @@
 using System;
 using System.Buffers.Binary;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Net;
@@ -26,7 +25,11 @@ public class NetworkClient : INetworkClient
     private const int _socketIdSize = 4;
     private const int _maxDatagramPayload = PacketServer.MTU - _protocolHeaderSize;
 
+    // A view message that reaches the client before the view's keyframe makes it ask for the keyframe again
+    private static readonly ChannelType[] _sendOrder = [ChannelType.Control, ChannelType.Matrix, ChannelType.ReliableGss, ChannelType.UnreliableGss];
+
     private readonly List<Memory<byte>> _outgoingBatch = [];
+    private readonly object _networkTickLock = new();
     private bool _batchOutgoing;
 
     protected internal NetworkClient(IPEndPoint endPoint, uint socketId, ILogger logger)
@@ -45,7 +48,6 @@ public class NetworkClient : INetworkClient
     public DateTime? NetClosedAt { get; private set; }
     public ImmutableDictionary<ChannelType, Channel> NetChannels { get; private set; }
     public IShard AssignedShard { get; private set; }
-    public ConcurrentQueue<Memory<byte>> SequencedMessages { get; private set; }
     public IPlayer Player { get; private set; }
     public ViewSync Views { get; } = new();
 
@@ -58,7 +60,6 @@ public class NetworkClient : INetworkClient
         NetClientStatus = ClientStatus.Connecting;
         AssignedShard = shard;
         _batchOutgoing = shard.Settings.BatchOutgoingPackets;
-        SequencedMessages = new();
 
         NetChannels = Channel.GetChannels(this, Logger, AssignedShard.Settings.GssProtocolVersion, AssignedShard.Settings.MatrixProtocolVersion).ToImmutableDictionary();
 
@@ -111,25 +112,32 @@ public class NetworkClient : INetworkClient
 
     public virtual void NetworkTick(double deltaTime, ulong currentTime, CancellationToken ct)
     {
-        // A client that crashed or lost its connection never sends CloseConnection
-        var timeout = TimeSpan.FromSeconds(AssignedShard.Settings.ClientTimeoutSeconds);
-        if (NetClosedAt == null && DateTime.UtcNow - NetLastActive > timeout)
+        // An instance transfer hands the client to the target shard from within this, and the senders aren't safe to
+        // flush from two threads
+        lock (_networkTickLock)
         {
-            Close($"nothing received for {timeout.TotalSeconds} s");
-            return;
-        }
+            // A client that crashed or lost its connection never sends CloseConnection
+            var timeout = TimeSpan.FromSeconds(AssignedShard.Settings.ClientTimeoutSeconds);
+            if (NetClosedAt == null && DateTime.UtcNow - NetLastActive > timeout)
+            {
+                Close($"nothing received for {timeout.TotalSeconds} s");
+                return;
+            }
 
-        while (SequencedMessages.TryDequeue(out var qi))
-        {
-            Send(qi);
-        }
+            foreach (var channel in NetChannels.Values)
+            {
+                channel.Process(ct);
+            }
 
-        foreach (var channel in NetChannels.Values)
-        {
-            channel.Process(ct);
-        }
+            foreach (var channelType in _sendOrder)
+            {
+                NetChannels[channelType].Flush();
+            }
 
-        FlushOutgoing();
+            NetChannels[ChannelType.ReliableGss].FlushHeldBack();
+
+            FlushOutgoing();
+        }
     }
 
     /// <summary>
