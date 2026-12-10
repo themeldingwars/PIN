@@ -23,7 +23,7 @@ using VehicleForcedMovement = AeroMessages.GSS.Vehicle.Event.ForcedMovement;
 
 namespace GameServer.Systems.Encounters.Encounters;
 
-public class KisutonLgvChallenge : BaseEncounter, IExitAttachmentHandler, IProximityHandler, ICanTimeout
+public class KisutonLgvChallenge : BaseEncounter, IExitAttachmentHandler, IProximityHandler, ICanTimeout, IParticipantLeftHandler
 {
     public const uint TerminalTypeId = 2499;
     private const ushort _terromotoTurboCobra = 132;
@@ -210,6 +210,18 @@ public class KisutonLgvChallenge : BaseEncounter, IExitAttachmentHandler, IProxi
     public void OnTimeOut()
     {
         DismountAndRemoveVehicle(_vehicle);
+
+        OnFailure();
+    }
+
+    public void OnParticipantLeft(INetworkPlayer player)
+    {
+        if (player != SoloParticipant)
+        {
+            return;
+        }
+
+        RemoveVehicleOfLeftParticipant(_vehicle);
 
         OnFailure();
     }

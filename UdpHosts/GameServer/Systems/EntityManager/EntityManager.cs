@@ -29,6 +29,7 @@ using GameServer.StaticDB.Records.aptfs;
 using GameServer.StaticDB.Records.customdata;
 using GameServer.Systems.Aptitude;
 using GameServer.Systems.Content;
+using GameServer.Systems.Encounters.Encounters;
 using Serilog;
 using Shared.Content;
 using Shared.Content.Zones;
@@ -546,12 +547,24 @@ public class EntityManager
         return _contentDeployables.TryGetValue(contentId, out deployable);
     }
 
+    private void SpawnContentDeployable(ZoneDeployable deployable)
+    {
+        var entity = SpawnDeployable(deployable.Type, deployable.Position, deployable.Orientation);
+
+        if (deployable.Type == LgvRental.TerminalTypeId)
+        {
+            LgvRental.SetUpTerminal(entity);
+        }
+
+        _contentDeployables[deployable.Id] = entity;
+    }
+
     public void SpawnZoneEntities(uint zoneId)
     {
         var content = _shard.Content;
         foreach (var deployable in content.Deployables)
         {
-            _contentDeployables[deployable.Id] = SpawnDeployable(deployable.Type, deployable.Position, deployable.Orientation);
+            SpawnContentDeployable(deployable);
         }
 
         foreach (var melding in content.Meldings)
@@ -608,7 +621,7 @@ public class EntityManager
 
         foreach (var placed in deployables.Added.Concat(deployables.Changed.Select(c => c.After)))
         {
-            _contentDeployables[placed.Id] = SpawnDeployable(placed.Type, placed.Position, placed.Orientation);
+            SpawnContentDeployable(placed);
         }
 
         if (!deployables.IsEmpty)

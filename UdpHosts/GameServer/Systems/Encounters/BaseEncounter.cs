@@ -97,6 +97,17 @@ public abstract class BaseEncounter : IEncounter
         RemoveVehicle(vehicle);
     }
 
+    protected void RemoveVehicleOfLeftParticipant(VehicleEntity vehicle)
+    {
+        if (SoloParticipant.CharacterEntity is { } character && character.AttachedToEntity == vehicle)
+        {
+            vehicle.RemoveOccupant(character);
+            character.ClearAttachedTo();
+        }
+
+        RemoveVehicle(vehicle);
+    }
+
     protected void RemoveVehicle(VehicleEntity vehicle)
     {
         // Give the cleared attachment time to reach the client before the vehicle it was attached to scopes out.

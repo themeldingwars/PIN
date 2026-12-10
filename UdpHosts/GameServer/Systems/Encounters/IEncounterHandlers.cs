@@ -24,3 +24,8 @@ public interface IExitAttachmentHandler
 {
     void OnExitAttachment(BaseEntity targetEntity, INetworkPlayer player);
 }
+
+public interface IParticipantLeftHandler
+{
+    void OnParticipantLeft(INetworkPlayer player);
+}
