@@ -554,6 +554,19 @@ public class WeaponSim
         return RoundAway(weapon.MinRoundsPerBurst + ((rounds - weapon.MinRoundsPerBurst) * (float)(ammo - weapon.MinAmmoPerBurst) / (weapon.AmmoPerBurst - weapon.MinAmmoPerBurst)));
     }
 
+    private static bool CanPayBurst(CharacterEntity entity, AmmoState ammo, WeaponTemplateResult weapon, WeaponProfile profile, float chargeFraction)
+    {
+        if (!ammo.HasAmmo)
+        {
+            return true;
+        }
+
+        var consumption = MathF.Max(0f, entity.GetCurrentStatModifierValue(AptitudeStat.AmmoConsumption));
+        var burstAmmo = BurstAmmo(weapon, profile, chargeFraction, consumption);
+        var perShot = IsChargeScaled(weapon, profile) ? Math.Min(burstAmmo, ammo.Clip) : burstAmmo;
+        return ammo.Clip >= perShot;
+    }
+
     private static bool TryPayRound(AmmoState ammo, ref QueuedRound round)
     {
         if (!ammo.HasAmmo || round.Ammo <= 0)
@@ -1302,9 +1315,22 @@ public class WeaponSim
             && HasRoundsFor(sim.Ammo, weapon)
             && fire.NextShotTime <= time)
         {
-            _logger.Debug("[FireSim] Resuming fire at ready time (server={ServerTime} ready={ReadyTime} press={PressTime})", _shard.CurrentTime, fire.NextShotTime, fire.TriggerHeldTime);
-            sim.NpcChargePending = false;
-            StartFiring(entity, sim, weapon, Math.Max(fire.NextShotTime, fire.TriggerHeldTime));
+            while (sim.Events.Count > 0 && sim.Events[0].Time <= time && EventBeforeShot(sim.Events[0], fire))
+            {
+                var earlier = sim.Events[0];
+                sim.Events.RemoveAt(0);
+                if (HandleFireEventSwitchesMode(entity, sim, activeWeaponDetails, earlier))
+                {
+                    return true;
+                }
+            }
+
+            if (fire.State == WeaponFireStateEnum.Idle && fire.TriggerHeld && fire.TriggerHeldTime < fire.NextShotTime)
+            {
+                _logger.Debug("[FireSim] Resuming fire at ready time (server={ServerTime} ready={ReadyTime} press={PressTime})", _shard.CurrentTime, fire.NextShotTime, fire.TriggerHeldTime);
+                sim.NpcChargePending = false;
+                StartFiring(entity, sim, weapon, Math.Max(fire.NextShotTime, fire.TriggerHeldTime));
+            }
         }
 
         while (true)
@@ -1771,7 +1797,7 @@ public class WeaponSim
                 return true;
             }
 
-            if (details.Weapon.BurstAbility != 0)
+            if (details.Weapon.BurstAbility != 0 && CanPayBurst(entity, sim.Ammo, details.Weapon, details.WeaponProfile, ChargeFraction(entity, sim, details, shotTime)))
             {
                 ActivateWeaponAbility(entity, details.Weapon.BurstAbility, shotTime);
             }
@@ -1921,7 +1947,8 @@ public class WeaponSim
             roundsInPress = sim.Ammo.HasAmmo ? Math.Max(1, sim.Ammo.Clip) : 1;
         }
 
-        if (weapon.BurstAbility != 0 && roundsInPress >= Math.Max(1, (int)weapon.MinRoundsPerBurst))
+        if (weapon.BurstAbility != 0 && roundsInPress >= Math.Max(1, (int)weapon.MinRoundsPerBurst)
+            && (GetActiveProfile(entity, weapon) is not { } profile || CanPayBurst(entity, sim.Ammo, weapon, profile, 0f)))
         {
             ActivateWeaponAbility(entity, weapon.BurstAbility, time);
         }
