@@ -565,6 +565,7 @@ public static class Character_BaseController
             if (loadoutChanged)
             {
                 player.CharacterEntity.ResetCombatState($"switched to loadout {query.LoadoutId}");
+                shard.EntityMan.RemoveTinyObjects(player.CharacterEntity);
                 SendFrameSwitch(client, shard, player, loadout.ChassisID);
                 shard.EventBus.Publish(new LoadoutSwitchedEvent(player.CharacterEntity, query.LoadoutId, loadout.ChassisID));
             }

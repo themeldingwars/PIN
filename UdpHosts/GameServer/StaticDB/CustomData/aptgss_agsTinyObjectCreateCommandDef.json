@@ -2253,32 +2253,38 @@
   {
     "id": 1624910,
     "comment": "",
-    "type": 483
+    "type": 483,
+    "max_from_register": true
   },
   {
     "id": 1625071,
     "comment": "",
-    "type": 455
+    "type": 455,
+    "max_from_register": true
   },
   {
     "id": 1625072,
     "comment": "",
-    "type": 461
+    "type": 461,
+    "max_from_register": true
   },
   {
     "id": 1625073,
     "comment": "",
-    "type": 462
+    "type": 462,
+    "max_from_register": true
   },
   {
     "id": 1625074,
     "comment": "",
-    "type": 463
+    "type": 463,
+    "max_from_register": true
   },
   {
     "id": 1625075,
     "comment": "",
-    "type": 460
+    "type": 460,
+    "max_from_register": true
   },
   {
     "id": 1631446,

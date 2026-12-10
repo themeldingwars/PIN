@@ -1,3 +1,5 @@
+using System;
+using System.Linq;
 using System.Numerics;
 using GameServer.Entities.Character;
 using GameServer.Entities.TinyObject;
@@ -21,6 +23,7 @@ public class TinyObjectCreateCommand : Command, ICommand
         CharacterEntity container;
         Vector3 position;
         var type = Params.Type;
+        var group = Params.MaxFromRegister ? Params.Id : 0;
         if (context.Self is CharacterEntity character)
         {
             container = character;
@@ -30,6 +33,7 @@ public class TinyObjectCreateCommand : Command, ICommand
         {
             container = owner;
             position = creator.Position;
+            group = creator.LimitGroup;
             if (Params.TypeByCreator != null && Params.TypeByCreator.TryGetValue(creator.Info.Id, out var mapped))
             {
                 type = mapped;
@@ -56,7 +60,20 @@ public class TinyObjectCreateCommand : Command, ICommand
             return;
         }
 
-        context.Shard.EntityMan.SpawnTinyObject(type, position, container, context);
+        if (Params.MaxFromRegister && context.Register > 0f)
+        {
+            var max = Math.Max(1, (int)MathF.Round(context.Register));
+            var mines = context.Shard.Entities.Values.OfType<TinyObjectEntity>().Where(tiny => tiny.Container == container && tiny.LimitGroup == group).OrderBy(tiny => tiny.SpawnTime).ToList();
+            for (var i = 0; i <= mines.Count - max; i++)
+            {
+                Logger.Debug("{Command} {CommandId} replaces {Tiny}, {Container} has {Count} of {Max}", nameof(TinyObjectCreateCommand), Params.Id, mines[i], container, mines.Count, max);
+                context.Shard.EntityMan.Remove(mines[i].EntityId);
+            }
+        }
+
+        var spawned = context.Shard.EntityMan.SpawnTinyObject(type, position, container, context);
+        spawned.LimitGroup = group;
+        spawned.SpawnTime = context.Shard.CurrentTime;
         result.SetPass();
     }
 

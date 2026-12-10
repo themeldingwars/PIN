@@ -370,6 +370,14 @@ public class EntityManager
         return carryableEntity;
     }
 
+    public void RemoveTinyObjects(CharacterEntity container)
+    {
+        foreach (var tiny in _shard.Entities.Values.OfType<TinyObjectEntity>().Where(tiny => tiny.Container == container).ToList())
+        {
+            Remove(tiny.EntityId);
+        }
+    }
+
     public TinyObjectEntity SpawnTinyObject(uint type, Vector3 position, CharacterEntity container, Context parent = null)
     {
         var containerIndex = container.GetFreeTinyIndex();

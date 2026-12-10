@@ -1346,8 +1346,19 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     // Get ItemAttributes + WeaponA/WeaponB attributes
     public float GetItemStat(ushort id)
     {
+        // Mine launcher hack
+        if (id == (ushort)ItemAttributeId.WeaponRange && !HasItemStat(id) && HasItemStat((ushort)ItemAttributeId.ArcMineRange))
+        {
+            id = (ushort)ItemAttributeId.ArcMineRange;
+        }
+
         var value = GetRawItemStat(id);
         return IsNpc || CurrentLoadout == null ? value : CurrentLoadout.ScaleAttribute(id, value);
+    }
+
+    public bool HasItemStat(ushort id)
+    {
+        return CurrentLoadout?.ItemAttributes.ContainsKey(id) == true || (WeaponIndex.Index is 1 or 2 && GetActiveWeaponDetails() is { IsEmpty: false } weapon && weapon.Attributes.ContainsKey(id));
     }
 
     public float GetRawItemStat(ushort id)
