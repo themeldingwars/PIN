@@ -76,9 +76,9 @@ public class WeaponSim
 
     public void QueueAbilityProjectile(CharacterEntity entity, PendingAbilityProjectile pending)
     {
-        if (entity.IsPlayerControlled && !_firingAttackAbility && entity.TryGetHeldFire(pending.FireTime, _shard.CurrentTime, out var aim, out var velocity))
+        if (entity.IsPlayerControlled && !_firingAttackAbility && entity.TryGetHeldFire(pending.FireTime, _shard.CurrentTime, out var heldTime, out var aim, out var velocity))
         {
-            OnFireAbilityProjectile(entity, pending, pending.FireTime, aim, velocity);
+            OnFireAbilityProjectile(entity, pending, heldTime, aim, velocity);
             return;
         }
 

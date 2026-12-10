@@ -58,6 +58,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     private const int _maxAbilityProjectilePending = 8; // safety cap for queued ability projectiles
     private const uint _abilityFireWaitMs = 500;
     private const uint _heldFireMs = 100;
+    private const int _abilityFireMatchMs = 49;
     private const int _maxHeldFires = 8;
     private const float _defaultEnergyRechargeDelayMs = 500f;
     private const uint HealthRegenIntervalMs = 1000;
@@ -2366,7 +2367,19 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
 
     public List<PendingAbilityProjectile> TakeAbilityProjectiles(uint fireTime)
     {
-        return TakeAbilityProjectiles(pending => pending.FireTime == fireTime);
+        var exact = TakeAbilityProjectiles(pending => pending.FireTime == fireTime);
+        if (exact.Count > 0 || _pendingAbilityProjectiles.Count == 0)
+        {
+            return exact;
+        }
+
+        var nearest = _pendingAbilityProjectiles.MinBy(pending => Math.Abs(unchecked((int)(pending.FireTime - fireTime))));
+        if (Math.Abs(unchecked((int)(nearest.FireTime - fireTime))) > _abilityFireMatchMs)
+        {
+            return exact;
+        }
+
+        return TakeAbilityProjectiles(pending => pending.ExecutionId == nearest.ExecutionId && pending.FireTime == nearest.FireTime);
     }
 
     public List<PendingAbilityProjectile> TakeOverdueAbilityProjectiles(uint currentTime)
@@ -2385,22 +2398,34 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         _heldFires.Add((time, aim, velocity));
     }
 
-    public bool TryGetHeldFire(uint fireTime, uint currentTime, out Vector3 aim, out Vector3? velocity)
+    public bool TryGetHeldFire(uint fireTime, uint currentTime, out uint time, out Vector3 aim, out Vector3? velocity)
     {
         DropHeldFires(currentTime);
-        foreach (var held in _heldFires)
+        var best = -1;
+        for (var i = 0; i < _heldFires.Count; i++)
         {
-            if (held.Time == fireTime)
+            var offset = Math.Abs(unchecked((int)(_heldFires[i].Time - fireTime)));
+            if (offset <= _abilityFireMatchMs && (best < 0 || offset < Math.Abs(unchecked((int)(_heldFires[best].Time - fireTime)))))
             {
-                aim = held.Aim;
-                velocity = held.Velocity;
-                return true;
+                best = i;
             }
         }
 
-        aim = Vector3.Zero;
-        velocity = null;
-        return false;
+        if (best < 0)
+        {
+            time = 0;
+            aim = Vector3.Zero;
+            velocity = null;
+            return false;
+        }
+
+        (time, aim, velocity) = _heldFires[best];
+        if (time != fireTime)
+        {
+            _heldFires.RemoveAt(best);
+        }
+
+        return true;
     }
 
     /// <summary>
