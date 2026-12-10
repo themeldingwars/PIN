@@ -32,6 +32,7 @@ internal sealed class ReliableSender
     private readonly List<InFlight> _inFlight = [];
 
     private ushort _nextSequence = 1;
+    private ushort _cumulativeAck;
     private DateTime? _windowFullSince;
 
     /// <summary>Frames waiting for room in the window.</summary>
@@ -61,7 +62,7 @@ internal sealed class ReliableSender
     {
         foreach (var frame in _inFlight)
         {
-            if (now - frame.SentAt < ResendTimeout)
+            if (!frame.FastRetransmit && now - frame.SentAt < ResendTimeout)
             {
                 continue;
             }
@@ -74,6 +75,7 @@ internal sealed class ReliableSender
             ResendTimeout = ClampTimeout(ResendTimeout * 1.5);
             frame.SendCount++;
             frame.SentAt = now;
+            frame.FastRetransmit = false;
             Resent++;
             send(ResendCopy(frame));
         }
@@ -86,7 +88,7 @@ internal sealed class ReliableSender
             }
         }
 
-        while (_waiting.Count > 0 && _inFlight.Count < Window)
+        while (_waiting.Count > 0 && HasRoom)
         {
             var frame = _waiting.Dequeue();
             var sequence = _nextSequence++;
@@ -95,7 +97,7 @@ internal sealed class ReliableSender
             send(frame);
         }
 
-        if (_inFlight.Count < Window)
+        if (HasRoom)
         {
             _windowFullSince = null;
             return null;
@@ -107,7 +109,8 @@ internal sealed class ReliableSender
 
     /// <summary>
     ///     Handles a MatrixAck or GSSAck: everything up to <paramref name="cumulative" /> arrived, and so did each of
-    ///     the selective acks past a gap.
+    ///     the selective acks past a gap. Frames older than the newest selective ack that have been out for
+    ///     <see cref="MinResendTimeout" /> go out again with the next pump, like the client's fast retransmit.
     /// </summary>
     /// <returns>The acked frames, oldest first</returns>
     public List<InFlight> Acked(ushort cumulative, ReadOnlySpan<ushort> selective, DateTime now)
@@ -119,6 +122,11 @@ internal sealed class ReliableSender
         if (unchecked((short)(cumulative - lastSent)) > 0)
         {
             return acked;
+        }
+
+        if (unchecked((short)(cumulative - _cumulativeAck)) > 0)
+        {
+            _cumulativeAck = cumulative;
         }
 
         for (var i = _inFlight.Count - 1; i >= 0; i--)
@@ -138,9 +146,33 @@ internal sealed class ReliableSender
             }
         }
 
+        var highest = cumulative;
+        foreach (var sequence in selective)
+        {
+            if (unchecked((short)(sequence - highest)) > 0)
+            {
+                highest = sequence;
+            }
+        }
+
+        if (highest != cumulative)
+        {
+            foreach (var frame in _inFlight)
+            {
+                if (unchecked((short)(frame.Sequence - highest)) < 0 && now - frame.SentAt >= MinResendTimeout)
+                {
+                    frame.FastRetransmit = true;
+                }
+            }
+        }
+
         acked.Reverse();
         return acked;
     }
+
+    // The client drops frames a window or more past the one it waits for, even when selective acks emptied the
+    // frames in flight
+    private bool HasRoom => _inFlight.Count < Window && (ushort)(_nextSequence - _cumulativeAck - 1) < Window;
 
     private static TimeSpan ClampTimeout(TimeSpan timeout)
     {
@@ -169,5 +201,6 @@ internal sealed class ReliableSender
         public byte[] Frame { get; } = frame;
         public DateTime SentAt { get; set; } = sentAt;
         public int SendCount { get; set; } = 1;
+        public bool FastRetransmit { get; set; }
     }
 }

@@ -83,24 +83,75 @@ public static class InstanceTransfer
         }
 
         player.PendingTransfer = null;
-        player.AssignedShard.MigrateOut(player);
-        player.CharacterEntity = null;
-        pending.Target.TransferIn(player);
+        var characterId = player.CharacterId;
+        if (!LoginService.ReserveCharacter(characterId))
+        {
+            // A login of the character on another connection holds it, and would find it on no shard during the move
+            player.Close("another login of the character is under way");
+            return true;
+        }
 
+        // This runs in the middle of the source shard's network tick, whose rest still belongs to the zone the player
+        // leaves. The target takes the client once the source let go of it, on its own thread, or both threads would
+        // work on the client's channels.
+        var source = player.AssignedShard;
+        var target = pending.Target;
         var accountId = (long)player.PlayerId;
         var characterGuid = player.CharacterId + (byte)GuidService.AdditionalTypes.Character;
-        _ = Task.Run(async () =>
+        source.Post(() =>
         {
             try
             {
-                var data = await LoginService.RetrieveCharacterAsync(characterGuid);
-                pending.Target.EventBus.Enqueue(new CharacterDataFetchedEvent(player, data, accountId, pending.Position));
+                source.MigrateOut(player);
             }
-            catch (Exception e)
+            catch
             {
-                _logger.Error(e, "Couldn't move {CharacterId:X} to zone {ZoneId}", player.CharacterId, pending.Target.ZoneId);
-                player.Close("instance transfer failed");
+                LoginService.ReleaseCharacter(characterId);
+                player.Close("its move to another shard failed");
+                throw;
             }
+
+            player.CharacterEntity = null;
+            target.Post(() =>
+            {
+                try
+                {
+                    if (player.NetClosedAt == null)
+                    {
+                        target.TransferIn(player);
+                    }
+                }
+                catch
+                {
+                    // On no shard nothing would tick the client or time it out
+                    player.Close("its move to another shard failed");
+                    throw;
+                }
+                finally
+                {
+                    // From here on the login checks find the client on the target shard
+                    LoginService.ReleaseCharacter(characterId);
+                }
+
+                if (player.NetClosedAt != null)
+                {
+                    return;
+                }
+
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        var data = await LoginService.RetrieveCharacterAsync(characterGuid);
+                        target.EventBus.Enqueue(new CharacterDataFetchedEvent(player, data, accountId, pending.Position));
+                    }
+                    catch (Exception e)
+                    {
+                        _logger.Error(e, "Couldn't move {CharacterId:X} to zone {ZoneId}", player.CharacterId, target.ZoneId);
+                        target.Post(() => player.Close("instance transfer failed"));
+                    }
+                });
+            });
         });
 
         return true;

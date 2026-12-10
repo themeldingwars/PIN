@@ -32,8 +32,8 @@ public class Channel
     private const int _playerIdSize = 8;
     private const int _checksumSize = 4;
 
-    // Number of received sequence numbers remembered for duplicate detection on reliable channels
-    private const int _receivedSequenceWindow = 64;
+    // The Matrix server's HUGG has the client number its frames from 1
+    private const ushort _sequenceStart = 1;
 
     // GSS message ids, relative to the typecode of the view or controller the message belongs to
     private const byte _gssMessageUpdate = 1;
@@ -50,17 +50,13 @@ public class Channel
     private readonly INetworkClient _client;
     private readonly ConcurrentQueue<GamePacket> _incomingPackets;
     private readonly ConcurrentQueue<Memory<byte>> _outgoingPackets;
-    private readonly SortedDictionary<ushort, GamePacket> _incomingSplitMessagePackets;
     private readonly int _channelFramingSize;
     private readonly int _maxMessageSize;
     private readonly ReliableSender? _reliable;
+    private readonly ReliableReceiver? _receiver;
 
     private int _sendSequenceNumber;
-    private ushort _lastAck;
-    private ushort _lastReceivedSequenceNumber;
-    private ulong _receivedSequenceMask;
-    private bool _hasReceivedSequence;
-    private bool _inSplitMode;
+    private ushort _lastUnreliableSequence;
 
     private Channel(ChannelType channelType, bool isSequenced, bool isReliable, bool isGSS, INetworkClient networkClient, ILogger logger, GssVersion gssProtocolVersion, MatrixVersion matrixProtocolVersion)
     {
@@ -78,8 +74,9 @@ public class Channel
 
         _incomingPackets = new ConcurrentQueue<GamePacket>();
         _outgoingPackets = new ConcurrentQueue<Memory<byte>>();
-        _incomingSplitMessagePackets = [];
         _reliable = isReliable ? new ReliableSender() : null;
+        _receiver = isReliable ? new ReliableReceiver(_sequenceStart) : null;
+        _lastUnreliableSequence = unchecked((ushort)(_sequenceStart - 1));
     }
 
     public delegate void PacketAvailableDelegate(GamePacket packet);
@@ -140,58 +137,26 @@ public class Channel
                 }
             }
 
-            // Reliable channels remember the sequence numbers they have already handled. A resend of an
-            // already handled message is acknowledged again, but never handed to the game a second time.
-            var isDuplicate = IsReliable && IsDuplicateSequence(sequenceNumber);
-            if (IsReliable)
+            if (_receiver != null)
             {
-                TrackReceivedSequence(sequenceNumber);
-            }
-
-            if (isDuplicate)
-            {
-                _client.SendAck(Type, sequenceNumber, packet.Received);
-                if (_logger.IsEnabled(LogEventLevel.Debug))
+                if (!Receive(sequenceNumber, packet))
                 {
-                    _logger.Debug("---> Duplicate {Channel} packet SeqNum = {SeqNum}, not handled again", Type, sequenceNumber);
-                }
-
-                continue;
-            }
-
-            if (_inSplitMode)
-            {
-                _incomingSplitMessagePackets[sequenceNumber] = packet;
-                if (!packet.Header.IsSplit)
-                {
-                    // Finish split mode
-                    _inSplitMode = false;
-
-                    var combinedPacket = new GamePacket(packet.Header, CombineSplitMessagePackets(), packet.Received);
-
-                    _client.SendAck(Type, sequenceNumber, packet.Received);
-                    _lastAck = sequenceNumber;
-                    PacketAvailable?.Invoke(combinedPacket);
+                    return;
                 }
             }
-            else if (packet.Header.IsSplit)
+            else if (IsSequenced)
             {
-                // Enter split mode
-                _inSplitMode = true;
-                _incomingSplitMessagePackets[sequenceNumber] = packet;
-                _client.SendAck(Type, sequenceNumber, packet.Received);
-                _lastAck = sequenceNumber;
+                ReceiveUnreliable(sequenceNumber, packet);
             }
             else
             {
-                if (IsReliable && IsNewerSequence(sequenceNumber, _lastAck))
-                {
-                    _client.SendAck(Type, sequenceNumber, packet.Received);
-                    _lastAck = sequenceNumber;
-                }
-
                 PacketAvailable?.Invoke(packet);
             }
+        }
+
+        if (_receiver is { AckPending: true })
+        {
+            _client.SendAck(Type, _receiver.NextToDeliver, _receiver.TakeSelectiveAcks());
         }
     }
 
@@ -540,53 +505,6 @@ public class Channel
     }
 
     /// <summary>
-    ///     Check a received sequence number against the window of sequence numbers already handled
-    /// </summary>
-    /// <param name="sequenceNumber">Sequence number of the received packet</param>
-    /// <returns>true if the sequence number was already handled, false otherwise</returns>
-    private bool IsDuplicateSequence(ushort sequenceNumber)
-    {
-        if (!_hasReceivedSequence)
-        {
-            return false;
-        }
-
-        var delta = unchecked((short)(sequenceNumber - _lastReceivedSequenceNumber));
-        if (delta >= 0)
-        {
-            return delta == 0;
-        }
-
-        return delta > -_receivedSequenceWindow && (_receivedSequenceMask & (1UL << -delta)) != 0;
-    }
-
-    /// <summary>
-    ///     Slide the received sequence number window so resends can be detected
-    /// </summary>
-    /// <param name="sequenceNumber">Sequence number of the packet that is about to be handled</param>
-    private void TrackReceivedSequence(ushort sequenceNumber)
-    {
-        if (!_hasReceivedSequence)
-        {
-            _hasReceivedSequence = true;
-            _lastReceivedSequenceNumber = sequenceNumber;
-            _receivedSequenceMask = 1UL;
-            return;
-        }
-
-        var delta = unchecked((short)(sequenceNumber - _lastReceivedSequenceNumber));
-        if (delta > 0)
-        {
-            _receivedSequenceMask = delta >= _receivedSequenceWindow ? 1UL : (_receivedSequenceMask << delta) | 1UL;
-            _lastReceivedSequenceNumber = sequenceNumber;
-        }
-        else if (delta < 0 && delta > -_receivedSequenceWindow)
-        {
-            _receivedSequenceMask |= 1UL << -delta;
-        }
-    }
-
-    /// <summary>
     ///     Undo the resend obfuscation the client applies to retransmitted data
     /// </summary>
     /// <param name="packet">Received packet with a non-zero resend count</param>
@@ -604,27 +522,59 @@ public class Channel
     }
 
     /// <summary>
-    ///     Concatenate the buffered fragments of a split message, in sequence number order
+    ///     Hands on the messages of a reliable channel in order, however the frames arrive
     /// </summary>
-    /// <returns>The concatenated message data of all buffered fragments</returns>
-    private ReadOnlyMemory<byte> CombineSplitMessagePackets()
+    /// <returns>false when the client was closed</returns>
+    private bool Receive(ushort sequenceNumber, GamePacket packet)
     {
-        var total = 0;
-        foreach (var fragment in _incomingSplitMessagePackets)
+        switch (_receiver!.Receive(sequenceNumber, packet))
         {
-            total += fragment.Value.BytesRemaining;
+            case ReliableReceiver.Outcome.Duplicate:
+                if (_logger.IsEnabled(LogEventLevel.Debug))
+                {
+                    _logger.Debug("---> Duplicate {Channel} packet SeqNum = {SeqNum}, not handled again", Type, sequenceNumber);
+                }
+
+                return true;
+            case ReliableReceiver.Outcome.OutsideWindow:
+                if (_logger.IsEnabled(LogEventLevel.Debug))
+                {
+                    _logger.Debug("---> {Channel} packet SeqNum = {SeqNum} is too far ahead of {Next}, dropped", Type, sequenceNumber, _receiver.NextToDeliver);
+                }
+
+                return true;
+            case ReliableReceiver.Outcome.TooLarge:
+                _client.Close($"split message on {Type} larger than {ReliableReceiver.MaxMessageSize} bytes");
+                return false;
         }
 
-        var combined = new byte[total];
-        var destination = combined.AsSpan();
-        foreach (var fragment in _incomingSplitMessagePackets)
+        while (_receiver.TryDequeue(out var message))
         {
-            fragment.Value.Peek(fragment.Value.BytesRemaining).Span.CopyTo(destination);
-            destination = destination[fragment.Value.BytesRemaining..];
+            PacketAvailable?.Invoke(message);
         }
 
-        _incomingSplitMessagePackets.Clear();
-        return combined;
+        return true;
+    }
+
+    /// <summary>
+    ///     Hands on the newest frames of the unreliable channel only, as the client does. Its unreliable channel
+    ///     doesn't join split frames either, a message too large for one frame goes over a reliable channel.
+    /// </summary>
+    private void ReceiveUnreliable(ushort sequenceNumber, GamePacket packet)
+    {
+        if (!IsNewerSequence(sequenceNumber, _lastUnreliableSequence))
+        {
+            return;
+        }
+
+        _lastUnreliableSequence = sequenceNumber;
+        if (packet.Header.IsSplit)
+        {
+            _logger.Warning("---> Split {Channel} packet SeqNum = {SeqNum}, dropped", Type, sequenceNumber);
+            return;
+        }
+
+        PacketAvailable?.Invoke(packet);
     }
 
     private bool TryValidateView<TView>(out byte wireTypecode)

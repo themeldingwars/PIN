@@ -37,7 +37,7 @@ public class NetworkPlayer : NetworkClient, INetworkPlayer
     {
         CharacterEntity = null;
         Status = IPlayer.PlayerStatus.Connecting;
-        ConnectedAt = (uint)DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        PlayedSince = (uint)DateTimeOffset.UtcNow.ToUnixTimeSeconds();
     }
 
     public ulong PlayerId { get; set; }
@@ -55,7 +55,7 @@ public class NetworkPlayer : NetworkClient, INetworkPlayer
     public CharacterInventory Inventory { get; set; }
     public CharacterUnlocks Unlocks { get; set; }
     public CharacterBattleframes Battleframes { get; set; }
-    public uint ConnectedAt { get; }
+    public uint PlayedSince { get; set; }
     public bool SessionSaved { get; set; }
     public bool TransferringZone { get; set; }
     public bool LoggedOut { get; set; }
@@ -90,9 +90,7 @@ public class NetworkPlayer : NetworkClient, INetworkPlayer
     public void Respawn()
     {
         var outpostId = FindClosestAvailableOutpost(CurrentZone, CurrentOutpostId);
-        var spawnPoint = outpostId == 0 ?
-                             new SpawnPoint { Position = CurrentZone.POIs["spawn"] }
-                             : AssignedShard.Outposts[CurrentZone.ID][outpostId].RandomSpawnPoint;
+        var spawnPoint = SpawnPointAt(CurrentZone, outpostId);
 
         // The first spawn after a move between shards is where the move put the character
         if (ArrivalPosition is { } arrival)
@@ -222,11 +220,13 @@ public class NetworkPlayer : NetworkClient, INetworkPlayer
         }
 
         SessionSaved = true;
+        var now = (uint)DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         _ = GRPCService.SaveCharacterSessionDataAsync(
               CharacterId + (byte)GuidService.AdditionalTypes.Character,
               zone.ID,
               ClosestOutpostId(zone),
-              (uint)DateTimeOffset.UtcNow.ToUnixTimeSeconds() - ConnectedAt);
+              now - PlayedSince);
+        PlayedSince = now;
     }
 
     public uint FindClosestAvailableOutpost(Zone zone, uint targetOutpostId = 0)
@@ -241,7 +241,11 @@ public class NetworkPlayer : NetworkClient, INetworkPlayer
             return zone.DefaultOutpostId;
         }
 
-        var targetOutpost = outposts[targetOutpostId];
+        // A saved outpost can be gone from the zone's content
+        if (!outposts.TryGetValue(targetOutpostId, out var targetOutpost))
+        {
+            return zone.DefaultOutpostId;
+        }
 
         if (!targetOutpost.IsCapturedByHostiles)
         {
@@ -275,9 +279,7 @@ public class NetworkPlayer : NetworkClient, INetworkPlayer
     {
         var spawnPoint = position is { } at
                              ? new SpawnPoint { Position = at }
-                             : outpostId == 0
-                                 ? new SpawnPoint { Position = zone.POIs["spawn"] }
-                                 : AssignedShard.Outposts[zone.ID][outpostId].RandomSpawnPoint;
+                             : SpawnPointAt(zone, outpostId);
 
         // Ensure character entity is placed at the respawn point
         CharacterEntity.PositionAtSpawnPoint(spawnPoint);
@@ -363,5 +365,12 @@ public class NetworkPlayer : NetworkClient, INetworkPlayer
     {
         AssignedShard.EntityMan.OnPlayerLeft(this);
         AssignedShard.EntityMan.Remove(CharacterEntity);
+    }
+
+    private SpawnPoint SpawnPointAt(Zone zone, uint outpostId)
+    {
+        return AssignedShard.Outposts.TryGetValue(zone.ID, out var outposts) && outposts.TryGetValue(outpostId, out var outpost)
+                   ? outpost.RandomSpawnPoint
+                   : new SpawnPoint { Position = zone.POIs["spawn"] };
     }
 }

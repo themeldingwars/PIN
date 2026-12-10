@@ -184,7 +184,23 @@ public class Shard : IShard
         // Handle timeout, reliable retransmission, normal rx/tx
         foreach (var client in Clients.Values)
         {
-            client.NetworkTick(deltaTime, currentTime, ct);
+            try
+            {
+                client.NetworkTick(deltaTime, currentTime, ct);
+            }
+            catch (Exception e)
+            {
+                Logger.Error(e, "Network tick of socket {SocketId} failed", client.SocketId);
+                try
+                {
+                    client.Close("its network tick failed");
+                }
+                catch (Exception closeError)
+                {
+                    // Closing saves and leaves the shard, the broken client state can make that throw too
+                    Logger.Error(closeError, "Closing socket {SocketId} failed", client.SocketId);
+                }
+            }
         }
 
         Metrics.NetworkTick(start);
@@ -295,7 +311,16 @@ public class Shard : IShard
         {
             if (Entities.ContainsKey(player.CharacterId))
             {
-                EntityMan.Remove(player.CharacterId);
+                try
+                {
+                    EntityMan.Remove(player.CharacterId);
+                }
+                catch (Exception e)
+                {
+                    // The login check refuses the character for as long as its entity is here
+                    Logger.Error(e, "Removing the character {CharacterId:X} of socket {SocketId} failed", player.CharacterId, player.SocketId);
+                    Entities.Remove(player.CharacterId);
+                }
             }
 
             Clients.Remove(player.SocketId);
@@ -434,6 +459,8 @@ public class Shard : IShard
         var lastTick = TimeSpan.Zero;
         var nextTick = TimeSpan.Zero;
         var waitHandles = new[] { _wake, ct.WaitHandle };
+        var failedTicks = 0;
+        var lastTickFailureLog = TimeSpan.FromSeconds(-1);
 
         while (!ct.IsCancellationRequested)
         {
@@ -444,9 +471,25 @@ public class Shard : IShard
             if (now >= nextTick)
             {
                 var currentUnixTimestamp = (ulong)DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-                if (!Tick((now - lastTick).TotalMilliseconds, currentUnixTimestamp, ct))
+                try
                 {
-                    break;
+                    if (!Tick((now - lastTick).TotalMilliseconds, currentUnixTimestamp, ct))
+                    {
+                        break;
+                    }
+                }
+                catch (Exception e)
+                {
+                    // Skips the rest of this tick, the shard keeps running. The queued events still go out, so the queue
+                    // can't grow without end, and a tick that fails every time only logs once a second.
+                    EventBus.Flush();
+                    failedTicks++;
+                    if (now - lastTickFailureLog >= TimeSpan.FromSeconds(1))
+                    {
+                        Logger.Error(e, "Tick of shard {ShardId:X16} failed, {FailedTicks} times since the last report", InstanceId, failedTicks);
+                        lastTickFailureLog = now;
+                        failedTicks = 0;
+                    }
                 }
 
                 lastTick = now;

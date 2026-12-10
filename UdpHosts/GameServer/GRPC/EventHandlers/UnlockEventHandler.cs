@@ -32,6 +32,6 @@ public static class UnlockEventHandler
             return;
         }
 
-        _ = player.Unlocks.RefreshAsync();
+        _ = player.Unlocks.RefreshAsync(player);
     }
 }
