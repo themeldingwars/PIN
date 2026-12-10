@@ -187,6 +187,7 @@ public static class Character_CombatController
             Type = activeSwitched || ScopeSelectsAlt(character, character.WeaponIndex.Index) ? WeaponFireEventType.SelectFireMode : WeaponFireEventType.UseScope,
             Value = (byte)query.InScope
         });
+        UpdateScopeEffect(shard, character, query.InScope != 0, query.Time);
     }
 
     [MessageID(GssCharacterCommand.SelectWeapon)]
@@ -476,4 +477,25 @@ public static class Character_CombatController
     }
 
     private static bool ScopeSelectsAlt(CharacterEntity character, byte slot) => character.GetAltSelectingScope(slot) != null;
+
+    private static void UpdateScopeEffect(IShard shard, CharacterEntity character, bool inScope, uint time)
+    {
+        if (character.ScopeEffectId != 0)
+        {
+            shard.Abilities.DoRemoveEffect(character, character.ScopeEffectId, time);
+            character.ScopeEffectId = 0;
+        }
+
+        if (!inScope
+            || character.GetWeaponDetails(0)?.Weapon is not { ScopeId: not 0 } weapon
+            || SDBInterface.GetWeaponScope(weapon.ScopeId) is not { Minzoom: not 0f, Maxzoom: not 0f, Statusfx: not 0 } scope)
+        {
+            return;
+        }
+
+        if (shard.Abilities.DoApplyEffect(scope.Statusfx, character, new Context(shard, character) { InitTime = time, CurrentTime = time }) != null)
+        {
+            character.ScopeEffectId = scope.Statusfx;
+        }
+    }
 }
