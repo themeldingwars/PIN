@@ -491,7 +491,7 @@ public class CustomDBLoader
 
     public Dictionary<uint, ItemAttributeModifierCommandDef> LoadItemAttributeModifierCommandDef()
     {
-        return LoadJSON<ItemAttributeModifierCommandDef>("./StaticDB/CustomData/Todo/aptgss_ItemAttributeModifierCommandDef.json")
+        return LoadJSON<ItemAttributeModifierCommandDef>("./StaticDB/CustomData/aptgss_ItemAttributeModifierCommandDef.json")
             .ToDictionary(row => row.Id);
     }
 

@@ -689,8 +689,8 @@ public class Factory
                 return new TargetFilterBySinAcquiredCommand(SDBInterface.GetTargetFilterBySinAcquiredCommandDef(commandId));
             case CommandType.RequireMovementFlags:
                 return new RequireMovementFlagsCommand(SDBInterface.GetRequireMovementFlagsCommandDef(commandId));
-            // case CommandType.ItemAttributeModifier:
-            //     return new ItemAttributeModifierCommand(CustomDBInterface.GetItemAttributeModifierCommandDef(commandId));
+            case CommandType.ItemAttributeModifier:
+                return new ItemAttributeModifierCommand(CustomDBInterface.GetItemAttributeModifierCommandDef(commandId));
             // case CommandType.MovementTether:
             //     return new MovementTetherCommand(SDBInterface.GetMovementTetherCommandDef(commandId));
             // case CommandType.DamageItemSlot:

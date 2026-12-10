@@ -121,6 +121,8 @@ public class Context
 
     public Dictionary<AptitudeStat, ActiveStatModifier> StatChangelist { get; } = new();
 
+    public Dictionary<ushort, (uint SourceId, float Value)> ItemAttributeChangelist { get; } = new();
+
     public static Context CopyContext(Context original)
     {
         return new Context(original.Shard, original.Initiator, original.Self)

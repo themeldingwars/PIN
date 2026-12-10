@@ -61,7 +61,9 @@
   },
   {
     "id": 1626507,
-    "comment": ""
+    "comment": "Overcharge effect 3639, overheat time 1665 = 250 on the character while active (capture)",
+    "attribute_id": 1665,
+    "value": 250
   },
   {
     "id": 1631730,

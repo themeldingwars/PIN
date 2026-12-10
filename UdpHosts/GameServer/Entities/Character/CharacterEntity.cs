@@ -65,7 +65,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     private const float MaxReportedPositionJump = 25f;
     private const uint TeleportGraceMs = 2000;
     private const float TeleportArrivalRadius = 2f;
-    private static readonly ItemAttributeId[] _characterWeaponBonuses = [ItemAttributeId.WeaponChargeupBonus, ItemAttributeId.ReloadTimeBonus, ItemAttributeId.ClipSizeBonus, ItemAttributeId.AmmoCapacityBonus];
+    private static readonly ItemAttributeId[] _characterWeaponBonuses = [ItemAttributeId.WeaponChargeupBonus, ItemAttributeId.ReloadTimeBonus, ItemAttributeId.ClipSizeBonus, ItemAttributeId.AmmoCapacityBonus, ItemAttributeId.OverheatTime];
     private readonly MapMarkerState[] _mapMarkers = new MapMarkerState[MaxMapMarkerCount];
     private readonly MovementSample[] _movementSamples = new MovementSample[_maxMovementSamples];
     private readonly AimSample[] _aimSamples = new AimSample[_maxAimSamples];
@@ -1399,6 +1399,34 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     {
         _statOverrides[mod.Stat] = mod;
         RefreshStatModifier(mod.Stat);
+    }
+
+    public void RefreshItemAttributeModifiers()
+    {
+        if (CurrentLoadout is not { } loadout)
+        {
+            return;
+        }
+
+        var attributes = new Dictionary<ushort, float>(loadout.ItemAttributes);
+        foreach (var effect in GetActiveEffects())
+        {
+            if (effect is { Context: { } ctx })
+            {
+                foreach (var (id, change) in ctx.ItemAttributeChangelist)
+                {
+                    attributes[id] = attributes.GetValueOrDefault(id) + change.Value;
+                }
+            }
+        }
+
+        SetCharacterStats(CharacterStats with
+        {
+            ItemAttributes = [.. attributes.Where(pair => pair.Value != 0).OrderBy(pair => pair.Key).Select(pair => new StatsData { Id = pair.Key, Value = pair.Value })],
+        });
+
+        RefreshWeaponSlotAttributes(1, loadout.GetPrimaryWeaponAttributes(), attributes, loadout);
+        RefreshWeaponSlotAttributes(2, loadout.GetSecondaryWeaponAttributes(), attributes, loadout);
     }
 
     public void RemoveStatModifier(uint reference, AptitudeStat stat)
@@ -3054,15 +3082,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
             return;
         }
 
-        var attributes = weaponAttributes.ToDictionary(p => p.Id, p => p.Value);
-        foreach (var id in _characterWeaponBonuses)
-        {
-            if (characterAttributes.TryGetValue((ushort)id, out var bonus) && bonus > 0f)
-            {
-                attributes[(ushort)id] = bonus;
-            }
-        }
-
+        var attributes = WithCharacterWeaponBonuses(weaponAttributes, characterAttributes);
         var (mainProfile, altProfile) = WeaponProfile.BuildModes(weaponId, weaponDetails.Main, weaponDetails.Alt, ScaleCategoryAttributes(attributes, scaling));
 
         var main = new ActiveWeaponDetails()
@@ -3111,6 +3131,20 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         {
             altDetails.WeaponProfile = alt;
         }
+    }
+
+    private static Dictionary<ushort, float> WithCharacterWeaponBonuses(StatsData[] weaponAttributes, Dictionary<ushort, float> characterAttributes)
+    {
+        var attributes = weaponAttributes.ToDictionary(p => p.Id, p => p.Value);
+        foreach (var id in _characterWeaponBonuses)
+        {
+            if (characterAttributes.TryGetValue((ushort)id, out var bonus) && bonus > 0f)
+            {
+                attributes[(ushort)id] = bonus;
+            }
+        }
+
+        return attributes;
     }
 
     private static void MergeAttributeRange(Dictionary<ushort, float> result, uint itemId)
@@ -3201,6 +3235,25 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     private bool IsAltFireMode()
     {
         return GetFireMode(WeaponIndex.Index) != 0;
+    }
+
+    private void RefreshWeaponSlotAttributes(int slot, StatsData[] weaponAttributes, Dictionary<ushort, float> characterAttributes, CharacterLoadout loadout)
+    {
+        var main = _weaponDetailsCache?[slot, 0];
+        if (main == null || main.IsEmpty)
+        {
+            return;
+        }
+
+        var attributes = WithCharacterWeaponBonuses(weaponAttributes, characterAttributes);
+        main.Attributes = attributes;
+        var alt = _weaponDetailsCache[slot, 1];
+        if (alt != null && !alt.IsEmpty)
+        {
+            alt.Attributes = attributes;
+        }
+
+        RebuildWeaponSlotProfiles(_weaponDetailsCache, slot, IsNpc ? null : loadout);
     }
 
     private void RebuildWeaponDetailsCache(CharacterLoadout loadout)
