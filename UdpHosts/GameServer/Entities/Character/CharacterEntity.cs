@@ -72,6 +72,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     private readonly Dictionary<AptitudeStat, ActiveStatModifier> _statOverrides = new();
     private readonly List<MovementEffect> _movementEffects = [];
     private readonly List<AmmoOverride> _ammoOverrides = [];
+    private readonly Dictionary<ushort, float> _itemAttributeModifiers = [];
     private readonly Queue<PendingAbilityProjectile> _pendingAbilityProjectiles = new();
     private readonly List<(uint Time, Vector3 Aim, Vector3? Velocity)> _heldFires = [];
     private readonly List<(uint Time, float Before, float After)> _fireRateChanges = [];
@@ -1360,12 +1361,17 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
 
     public bool HasItemStat(ushort id)
     {
-        return CurrentLoadout?.ItemAttributes.ContainsKey(id) == true || (WeaponIndex.Index is 1 or 2 && GetActiveWeaponDetails() is { IsEmpty: false } weapon && weapon.Attributes.ContainsKey(id));
+        return CurrentLoadout?.ItemAttributes.ContainsKey(id) == true || _itemAttributeModifiers.ContainsKey(id) || (WeaponIndex.Index is 1 or 2 && GetActiveWeaponDetails() is { IsEmpty: false } weapon && weapon.Attributes.ContainsKey(id));
     }
 
     public float GetRawItemStat(ushort id)
     {
         float value = CurrentLoadout?.ItemAttributes.GetValueOrDefault(id) ?? 0f;
+        if (!_characterWeaponBonuses.Contains((ItemAttributeId)id))
+        {
+            value += _itemAttributeModifiers.GetValueOrDefault(id);
+        }
+
         if (WeaponIndex.Index is 1 or 2 && GetActiveWeaponDetails() is { IsEmpty: false } weapon)
         {
             value += weapon.Attributes.GetValueOrDefault(id);
@@ -1445,6 +1451,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         }
 
         var attributes = new Dictionary<ushort, float>(loadout.ItemAttributes);
+        _itemAttributeModifiers.Clear();
         foreach (var effect in GetActiveEffects())
         {
             if (effect is { Context: { } ctx })
@@ -1452,6 +1459,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
                 foreach (var (id, change) in ctx.ItemAttributeChangelist)
                 {
                     attributes[id] = attributes.GetValueOrDefault(id) + change.Value;
+                    _itemAttributeModifiers[id] = _itemAttributeModifiers.GetValueOrDefault(id) + change.Value;
                 }
             }
         }

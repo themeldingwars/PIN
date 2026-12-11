@@ -67,7 +67,9 @@
   },
   {
     "id": 1631730,
-    "comment": ""
+    "comment": "Supercharge 15293: Supercharge Active 2096 = 1, Hellfire 14771 and Pulsar 12197/12198 test == 1",
+    "attribute_id": 2096,
+    "value": 1
   },
   {
     "id": 1634983,
