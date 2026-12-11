@@ -3869,7 +3869,9 @@
 	},
 	{
 		"id": 517241,
-		"comment": "Triggered by Effect 206  "
+		"comment": "Triggered by Effect 206  | Gunner takes the turret, removes its unmanned 2418",
+		"effect_id": 2418,
+		"remove_from_self": true
 	},
 	{
 		"id": 518864,
@@ -12273,7 +12275,9 @@
 	},
 	{
 		"id": 1356190,
-		"comment": "Triggered by Effect 203  "
+		"comment": "Triggered by Effect 203  | Gunner leaves, removes 206 from the turret",
+		"effect_id": 206,
+		"remove_from_self": false
 	},
 	{
 		"id": 1356466,
@@ -14653,11 +14657,15 @@
 	},
 	{
 		"id": 1573223,
-		"comment": "Triggered by Effect 15250  "
+		"comment": "Triggered by Effect 15250  | Gunner leaves, removes 4436",
+		"effect_id": 4436,
+		"remove_from_self": true
 	},
 	{
 		"id": 1573224,
-		"comment": "Triggered by Effect 15250  "
+		"comment": "Triggered by Effect 15250  | Gunner leaves, removes 394",
+		"effect_id": 394,
+		"remove_from_self": true
 	},
 	{
 		"id": 1573773,

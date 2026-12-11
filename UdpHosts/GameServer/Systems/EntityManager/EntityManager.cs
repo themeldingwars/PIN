@@ -761,6 +761,11 @@ public class EntityManager
             if (entity is DeployableEntity deployable)
             {
                 DetachNpcGunner(deployable);
+                EjectTurretPlayer(deployable.Turret);
+            }
+            else if (entity is TurretEntity turret)
+            {
+                EjectTurretPlayer(turret);
             }
 
             if (entity is TinyObjectEntity { Container: CharacterEntity { Character_TinyObjectView: { } tinyView } } tinyObject)
@@ -802,6 +807,26 @@ public class EntityManager
 
         _shard.Abilities.DoRemoveEffect(gunner, TurretEntity.TurretControlEffectId, _shard.CurrentTime);
         Remove(gunner.EntityId);
+    }
+
+    public void EjectTurretPlayer(TurretEntity turret)
+    {
+        if (turret?.ControllingPlayer is not { CharacterEntity: { } gunner } player)
+        {
+            return;
+        }
+
+        turret.SetControllingPlayer(null);
+        if (gunner.TurretControlledBy == turret)
+        {
+            gunner.TurretControlledBy = null;
+        }
+
+        if (gunner.AttachedToEntity == turret)
+        {
+            gunner.ClearAttachedTo();
+            player.NetChannels[ChannelType.ReliableGss].SendMessage(new ExitingAttachment { ExitPosition = new Vector3(-0.5f, -0.5f, -0.47f) }, gunner.EntityId);
+        }
     }
 
     public void KeyframeRequest(INetworkClient client, IPlayer player, ulong entityId, byte typecode, uint clientChecksum)
