@@ -22,6 +22,6 @@ public interface IShardManager
     /// </summary>
     IShard CreateInstance(uint zoneId);
 
-    /// <summary>Stops an instance, it has to be empty.</summary>
+    /// <summary>Stops an instance, it has to be empty. Instances nobody was in for a minute close on their own.</summary>
     void CloseInstance(IShard instance);
 }
