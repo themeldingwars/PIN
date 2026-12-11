@@ -1,4 +1,5 @@
 #nullable enable
+using System;
 using System.Numerics;
 using GameServer.Entities;
 using GameServer.Entities.Character;
@@ -26,6 +27,11 @@ public static class CombatTarget
     {
         return entityId != 0 && shard.Entities.TryGetValue(entityId, out var entity) && entity is BaseAptitudeEntity target && IsAlive(target) ? target : null;
     }
+
+    /// <summary>Where an NPC closes in on the target: the nearest point of a deployable's footprint, else its position.</summary>
+    public static Vector3 ReachPoint(IEntity target, Vector3 from) => target is DeployableEntity { Footprint: { } box }
+        ? new Vector3(Math.Clamp(from.X, box.Min.X, box.Max.X), Math.Clamp(from.Y, box.Min.Y, box.Max.Y), from.Z)
+        : target.Position;
 
     public static Vector3 AimPoint(IEntity target) => target is CharacterEntity character
         ? new Vector3(character.Position.X, character.Position.Y, character.Position.Z + character.AimHeights.Torso)
