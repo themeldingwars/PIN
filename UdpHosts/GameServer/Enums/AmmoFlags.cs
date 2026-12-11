@@ -62,6 +62,7 @@ public readonly record struct AmmoFlags(uint Raw)
     public bool Unk18                 => (Raw & (1u << 18)) != 0;
     public bool Unk19                 => (Raw & (1u << 19)) != 0;
     public bool UnkHoming20           => (Raw & (1u << 20)) != 0;
+    public bool PathedHoming          => (Raw & (1u << 24)) != 0;
 
     public static implicit operator AmmoFlags(uint raw) => new(raw);
 
@@ -94,8 +95,9 @@ public readonly record struct AmmoFlags(uint Raw)
         CheckAndAdd(parts, "Unk18", Unk18);
         CheckAndAdd(parts, "Unk19", Unk19);
         CheckAndAdd(parts, "UnkHoming20", UnkHoming20);
+        CheckAndAdd(parts, "PathedHoming", PathedHoming);
 
-        return $"0x{Raw:X5} [{string.Join(", ", parts)}]";
+        return $"0x{Raw:X7} [{string.Join(", ", parts)}]";
     }
 
     private static void CheckAndAdd(List<string> parts, string name, bool value)

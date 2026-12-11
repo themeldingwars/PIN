@@ -58,6 +58,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     private const int _maxAbilityProjectilePending = 8; // safety cap for queued ability projectiles
     private const uint _abilityFireWaitMs = 500;
     private const uint _heldFireMs = 100;
+    private const uint _projectileTargetLifetimeMs = 60000;
     private const int _abilityFireMatchMs = 49;
     private const int _maxHeldFires = 8;
     private const float _defaultEnergyRechargeDelayMs = 500f;
@@ -72,6 +73,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     private readonly Dictionary<AptitudeStat, ActiveStatModifier> _statOverrides = new();
     private readonly List<MovementEffect> _movementEffects = [];
     private readonly List<AmmoOverride> _ammoOverrides = [];
+    private readonly Dictionary<uint, (ulong EntityId, Vector3 Point, uint Expires)> _projectileTargets = [];
     private readonly Dictionary<ushort, float> _itemAttributeModifiers = [];
     private readonly Queue<PendingAbilityProjectile> _pendingAbilityProjectiles = new();
     private readonly List<(uint Time, Vector3 Aim, Vector3? Velocity)> _heldFires = [];
@@ -1379,6 +1381,25 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         }
 
         return value;
+    }
+
+    public void SetProjectileTarget(uint ammoId, ulong entityId, Vector3 point, uint time)
+    {
+        _projectileTargets[ammoId] = (entityId, point, time + _projectileTargetLifetimeMs);
+    }
+
+    public bool TryGetProjectileTarget(uint ammoId, uint time, out ulong entityId, out Vector3 point)
+    {
+        if (_projectileTargets.TryGetValue(ammoId, out var target) && unchecked((int)(target.Expires - time)) > 0)
+        {
+            entityId = target.EntityId;
+            point = target.Point;
+            return true;
+        }
+
+        entityId = 0;
+        point = Vector3.Zero;
+        return false;
     }
 
     public void AddAmmoOverride(AmmoOverride ammoOverride)

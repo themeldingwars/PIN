@@ -82,8 +82,8 @@ public class Factory
                 return new TargetPBAECommand(SDBInterface.GetTargetPBAECommandDef(commandId));
             case CommandType.TargetSelf:
                 return new TargetSelfCommand(SDBInterface.GetTargetSelfCommandDef(commandId));
-            // case CommandType.TargetSingle:
-            //     return new TargetSingleCommand(SDBInterface.GetTargetSingleCommandDef(commandId));
+            case CommandType.TargetSingle:
+                return new TargetSingleCommand(SDBInterface.GetTargetSingleCommandDef(commandId));
             case CommandType.TimeCooldown:
                 return new TimeCooldownCommand(SDBInterface.GetTimeCooldownCommandDef(commandId));
             // case CommandType.ImpactAura:
@@ -360,8 +360,8 @@ public class Factory
                 return new RequireBackstabCommand(SDBInterface.GetRequireBackstabCommandDef(commandId));
             case CommandType.CalldownVehicle:
                 return new CalldownVehicleCommand(CustomDBInterface.GetCalldownVehicleCommandDef(commandId));
-            // case CommandType.SetProjectileTarget:
-            //     return new SetProjectileTargetCommand(SDBInterface.GetSetProjectileTargetCommandDef(commandId));
+            case CommandType.SetProjectileTarget:
+                return new SetProjectileTargetCommand(SDBInterface.GetSetProjectileTargetCommandDef(commandId));
             // case CommandType.SetScopeBubble:
             //     return new SetScopeBubbleCommand(CustomDBInterface.GetSetScopeBubbleCommandDef(commandId));
             // case CommandType.MeldingBubble:

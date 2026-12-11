@@ -30,6 +30,12 @@ public class ProjectileSim
     private const float _reportTimeToleranceMs = 3f;
     private const float _catchAllCrossingMeters = 1.5f;
 
+    private const float _pathedHomingScale = 8f;
+
+    private static readonly Vector3[] _pathedHomingTemplate = [Vector3.Zero, Vector3.UnitZ];
+
+    private static MissileHomingTuning _homingTuning;
+
     private readonly Shard _shard;
     private readonly Serilog.ILogger _logger;
     private readonly DebugProjectileHitCallbacks? _debugCallbacks;
@@ -44,7 +50,7 @@ public class ProjectileSim
         _activeProjectiles = new ConcurrentDictionary<(ulong EntityId, uint TraceId), ActiveProjectile>();
     }
 
-    public void FireProjectile(CharacterEntity entity, uint trace, Vector3 origin, Vector3 direction, Ammo ammo, float range, float projectileSpeed, float impactRadius, float maxRadius, float damage, bool isAbilityProjectile = false, Guid? sourceExecutionId = null, uint? fireTime = null, float headshotMult = 1f, ulong ignoreEntityId = 0, bool carriesRiders = false, uint sourceAbilityId = 0, byte damageTypeOverride = 0, ulong homingTargetId = 0)
+    public void FireProjectile(CharacterEntity entity, uint trace, Vector3 origin, Vector3 direction, Ammo ammo, float range, float projectileSpeed, float impactRadius, float maxRadius, float damage, bool isAbilityProjectile = false, Guid? sourceExecutionId = null, uint? fireTime = null, float headshotMult = 1f, ulong ignoreEntityId = 0, bool carriesRiders = false, uint sourceAbilityId = 0, byte damageTypeOverride = 0, ulong homingTargetId = 0, Vector3? homingPoint = null)
     {
         uint startTime = GetStartTime(fireTime);
         var ammoFlags = new AmmoFlags(ammo.Flags);
@@ -89,6 +95,9 @@ public class ProjectileSim
             IsAlive = true,
             HasHit = false,
             TargetEntityId = homingTargetId,
+            HomingPoint = homingPoint ?? Vector3.Zero,
+            HasHomingPoint = homingPoint.HasValue,
+            HomingStartTime = startTime,
             HitEntityId = 0,
             HitPosition = Vector3.Zero,
             HitNormal = Vector3.Zero,
@@ -110,6 +119,27 @@ public class ProjectileSim
         _activeProjectiles.TryAdd((entity.EntityId, trace), projectile);
         _logger.Debug("Spawned {Type} projectile trace={Trace}, speed={Speed}, range={Range}, lifetime={Lifetime}ms, impactRadius={ImpactRadius}, maxRadius={MaxRadius}, damage={Damage}, catchUp={CatchUp}ms", ammoFlags.Simulation, trace, projectileSpeed, range, lifetimeMs, impactRadius, maxRadius, damage, _shard.CurrentTime - startTime);
         SendDebugSpawn(entity, trace, origin, direction, projectileSpeed);
+    }
+
+    public void RetargetProjectiles(ulong entityId, uint ammoId, ulong targetEntityId, Vector3 point)
+    {
+        foreach (var key in _activeProjectiles.Keys.ToArray())
+        {
+            if (key.EntityId != entityId || !_activeProjectiles.TryGetValue(key, out var projectile))
+            {
+                continue;
+            }
+
+            if (!projectile.IsAlive || projectile.Ammo?.Id != ammoId || projectile.Type != AmmoFlags.SimulationMode.Homing)
+            {
+                continue;
+            }
+
+            projectile.TargetEntityId = targetEntityId;
+            projectile.HomingPoint = point;
+            projectile.HasHomingPoint = targetEntityId == 0;
+            _activeProjectiles[key] = projectile;
+        }
     }
 
     public int DetonateProjectiles(ulong entityId, uint ammoId, uint time)
@@ -353,6 +383,54 @@ public class ProjectileSim
         }
     }
 
+    private static Vector3 PathedHomingPosition(Vector3 start, Vector3 launch, Vector3 target, float weight)
+    {
+        if (weight <= 0f)
+        {
+            return start;
+        }
+
+        if (weight >= 1f)
+        {
+            return target;
+        }
+
+        Span<Vector3> points =
+        [
+            start,
+            start + (launch * _pathedHomingScale),
+            start + (_pathedHomingTemplate[0] * _pathedHomingScale),
+            start + (_pathedHomingTemplate[1] * _pathedHomingScale),
+            target,
+        ];
+
+        for (var count = points.Length - 1; count > 0; count--)
+        {
+            for (var i = 0; i < count; i++)
+            {
+                points[i] = Vector3.Lerp(points[i], points[i + 1], weight);
+            }
+        }
+
+        return points[0];
+    }
+
+    private static float HomingWeight(float s, int exponent, float scaleY)
+    {
+        if (s <= 0f)
+        {
+            return 0f;
+        }
+
+        var n = Math.Max(1, exponent);
+        if (s <= 1f)
+        {
+            return MathF.Pow(s, n) * scaleY;
+        }
+
+        return (n * MathF.Pow(s, n - 1) * scaleY * (s - 1f)) + scaleY;
+    }
+
     private static uint ComputeDefaultLifetimeMs(float range, float speed)
     {
         float computedMs = ((range / Math.Max(speed, 0.001f)) * 1000f) + 0.5f;
@@ -576,21 +654,71 @@ public class ProjectileSim
 
     private Vector3 UpdateHoming(ref ActiveProjectile proj, uint elapsedMs, Vector3 basePosition)
     {
-        if (proj.TargetEntityId != 0 && _shard.Entities.TryGetValue(proj.TargetEntityId, out var target))
+        var lifetime = Math.Max(1u, proj.LifetimeMs);
+        var f = Math.Min(1f, (float)elapsedMs / lifetime);
+        var straight = Vector3.Lerp(proj.StartPosition, proj.EndPosition, f);
+
+        var tuning = _homingTuning ??= MissileHomingTuning.FromStaticDb();
+        Vector3 target;
+        if (proj.TargetEntityId != 0 && _shard.Entities.TryGetValue(proj.TargetEntityId, out var targetEntity))
         {
-            var targetPos = target.Position;
-            var toTarget = Vector3.Normalize(targetPos - basePosition);
-            float homingStrength = proj.Ammo.HomingStrength * 0.01f;
-            proj.Velocity = Vector3.Lerp(proj.Velocity, homingStrength * toTarget, 0.1f);
-            basePosition += proj.Velocity * 0.05f;
+            target = targetEntity.Position + new Vector3(0f, 0f, tuning.TargetOffsetZ);
+        }
+        else if (proj.HasHomingPoint)
+        {
+            target = proj.HomingPoint;
         }
         else
         {
-            float t = Math.Min(1f, (float)elapsedMs / proj.LifetimeMs);
-            basePosition = Vector3.Lerp(proj.StartPosition, proj.EndPosition, t);
+            return straight;
         }
 
-        return basePosition;
+        var toTarget = target - proj.StartPosition;
+        var distance = toTarget.Length();
+        var length = Vector3.Distance(proj.StartPosition, proj.EndPosition);
+        if (distance < 0.001f || length < 0.001f)
+        {
+            return straight;
+        }
+
+        var reach = length * f;
+        var strength = proj.Ammo.HomingStrength;
+        var homingSpan = (float)Math.Max(1, unchecked((int)(proj.StartTime + lifetime - proj.HomingStartTime)));
+        var t = unchecked((int)(proj.StartTime + elapsedMs - proj.HomingStartTime)) / homingSpan;
+        var k = Math.Min((length / distance) + tuning.ConstOffset, MathF.Abs(strength) * tuning.ScaleX);
+        var s = (k * t) - tuning.ConstOffset;
+        var weight = HomingWeight(s, tuning.Exponent, tuning.ScaleY);
+
+        Vector3 position;
+        if (new AmmoFlags(proj.Ammo.Flags).PathedHoming)
+        {
+            var launch = (proj.EndPosition - proj.StartPosition) / length;
+            position = PathedHomingPosition(proj.StartPosition, launch, target, weight);
+            var fromStart = position - proj.StartPosition;
+            var fromStartLength = fromStart.Length();
+            if (weight > 1f && fromStartLength > 0f)
+            {
+                position = proj.StartPosition + (fromStart * (reach / fromStartLength));
+            }
+        }
+        else
+        {
+            var steered = strength >= 0f ? proj.StartPosition + (toTarget / distance * reach) : target;
+            position = (steered * weight) + (straight * (1f - weight));
+            var offset = position - proj.StartPosition;
+            var offsetLength = offset.Length();
+            if (offsetLength > reach && offsetLength > 0f)
+            {
+                position = proj.StartPosition + (offset * (reach / offsetLength));
+            }
+        }
+
+        if (proj.HasHomingPoint && proj.TargetEntityId == 0 && reach >= distance)
+        {
+            proj.LifetimeMs = elapsedMs;
+        }
+
+        return position;
     }
 
     private bool TryBounce(ref ActiveProjectile proj, SegmentRaycastHit hit)

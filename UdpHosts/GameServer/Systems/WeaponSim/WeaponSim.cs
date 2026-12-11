@@ -168,7 +168,21 @@ public class WeaponSim
             BroadcastWeaponProjectileFired(entity, time, localAimDir, shooterVelocity);
         }
 
-        BroadcastAbilityProjectileFired(entity, time, localAimDir, pending, shooterVelocity, roundsToFire, pending.Origin.HasValue ? origin - entity.Position : Vector3.Zero);
+        ulong homingTargetId = 0;
+        Vector3? homingPoint = null;
+        if (pending.UseHomingTarget && entity.TryGetProjectileTarget(pending.AmmoType, time, out var targetId, out var targetPoint))
+        {
+            if (targetId != 0)
+            {
+                homingTargetId = targetId;
+            }
+            else
+            {
+                homingPoint = targetPoint;
+            }
+        }
+
+        BroadcastAbilityProjectileFired(entity, time, localAimDir, pending, shooterVelocity, roundsToFire, pending.Origin.HasValue ? origin - entity.Position : Vector3.Zero, homingTargetId);
 
         var sim = GetOrCreatePlayerSim(entity.EntityId);
         for (byte round = 0; round < roundsToFire; round++)
@@ -177,7 +191,7 @@ public class WeaponSim
             sim.LastSpreadDirection = direction;
             sim.LastSpreadTime = time;
             uint trace = PRNG.PRNG.Trace(time, round);
-            _shard.ProjectileSim.FireProjectile(entity, trace, origin, direction, ammo, pending.Range, projectileSpeed, impactRadius, maxRadius, damage, isAbilityProjectile: true, sourceExecutionId: pending.ExecutionId, fireTime: time, sourceAbilityId: pending.SourceAbilityId);
+            _shard.ProjectileSim.FireProjectile(entity, trace, origin, direction, ammo, pending.Range, projectileSpeed, impactRadius, maxRadius, damage, isAbilityProjectile: true, sourceExecutionId: pending.ExecutionId, fireTime: time, sourceAbilityId: pending.SourceAbilityId, homingTargetId: homingTargetId, homingPoint: homingPoint);
         }
 
         _logger.Debug("Fired ability projectile ammo={AmmoType} range={Range} burst={Burst} entity={Entity} exec={ExecId}", pending.AmmoType, pending.Range, roundsToFire, entity.EntityId, pending.ExecutionId);
@@ -947,7 +961,7 @@ public class WeaponSim
 
     // Sends AbilityProjectileFired to every player that has the shooter scoped in, so clients render the ability
     // projectile on the server's aim/ammo. Mirrors BroadcastWeaponProjectileFired for weapon shots.
-    private void BroadcastAbilityProjectileFired(CharacterEntity entity, uint time, Vector3 aim, PendingAbilityProjectile pending, Vector3? velocity, byte burstCount, Vector3 originOffset)
+    private void BroadcastAbilityProjectileFired(CharacterEntity entity, uint time, Vector3 aim, PendingAbilityProjectile pending, Vector3? velocity, byte burstCount, Vector3 originOffset, ulong homingTargetId = 0)
     {
         var message = new AbilityProjectileFired
         {
@@ -963,7 +977,7 @@ public class WeaponSim
             Unk5 = 0,
             Hardpoint = pending.Hardpoint,
             HaveHomingTarget = (byte)(pending.UseHomingTarget ? 1 : 0),
-            HomingTarget = default,
+            HomingTarget = homingTargetId != 0 && _shard.Entities.TryGetValue(homingTargetId, out var homingTarget) ? homingTarget.AeroEntityId : default,
         };
 
         _shard.EntityMan.SendToScopedReliable(entity, message);

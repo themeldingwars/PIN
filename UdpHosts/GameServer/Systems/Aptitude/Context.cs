@@ -99,6 +99,8 @@ public class Context
     public Vector3 InitAimOrigin { get; set; }
     public Vector3 InitAimDirection { get; set; }
 
+    public Vector3? TargetOffset { get; set; }
+
     public ExecutionHint ExecutionHint { get; set; }
     public Guid ExecutionId { get; set; }
     public CommandResult PreviousResult { get; set; }
@@ -155,6 +157,7 @@ public class Context
             InitBodyPosition = original.InitBodyPosition,
             InitAimOrigin = original.InitAimOrigin,
             InitAimDirection = original.InitAimDirection,
+            TargetOffset = original.TargetOffset,
             ExecutionHint = original.ExecutionHint,
             ExecutionId = original.ExecutionId,
         };

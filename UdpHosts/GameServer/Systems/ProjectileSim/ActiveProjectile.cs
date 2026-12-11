@@ -37,6 +37,9 @@ public struct ActiveProjectile
     public bool HasHit;
 
     public ulong TargetEntityId;
+    public Vector3 HomingPoint;
+    public bool HasHomingPoint;
+    public uint HomingStartTime;
 
     public ulong HitEntityId;
     public Vector3 HitPosition;
