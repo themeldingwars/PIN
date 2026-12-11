@@ -7,6 +7,7 @@ using AeroMessages.GSS.Character;
 using GameServer.Entities;
 using GameServer.Entities.Character;
 using GameServer.Entities.Deployable;
+using GameServer.Entities.Vehicle;
 using GameServer.Physics;
 using GameServer.Systems.Ai.Behavior;
 using GameServer.Systems.Aptitude;
@@ -463,9 +464,12 @@ public sealed class NpcBehaviorSystem
         _ => false,
     };
 
+    // Nobody owns a vehicle an encounter flies, e.g. the dropship that brings the squad in
+    private static bool RidesEncounterVehicle(CharacterEntity character) => character.AttachedToEntity is VehicleEntity { Owner: null };
+
     private bool IsAttackable(CharacterEntity npc, BaseAptitudeEntity target)
     {
-        if (target is CharacterEntity character && (character.NotTargetable || IsHiddenFromNpcs(character)))
+        if (target is CharacterEntity character && (character.NotTargetable || IsHiddenFromNpcs(character) || RidesEncounterVehicle(character)))
         {
             return false;
         }
