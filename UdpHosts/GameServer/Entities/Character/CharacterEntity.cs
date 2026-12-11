@@ -1029,7 +1029,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         }
     }
 
-    public void ApplyLoadout(CharacterLoadout loadout)
+    public void ApplyLoadout(CharacterLoadout loadout, bool resetCombatState = true)
     {
         uint previousChassisId = CurrentLoadout?.ChassisID ?? 0u;
         var frameAbilities = FrameAbilities(loadout);
@@ -1287,7 +1287,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         }
 
         var equipment = EquipmentSignature(loadout);
-        if (previousChassisId != 0 && previousChassisId != loadout.ChassisID)
+        if (resetCombatState && previousChassisId != 0 && previousChassisId != loadout.ChassisID)
         {
             if (IsPlayerControlled)
             {
@@ -1299,7 +1299,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
                 ActivateDefaultAbilities(includeMonster: false, includeBattleframe: true);
             }
         }
-        else if (previousChassisId != 0 && _appliedEquipment != null && _appliedEquipment != equipment)
+        else if (resetCombatState && previousChassisId != 0 && _appliedEquipment != null && _appliedEquipment != equipment)
         {
             Logger.Debug("{Entity} equipment changed on chassis {ChassisId}, re-running default and weapon module abilities", this, loadout.ChassisID);
             ResetDefaultAbilities(includeMonster: false);
