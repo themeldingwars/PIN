@@ -131,7 +131,37 @@ public static class Character_BaseController
         var queues = string.Join(", ", request.Queues.Select(q => $"{q.QueueId}/{q.DifficultyId}"));
 
         _logger.Information("MatchQueue from {CharacterId:X}: Queues [{Queues}], RequestId {RequestId}, SkipMatchmaking {SkipMatchmaking}", player.CharacterId, queues, request.RequestId, request.SkipMatchmaking);
+
+        // No matchmaking yet: a queue with a zone of its own starts a fresh instance for the player alone
+        var networkPlayer = (INetworkPlayer)client;
+        var queue = request.Queues.FirstOrDefault(q => _queueZones.ContainsKey(q.QueueId));
+        var zoneId = _queueZones.TryGetValue(queue.QueueId, out var zone) ? zone : 0;
+        if (zoneId == 0 || networkPlayer is NetworkPlayer { PendingTransfer: not null } || networkPlayer.AssignedShard.ZoneId == zoneId)
+        {
+            return;
+        }
+
+        var position = global::GameServer.Test.DataUtils.TryGetZone(zoneId, out var target) && target.POIs.TryGetValue("spawn", out var spawn) ? spawn : Vector3.Zero;
+        var options = new InstanceOptions(HardMode: _hardDifficulties.Contains(queue.DifficultyId));
+        var source = networkPlayer.AssignedShard;
+
+        // Loading the collision takes a while, not on the shard thread. An instance the player never got into closes
+        // on its own.
+        _ = System.Threading.Tasks.Task.Run(() =>
+        {
+            var instance = InstanceTransfer.Shards.CreateInstance(zoneId, options);
+            source.Post(() => InstanceTransfer.TryStart(networkPlayer, instance, position));
+        });
     }
+
+    // Queue ids of webapi."ZoneSettings" in RIN (sql/Data/ZoneSettings.sql)
+    private static readonly System.Collections.Generic.Dictionary<uint, uint> _queueZones = new()
+    {
+        [8] = 1003, // Chapter 1: Crash Down
+    };
+
+    // Row ids of webapi."ZoneDifficulty" in RIN that are HARD_MODE, the client sends the row id it picked
+    private static readonly System.Collections.Generic.HashSet<uint> _hardDifficulties = [9];
 
     [MessageID(GssCharacterCommand.FetchQueueInfo)]
     public static void FetchQueueInfo(NetworkClient client, IShard shard, IPlayer player, ulong entityId, GamePacket packet)
