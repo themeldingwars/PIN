@@ -25,9 +25,13 @@ internal class GameServer : PacketServer, IShardManager
     private static readonly TimeSpan _gameTickRate = TimeSpan.FromMilliseconds(5);
     private static readonly TimeSpan _closedClientGrace = TimeSpan.FromSeconds(10);
 
+    // Long enough for the players an instance was made for to move in
+    private static readonly TimeSpan _emptyInstanceLifetime = TimeSpan.FromMinutes(1);
+
     private readonly ConcurrentDictionary<uint, INetworkPlayer> _clientMap;
     private readonly ConcurrentDictionary<uint, IShard> _shardsByZone;
     private readonly ConcurrentDictionary<IShard, CancellationTokenSource> _instances = new();
+    private readonly ConcurrentDictionary<IShard, DateTime> _emptySince = new();
     private readonly Lock _shardCreationLock = new();
 
     private readonly ulong _serverId;
@@ -125,6 +129,7 @@ internal class GameServer : PacketServer, IShardManager
 
     public void CloseInstance(IShard instance)
     {
+        _emptySince.TryRemove(instance, out _);
         if (_instances.TryRemove(instance, out var cancellation))
         {
             Logger.Information("Closing instance {ShardId:X16} of zone {ZoneId}", instance.InstanceId, instance.ZoneId);
@@ -154,6 +159,7 @@ internal class GameServer : PacketServer, IShardManager
         }
 
         _ = ForgetClosedClientsAsync(ct);
+        _ = CloseEmptyInstancesAsync(ct);
 
         if (_settings.GrpcChannelAddress != string.Empty)
         {
@@ -293,6 +299,40 @@ internal class GameServer : PacketServer, IShardManager
                     if (entry.Value.NetClosedAt is { } closedAt && now - closedAt > _closedClientGrace)
                     {
                         _clientMap.TryRemove(entry);
+                    }
+                }
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+        }
+    }
+
+    // Nobody finds an instance by its zone, so once everyone left it stays empty
+    private async Task CloseEmptyInstancesAsync(CancellationToken ct)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(ct))
+            {
+                var now = DateTime.UtcNow;
+                foreach (var instance in _instances.Keys)
+                {
+                    if (instance.Clients.Count > 0)
+                    {
+                        _emptySince.TryRemove(instance, out _);
+                    }
+                    else if (now - _emptySince.GetOrAdd(instance, now) >= _emptyInstanceLifetime)
+                    {
+                        // On its own thread, from here the token could be disposed while the shard waits on its handle
+                        instance.Post(() =>
+                        {
+                            if (instance.Clients.Count == 0)
+                            {
+                                CloseInstance(instance);
+                            }
+                        });
                     }
                 }
             }
