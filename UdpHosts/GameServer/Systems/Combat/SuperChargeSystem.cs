@@ -52,7 +52,7 @@ public class SuperChargeSystem
         }
 
         var meter = OnCombatAction(dealer);
-        AddCharge(character: dealer, meter, Math.Min(_dealtHitGainCap, damage * Tuning.PercentPerDamageDealt * MeterMax));
+        AddCharge(character: dealer, meter, Math.Min(_dealtHitGainCap, damage * Tuning.PercentPerDamageDealt * MeterMax) * GetChargeRate(dealer));
     }
 
     public void OnDamageTaken(CharacterEntity victim, int damage)
@@ -63,7 +63,7 @@ public class SuperChargeSystem
         }
 
         var meter = OnCombatAction(victim);
-        AddCharge(character: victim, meter, damage * Tuning.PercentPerDamageTaken * MeterMax);
+        AddCharge(character: victim, meter, damage * Tuning.PercentPerDamageTaken * MeterMax * GetChargeRate(victim));
     }
 
     public void OnHealDealt(CharacterEntity healer, int amount)
@@ -73,7 +73,7 @@ public class SuperChargeSystem
             return;
         }
 
-        AddCharge(healer, GetOrCreate(healer.EntityId), amount * Tuning.PercentPerHealDealt * MeterMax);
+        AddCharge(healer, GetOrCreate(healer.EntityId), amount * Tuning.PercentPerHealDealt * MeterMax * GetChargeRate(healer));
     }
 
     public void OnAbilityActivated(CharacterEntity character)
@@ -83,7 +83,7 @@ public class SuperChargeSystem
             return;
         }
 
-        AddCharge(character, GetOrCreate(character.EntityId), AbilityActivationGain);
+        AddCharge(character, GetOrCreate(character.EntityId), AbilityActivationGain * GetChargeRate(character));
     }
 
     public void AddAbilityGain(CharacterEntity character, float points)
@@ -177,7 +177,7 @@ public class SuperChargeSystem
             {
                 if (meter.Value < MeterMax && CanGenerate(character) && tuning.IdleGainDurationMs > 0)
                 {
-                    var regenPerSecond = tuning.IdleGainPercent / (tuning.IdleGainDurationMs / 1000f) * GetChargeSpeedScale(character);
+                    var regenPerSecond = tuning.IdleGainPercent / (tuning.IdleGainDurationMs / 1000f) * GetChargeSpeedScale(character) * GetChargeRate(character);
                     meter.Value = Math.Min(MeterMax, meter.Value + (regenPerSecond * deltaSeconds));
                 }
             }
@@ -223,6 +223,11 @@ public class SuperChargeSystem
     {
         var scale = character.GetItemAttribute((ushort)ItemAttributeId.ChargeSpeedHkm);
         return scale > 0 ? scale : 1f;
+    }
+
+    private static float GetChargeRate(CharacterEntity character)
+    {
+        return Math.Max(0f, character.GetCurrentStatModifierValue(AptitudeStat.HkmChargeRate));
     }
 
     private Meter OnCombatAction(CharacterEntity character)

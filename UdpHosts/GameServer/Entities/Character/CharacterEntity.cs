@@ -351,6 +351,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         { AptitudeStat.MaxEnergy,            1.0f },
         { AptitudeStat.EnergyRechargeDelay,  1.0f },
         { AptitudeStat.EnergyRechargeRate,   1.0f },
+        { AptitudeStat.HkmChargeRate,        1.0f },
     };
 
     public IReadOnlyList<uint> AmmoRiders => _ammoRiders;
