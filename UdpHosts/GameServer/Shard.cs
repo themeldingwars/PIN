@@ -55,9 +55,10 @@ public class Shard : IShard
     private TimeSpan _lastNetTick;
     private Thread _debugRendererThread;
 
-    public Shard(TimeSpan gameTickRate, ulong instanceId, uint zoneId, GameServerSettings settings, ContentStore content, IPacketSender sender, Serilog.ILogger logger)
+    public Shard(TimeSpan gameTickRate, ulong instanceId, uint zoneId, GameServerSettings settings, ContentStore content, IPacketSender sender, Serilog.ILogger logger, InstanceOptions instanceOptions = null)
     {
         _gameTickRate = gameTickRate;
+        InstanceOptions = instanceOptions;
         _content = content;
         InstanceId = instanceId;
         Settings = settings;
@@ -154,6 +155,8 @@ public class Shard : IShard
     public DuelService Duels { get; }
     public ZoneBorderService ZoneBorders { get; }
     public ulong InstanceId { get; }
+
+    public InstanceOptions InstanceOptions { get; }
     public uint ZoneId { get; }
     public ShardMetrics Metrics { get; }
     public ulong CurrentTimeLong { get; private set; }
