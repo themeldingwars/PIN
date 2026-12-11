@@ -20,7 +20,7 @@ public interface IShardManager
     ///     Creates another shard of a zone that nobody finds by zone, e.g. a Melding pocket for the players of one
     ///     tornado. Loads the zone's collision, so call it off the shard threads.
     /// </summary>
-    IShard CreateInstance(uint zoneId);
+    IShard CreateInstance(uint zoneId, InstanceOptions options = null);
 
     /// <summary>Stops an instance, it has to be empty. Instances nobody was in for a minute close on their own.</summary>
     void CloseInstance(IShard instance);
