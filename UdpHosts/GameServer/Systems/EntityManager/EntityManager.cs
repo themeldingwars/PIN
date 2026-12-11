@@ -2281,7 +2281,7 @@ public class EntityManager
             _shard.Abilities.DoApplyEffect(tinyObjectEntity.SpawnEffectId, tinyObjectEntity, new Context(_shard, tinyObjectEntity)
             {
                 InitTime = _shard.CurrentTime,
-                Initiator = container,
+                Initiator = parent?.Initiator ?? container,
                 DamagePoints = parent?.DamagePoints ?? 0,
                 DamageType = parent?.DamageType ?? 0,
                 ScaleMultiplier = parent?.ScaleMultiplier ?? 0f,
