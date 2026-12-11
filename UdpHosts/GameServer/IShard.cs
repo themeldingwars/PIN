@@ -36,6 +36,9 @@ public interface IShard : IPacketSender
     ulong InstanceId { get; }
     IDictionary<uint, INetworkPlayer> Clients { get; }
 
+    /// <summary>Null for a zone's own shard</summary>
+    InstanceOptions InstanceOptions { get; }
+
     ZoneContent Content { get; }
 
     IReadOnlyDictionary<string, SpawnTable> SpawnTables { get; }
