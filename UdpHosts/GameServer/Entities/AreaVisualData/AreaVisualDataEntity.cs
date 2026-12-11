@@ -217,6 +217,7 @@ public sealed class AreaVisualDataEntity : BaseEntity
 
     public void SetForceShield(uint index, ForceShieldData data)
     {
+        InitForceShieldView();
         SetIndexOfArrayProperty(AreaVisualData_ForceShieldView, "ForceShields", index, data);
     }
 
