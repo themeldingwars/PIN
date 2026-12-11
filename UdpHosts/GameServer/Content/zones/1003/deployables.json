@@ -84,6 +84,104 @@
       "position": [42.55655, -129.66673, 90.78774],
       "orientation": [-1.2776882E-09, -0.0292301, 0.9995727, 4.369271E-08],
       "source": "2017-04-18_113302_SynaOlmai_replay53.18374686479671626019"
+    },
+    {
+      "id": "deployable-1913",
+      "type": 156,
+      "position": [-24.38443, -87.28992, 86.40743],
+      "orientation": [0, 0, -0.4451684, 0.89544684],
+      "source": "2016-08-06_065333_Gnubee_GnuBee replay240 PacMan.18374686479708915491"
+    },
+    {
+      "id": "deployable-1914",
+      "type": 156,
+      "position": [-9.940578, -94.07565, 86.581314],
+      "orientation": [-0.030132368, -0.08832468, 0.58551204, 0.8052741],
+      "source": "2016-08-06_065333_Gnubee_GnuBee replay240 PacMan.18374686479708915747"
+    },
+    {
+      "id": "deployable-1915",
+      "type": 156,
+      "position": [-62.98269, -137.7642, 84.6918],
+      "orientation": [0, 0, 0, 1],
+      "source": "2016-08-06_065333_Gnubee_GnuBee replay240 PacMan.18374686479708916003"
+    },
+    {
+      "id": "deployable-1916",
+      "type": 156,
+      "position": [32.73864, -141.0397, 84.508514],
+      "orientation": [0.0027693845, -9.507785E-08, 2.6330826E-10, 0.9999962],
+      "source": "2016-08-06_065333_Gnubee_GnuBee replay240 PacMan.18374686479708916259"
+    },
+    {
+      "id": "deployable-1917",
+      "type": 156,
+      "position": [-17.22528, -7.761062, 91.49826],
+      "orientation": [0, 0, -0.70710677, 0.70710677],
+      "source": "2016-08-06_065333_Gnubee_GnuBee replay240 PacMan.18374686479708916515"
+    },
+    {
+      "id": "deployable-1918",
+      "type": 156,
+      "position": [38.27662, -76.08788, 93.37681],
+      "orientation": [0, 0, -0.62624866, 0.7796234],
+      "source": "2016-08-06_065333_Gnubee_GnuBee replay240 PacMan.18374686479708916771"
+    },
+    {
+      "id": "deployable-1919",
+      "type": 156,
+      "position": [-67.9131, -75.29606, 90.93939],
+      "orientation": [0, 0, 0.52702194, 0.84985167],
+      "source": "2016-08-06_065333_Gnubee_GnuBee replay240 PacMan.18374686479708917027"
+    },
+    {
+      "id": "deployable-1920",
+      "type": 157,
+      "position": [-26.569, -88.73744, 86.4154],
+      "orientation": [0, 0, -0.19467443, 0.9808679],
+      "source": "2016-08-06_065333_Gnubee_GnuBee replay240 PacMan.18374686479708917283"
+    },
+    {
+      "id": "deployable-1921",
+      "type": 157,
+      "position": [-10.17027, -96.45361, 86.22592],
+      "orientation": [-0.037459124, -0.04702642, 0.13762797, 0.9886576],
+      "source": "2016-08-06_065333_Gnubee_GnuBee replay240 PacMan.18374686479708917539"
+    },
+    {
+      "id": "deployable-1922",
+      "type": 157,
+      "position": [-62.98269, -140.5185, 84.69504],
+      "orientation": [0, 0, 0, 1],
+      "source": "2016-08-06_065333_Gnubee_GnuBee replay240 PacMan.18374686479708917795"
+    },
+    {
+      "id": "deployable-1923",
+      "type": 157,
+      "position": [32.73864, -137.9234, 84.53655],
+      "orientation": [-0.029230107, 0, 0, 0.9995727],
+      "source": "2016-08-06_065333_Gnubee_GnuBee replay240 PacMan.18374686479708918051"
+    },
+    {
+      "id": "deployable-1924",
+      "type": 157,
+      "position": [-14.53148, -7.761062, 91.498276],
+      "orientation": [0, 0, -0.70710677, 0.70710677],
+      "source": "2016-08-06_065333_Gnubee_GnuBee replay240 PacMan.18374686479708918307"
+    },
+    {
+      "id": "deployable-1925",
+      "type": 157,
+      "position": [37.78712, -78.16882, 93.37653],
+      "orientation": [0, 0, -0.6281226, 0.7781144],
+      "source": "2016-08-06_065333_Gnubee_GnuBee replay240 PacMan.18374686479708918563"
+    },
+    {
+      "id": "deployable-1926",
+      "type": 157,
+      "position": [-68.83459, -73.26106, 90.64605],
+      "orientation": [-0.0050039412, -0.0034954504, 0.57657635, 0.81702054],
+      "source": "2016-08-06_065333_Gnubee_GnuBee replay240 PacMan.18374686479708918819"
     }
   ]
 }
