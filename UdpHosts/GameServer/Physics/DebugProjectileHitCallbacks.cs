@@ -14,14 +14,14 @@ public struct DebugProjectileHitCallbacks
         Shard = shard;
     }
 
-    public void SendDebugProjectileSpawn(CharacterEntity source, uint traceId, Vector3 origin, Vector3 direction, float speed)
+    public void SendDebugProjectileSpawn(CharacterEntity source, uint traceId, Vector3 origin, Vector3 direction, float speed, uint time)
     {
         var rayVector = direction * speed;
         var msg = new TookDebugWeaponHit
         {
             Data = new()
             {
-                Time = Shard.CurrentTime,
+                Time = time,
                 TraceType = AeroMessages.GSS.TookDebugWeaponHitData.DebugTraceType.Spawn,
                 Unk2_TraceId = traceId,
                 Position = origin,

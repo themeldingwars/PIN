@@ -24,6 +24,7 @@ public class ProjectileSim
     private const float ThinRadius = 0.1f;
     private const uint _reportedHitRetentionMs = 3000;
     private const uint _maxCatchUpMs = 1000;
+    private const int _maxLaunchDelayMs = 250;
     private const uint _clientProjectileStepMs = 50;
     private const uint _missedSegmentRetentionMs = 500;
     private const int _reportWaitMs = 200;
@@ -117,8 +118,8 @@ public class ProjectileSim
         };
 
         _activeProjectiles.TryAdd((entity.EntityId, trace), projectile);
-        _logger.Debug("Spawned {Type} projectile trace={Trace}, speed={Speed}, range={Range}, lifetime={Lifetime}ms, impactRadius={ImpactRadius}, maxRadius={MaxRadius}, damage={Damage}, catchUp={CatchUp}ms", ammoFlags.Simulation, trace, projectileSpeed, range, lifetimeMs, impactRadius, maxRadius, damage, _shard.CurrentTime - startTime);
-        SendDebugSpawn(entity, trace, origin, direction, projectileSpeed);
+        _logger.Debug("Spawned {Type} projectile trace={Trace}, speed={Speed}, range={Range}, lifetime={Lifetime}ms, impactRadius={ImpactRadius}, maxRadius={MaxRadius}, damage={Damage}, catchUp={CatchUp}ms", ammoFlags.Simulation, trace, projectileSpeed, range, lifetimeMs, impactRadius, maxRadius, damage, unchecked((int)(_shard.CurrentTime - startTime)));
+        SendDebugSpawn(entity, trace, origin, direction, projectileSpeed, startTime);
     }
 
     public void RetargetProjectiles(ulong entityId, uint ammoId, ulong targetEntityId, Vector3 point)
@@ -188,6 +189,11 @@ public class ProjectileSim
             if (ct.IsCancellationRequested)
             {
                 break;
+            }
+
+            if (unchecked((int)(now - projectile.StartTime)) < 0)
+            {
+                continue;
             }
 
             uint elapsedMs = (uint)(currentTime - projectile.StartTime);
@@ -646,7 +652,7 @@ public class ProjectileSim
         int behind = (int)(now - time);
         if (behind <= 0)
         {
-            return now;
+            return -behind <= _maxLaunchDelayMs ? time : now;
         }
 
         return behind > _maxCatchUpMs ? now - _maxCatchUpMs : time;
@@ -947,9 +953,9 @@ public class ProjectileSim
         _shard.EntityMan.SendToScopedReliable(shooter, message);
     }
 
-    private void SendDebugSpawn(CharacterEntity entity, uint traceId, Vector3 origin, Vector3 direction, float speed)
+    private void SendDebugSpawn(CharacterEntity entity, uint traceId, Vector3 origin, Vector3 direction, float speed, uint time)
     {
-        _debugCallbacks?.SendDebugProjectileSpawn(entity, traceId, origin, direction, speed);
+        _debugCallbacks?.SendDebugProjectileSpawn(entity, traceId, origin, direction, speed, time);
     }
 
     private void SendDebugBounce(ActiveProjectile proj, Vector3 position, Vector3 normal)
