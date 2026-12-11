@@ -1970,7 +1970,9 @@
   },
   {
     "id": 1609205,
-    "comment": ""
+    "comment": "Eruption 15357: kills explode, chain 1609204 applies 15359 to the victim",
+    "event": "kill",
+    "chain": 1609204
   },
   {
     "id": 1609231,

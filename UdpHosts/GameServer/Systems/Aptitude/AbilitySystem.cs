@@ -652,8 +652,15 @@ public class AbilitySystem
         {
             registration.Context.CurrentTime = _shard.CurrentTime;
             registration.Context.Trigger = args;
+            var previousTargets = registration.Context.Targets;
+            if (args.Other != null)
+            {
+                registration.Context.Targets = new AptitudeTargets(args.Other);
+            }
+
             var chainResult = new CommandResult { Success = true };
             chain.Execute(registration.Context, ref chainResult);
+            registration.Context.Targets = previousTargets;
         }
 
         if (def.Ability is { } abilityId)
