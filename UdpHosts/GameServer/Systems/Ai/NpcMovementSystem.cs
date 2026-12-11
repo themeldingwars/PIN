@@ -591,8 +591,7 @@ public sealed class NpcMovementSystem
     /// <param name="dt">The timestep, in seconds.</param>
     private void TickCombat(CharacterEntity npc, NpcMovementComponent comp, float dt)
     {
-        if (!(_shard.Entities.TryGetValue(comp.CombatTargetId, out var entity) &&
-              entity is CharacterEntity { IsAlive: true } target))
+        if (CombatTarget.Find(_shard, comp.CombatTargetId) is not { } target)
         {
             return;
         }
@@ -750,14 +749,13 @@ public sealed class NpcMovementSystem
     /// <param name="comp">The NPC's movement component (holds the combat target id).</param>
     private void AimAtCombatTarget(CharacterEntity npc, NpcMovementComponent comp)
     {
-        if (!(_shard.Entities.TryGetValue(comp.CombatTargetId, out var entity) &&
-              entity is CharacterEntity { IsAlive: true } target))
+        if (CombatTarget.Find(_shard, comp.CombatTargetId) is not { } target)
         {
             return;
         }
 
         var muzzle = new Vector3(npc.Position.X, npc.Position.Y, npc.Position.Z + npc.AimHeights.Muzzle);
-        var chest = new Vector3(target.Position.X, target.Position.Y, target.Position.Z + target.AimHeights.Torso);
+        var chest = CombatTarget.AimPoint(target);
         var aim = chest - muzzle;
         if (aim.LengthSquared() <= 0.0001f)
         {

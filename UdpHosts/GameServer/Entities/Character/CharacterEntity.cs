@@ -1791,8 +1791,8 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     ///     Sets the NPC's current combat target on the CombatView (NPCTargetObjIdProp) so clients know who the monster
     ///     is attacking (the original server writes this for NPCs in combat). Pass null to clear when it leaves combat.
     /// </summary>
-    /// <param name="target">The targeted character, or null for none</param>
-    public void SetNpcTarget(CharacterEntity target)
+    /// <param name="target">The targeted character or deployable, or null for none</param>
+    public void SetNpcTarget(IEntity target)
     {
         Character_CombatView.NPCTargetObjIdProp = target?.AeroEntityId;
     }

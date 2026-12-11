@@ -13,6 +13,7 @@ using GameServer.Enums;
 using GameServer.Protocol;
 using GameServer.StaticDB;
 using GameServer.StaticDB.Records.dbitems;
+using GameServer.Systems.Ai;
 using GameServer.Systems.Aptitude;
 using Serilog;
 
@@ -2086,12 +2087,12 @@ public class WeaponSim
     {
         target = Vector3.Zero;
         var targetId = entity.NpcMovement?.CombatTargetId ?? 0;
-        if (targetId == 0 || !_shard.Entities.TryGetValue(targetId, out var entity2) || entity2 is not CharacterEntity { IsAlive: true } targetChar)
+        if (CombatTarget.Find(_shard, targetId) is not { } combatTarget)
         {
             return false;
         }
 
-        target = new Vector3(targetChar.Position.X, targetChar.Position.Y, targetChar.Position.Z + targetChar.AimHeights.Torso);
+        target = CombatTarget.AimPoint(combatTarget);
         return true;
     }
 
@@ -2222,7 +2223,7 @@ public class WeaponSim
                     }
                 }
             }
-            else if (_shard.Entities.TryGetValue(entity.NpcMovement?.CombatTargetId ?? 0, out var target) && target is CharacterEntity { IsAlive: true })
+            else if (CombatTarget.Find(_shard, entity.NpcMovement?.CombatTargetId ?? 0) is { } target)
             {
                 targets.Add(target.EntityId);
             }
