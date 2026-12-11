@@ -694,7 +694,8 @@ public sealed class NpcMovementSystem
             comp.ReleaseNest();
         }
 
-        var distance = HorizontalDistance(npc.Position, target.Position);
+        var reach = CombatTarget.ReachPoint(target, npc.Position);
+        var distance = HorizontalDistance(npc.Position, reach);
         if (comp.CombatMinDist > 0f && distance < comp.CombatMinDist)
         {
             // Too close: back away along the target->npc line to re-establish the standoff band.
@@ -716,20 +717,20 @@ public sealed class NpcMovementSystem
         {
             // Out of standoff range (beyond the hysteresis band): close in (keep the stored destination fresh for the
             // periodic repath).
-            comp.UpdateDestination(target.Position);
+            comp.UpdateDestination(reach);
             if (!comp.IsMoving)
             {
-                comp.SetDestination(target.Position);
+                comp.SetDestination(reach);
             }
         }
         else if (!comp.CombatHasLos)
         {
             // In range but the target is behind cover: flank toward it (the navmesh routes around the obstruction) to
             // regain line of sight. The body stays facing the target via CombatFacing.
-            comp.UpdateDestination(target.Position);
+            comp.UpdateDestination(reach);
             if (!comp.IsMoving)
             {
-                comp.SetDestination(target.Position);
+                comp.SetDestination(reach);
             }
         }
         else if (comp.IsMoving)
