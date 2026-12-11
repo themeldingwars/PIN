@@ -3049,7 +3049,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
             return null;
         }
 
-        return scope.Minzoom != 0f && scope.Maxzoom != 0f && (alt.WeaponFlags & 0x20) != 0 ? scope : null;
+        return scope.Minzoom != 0f && scope.Maxzoom != 0f && ((WeaponFlags)alt.WeaponFlags).AltFireAvailable ? scope : null;
     }
 
     protected override void SetSinAcquiredBy(SinFactionsAcquiredByData? factions, SinTeamsAcquiredByData? teams)
