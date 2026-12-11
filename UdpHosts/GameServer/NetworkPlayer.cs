@@ -126,6 +126,7 @@ public class NetworkPlayer : NetworkClient, INetworkPlayer
         CharacterEntity.SetSpawnTime(AssignedShard.CurrentTime);
         CharacterEntity.SetCharacterState(CharacterStateData.CharacterStatus.Respawning, AssignedShard.CurrentTime);
         CharacterEntity.SetSpawnPose();
+        CharacterEntity.ResendLevels();
         baseController.RespawnTimesProp = new RespawnTimesData();
         baseController.RespawnTimesProp = null; // Make the field dirty so we send clear because we probably should send clear. At some point investigaste if this is neccessary.
         baseController.TimedDailyRewardProp = new TimedDailyRewardData { State = TokenMachineState.Rolled, MaxRolls = 1, CountdownToTime = AssignedShard.CurrentTime };

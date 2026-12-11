@@ -560,6 +560,7 @@ public static class Character_BaseController
             player.CharacterEntity.LogSpeedSnapshot($"before switching to loadout {query.LoadoutId}");
 
             player.Battleframes.ApplyFrameProgression(player.CharacterEntity, loadout.ChassisID);
+            player.CharacterEntity.ResendLevels();
             player.CharacterEntity.ApplyLoadout(loadout, resetCombatState: !loadoutChanged);
 
             if (loadoutChanged)

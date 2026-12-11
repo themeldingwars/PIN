@@ -1015,6 +1015,11 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         }
     }
 
+    public void ResendLevels()
+    {
+        UpdateLevelProps();
+    }
+
     public EliteBonuses GetEliteBonuses(uint chassisId)
     {
         var frame = Battleframes?.Get(chassisId);
