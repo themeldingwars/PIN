@@ -707,7 +707,11 @@ public class EntityManager
 
             foreach (var entity in entities)
             {
-                var currentlyScoped = _scopedPlayersByEntity[entity.EntityId];
+                if (!_scopedPlayersByEntity.TryGetValue(entity.EntityId, out var currentlyScoped))
+                {
+                    continue;
+                }
+
                 foreach (var player in players)
                 {
                     bool isScoped = currentlyScoped.Contains(player);
@@ -1695,18 +1699,15 @@ public class EntityManager
 
     public void ScopeOut(INetworkPlayer player, IEntity entity)
     {
-        _scopedPlayersByEntity[entity.EntityId].Remove(player);
+        if (_scopedPlayersByEntity.TryGetValue(entity.EntityId, out var scopedPlayers))
+        {
+            scopedPlayers.Remove(player);
+        }
 
         // Avoid sending messages if player is not in the appropriate state
         if (!player.CanReceiveGSS)
         {
             return;
-        }
-
-        // The entity can already be removed. Refer to the same guard in ScopeIn.
-        if (_scopedPlayersByEntity.TryGetValue(entity.EntityId, out var scopedPlayers))
-        {
-            scopedPlayers.Remove(player);
         }
 
         if (entity is CharacterEntity character)
