@@ -66,7 +66,7 @@ public class ImpactToggleEffectCommand : Command, ICommand
             }
 
             effectContext.ExecutionHint = ExecutionHint.ApplyEffect;
-            effectContext.Abilities.DoApplyEffect(Params.EffectId, target, effectContext);
+            effectContext.Abilities.DoApplyEffect(Params.EffectId, target, effectContext, sourceRegister: context.Register);
         }
 
         result.SetPass();

@@ -613,7 +613,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
 
             Logger.Debug("{Entity} activating {Source} default ability {AbilityId}", this, source, abilityId);
 
-            _activatedDefaultAbilities[abilityId] = Shard.Abilities.HandleActivateAbility(Shard, this, abilityId, Shard.CurrentTime, new AptitudeTargets(this));
+            _activatedDefaultAbilities[abilityId] = Shard.Abilities.HandleActivateAbility(Shard, this, abilityId, Shard.CurrentTime, new AptitudeTargets(this), initiate: context => context.Register = 0f);
         }
 
         Logger.Debug(

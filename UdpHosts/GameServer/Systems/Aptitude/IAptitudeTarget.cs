@@ -15,7 +15,7 @@ public interface IAptitudeTarget
     public CharacterEntity Owner { get; }
 
     public List<EffectState> GetActiveEffects();
-    public EffectState AddEffect(Effect effect, Context context);
+    public EffectState AddEffect(Effect effect, Context context, StatusEffectMoreData? moreData = null);
     public void ClearEffect(EffectState state);
     public void SetStatusEffect(byte index, ushort time, StatusEffectData data);
     public void ClearStatusEffect(byte index, ushort time, uint debugEffectId);

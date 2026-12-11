@@ -113,6 +113,7 @@ public class Context
     public uint? ProcessBase { get; set; }
     public uint NextProcessTime { get; set; }
     public bool IsUpdate { get; set; }
+    public bool IsEffectContext { get; set; }
     public List<int> YieldStack { get; } = [];
 
     /// <summary>

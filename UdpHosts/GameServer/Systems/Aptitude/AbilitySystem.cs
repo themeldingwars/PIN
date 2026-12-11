@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System.Threading;
+using AeroMessages.GSS;
 using AeroMessages.GSS.Character.Command;
 using GameServer.Entities;
 using GameServer.Entities.Character;
@@ -245,7 +246,7 @@ public class AbilitySystem
         }
     }
 
-    public EffectState DoApplyEffect(uint effectId, IAptitudeTarget target, Context context, bool inheritInitPose = false)
+    public EffectState DoApplyEffect(uint effectId, IAptitudeTarget target, Context context, bool inheritInitPose = false, float? sourceRegister = null)
     {
         if (effectId == 0)
         {
@@ -266,6 +267,7 @@ public class AbilitySystem
         applyContext.EnergyConsumedTime = context.CurrentTime;
         applyContext.HasEnergyConsumedTime = true;
         applyContext.ExecutionHint = ExecutionHint.ApplyEffect;
+        applyContext.IsEffectContext = true;
 
         if (applyContext.ScaleMultiplier == 0f)
         {
@@ -281,7 +283,7 @@ public class AbilitySystem
 
         }
         */
-        var effectState = target.AddEffect(effect, applyContext);
+        var effectState = target.AddEffect(effect, applyContext, ApplyMoreData(applyContext, sourceRegister ?? context.Register, inheritInitPose));
 
         if (effectState.MaxStacksExceeded)
         {
@@ -607,6 +609,25 @@ public class AbilitySystem
     public void HandleActivateConsumable()
     {
         throw new NotImplementedException();
+    }
+
+    private static StatusEffectMoreData? ApplyMoreData(Context applied, float register, bool inheritInitPose)
+    {
+        if (applied.Targets.Count == 0 && applied.DamagePoints == 0 && register == Context.DefaultRegister && !inheritInitPose)
+        {
+            return null;
+        }
+
+        return new StatusEffectMoreData
+        {
+            Entities = applied.Targets.Select(target => target.AeroEntityId).ToArray(),
+            Unk1 = (sbyte)(inheritInitPose ? 1 : 0),
+            Unk2 = inheritInitPose ? applied.InitBodyPosition : Vector3.Zero,
+            Unk3 = inheritInitPose ? applied.InitAimOrigin : Vector3.Zero,
+            Unk4 = applied.DamagePoints,
+            Float1 = 1f,
+            Float2 = register
+        };
     }
 
     private static NamedVar LoadConstantNamedVars()
