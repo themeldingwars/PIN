@@ -1,0 +1,253 @@
+{
+  "$schema": "../../schemas/encounters.schema.json",
+  "encounters": [
+    {
+      "type": "crash-down",
+      "id": "crash-down",
+      "source": "1.6 replay 2016-01-29_071644_Gnubee10_replay119 (build 1934) for everything after the landing, 1962 replay 2017-04-18_113310_SynaOlmai_replay54 for flight_in",
+      "notes": "Positions are the entities' first keyframes. flight_in and flight_out are vehicle samples about 10 s apart, wave_gates, part_groups chosen and boss_wave where each enemy appeared. Not in the replays: when the wreck counts as lost, what happens when the Darkslip arrives, the enemy levels and the squad scaling in settings.",
+      "flight_in": [
+        {
+          "name": "flight_in.001",
+          "position": [280.3, -220.8, 186.1]
+        },
+        {
+          "name": "flight_in.002",
+          "position": [125.5, -195.3, 186.7]
+        },
+        {
+          "name": "flight_in.003",
+          "position": [-31.0, -187.7, 185.4]
+        },
+        {
+          "name": "flight_in.004",
+          "position": [-167.1, -150.6, 185.9]
+        },
+        {
+          "name": "flight_in.005",
+          "position": [-113.5, -36.8, 177.0]
+        },
+        {
+          "name": "flight_in.006",
+          "position": [7.9, -113.3, 134.9]
+        },
+        {
+          "name": "flight_in.007",
+          "position": [90.2, -63.6, 114.0]
+        }
+      ],
+      "landing": {
+        "position": [91.36, -62.733, 99.693],
+        "orientation": [-0.0001225, 4.56e-05, 0.6474813, 0.7620813]
+      },
+      "flight_out": [
+        {
+          "name": "flight_out.001",
+          "position": [84.2, -68.1, 136.7]
+        },
+        {
+          "name": "flight_out.002",
+          "position": [-12.7, -175.6, 162.1]
+        },
+        {
+          "name": "flight_out.003",
+          "position": [399.1, -202.1, 156.8]
+        }
+      ],
+      "wreck": {
+        "type": 1547,
+        "position": [-9.203, -81.057, 90.594],
+        "orientation": [0.274826, -0.2080715, 0.7942535, 0.5003383]
+      },
+      "explosives": {
+        "position": [-18.091, -85.942, 90.226]
+      },
+      "explosives_prop": {
+        "position": [-18.091, -85.942, 89.98],
+        "orientation": [0.3317354, 0.1856411, 0.8864379, 0.2640395]
+      },
+      "door": {
+        "position": [-11.22, -80.497, 89.672],
+        "orientation": [0.4602361, 0.4890206, -0.3610264, 0.6470715]
+      },
+      "charge": {
+        "position": [-10.967, -80.619, 89.714],
+        "orientation": [0.6480307, 0.3734684, -0.462189, 0.476402]
+      },
+      "ship": {
+        "position": [-7.185, -82.597, 86.37],
+        "orientation": [0.295885, -0.225307, 0.7800292, 0.5032328]
+      },
+      "takeoff": {
+        "position": [-1.063, -86.334, 90.71],
+        "orientation": [0.0160528, -0.0209772, 0.7938725, 0.6075102]
+      },
+      "exit": {
+        "position": [173.8, -134.2, 159.4]
+      },
+      "oilspill": {
+        "position": [-14.202, -82.282, 88.619],
+        "orientation": [0.0, 0.0, -0.5791662, 0.8152095]
+      },
+      "rivers": {
+        "position": [-12.858, -78.159, 88.141],
+        "orientation": [0.0, 0.0, -0.7590771, 0.6510008]
+      },
+      "boss": {
+        "position": [-53.515, -115.838, 113.921]
+      },
+      "wave_gates": [
+        {
+          "name": "wave.001",
+          "position": [-55.8, -145.6, 92.4]
+        },
+        {
+          "name": "wave.002",
+          "position": [-53.4, -141.0, 92.4]
+        },
+        {
+          "name": "wave.003",
+          "position": [-44.3, -145.4, 84.8]
+        },
+        {
+          "name": "wave.004",
+          "position": [-27.4, -35.9, 92.5]
+        },
+        {
+          "name": "wave.005",
+          "position": [-7.6, -36.7, 92.3]
+        },
+        {
+          "name": "wave.006",
+          "position": [29.8, -47.6, 89.0]
+        },
+        {
+          "name": "wave.007",
+          "position": [22.3, -140.6, 92.1]
+        },
+        {
+          "name": "wave.008",
+          "position": [3.0, -140.4, 86.1]
+        },
+        {
+          "name": "wave.009",
+          "position": [1.6, -160.5, 91.2]
+        },
+        {
+          "name": "wave.010",
+          "position": [-22.1, -35.3, 92.3]
+        },
+        {
+          "name": "wave.011",
+          "position": [-41.4, -155.4, 93.4]
+        },
+        {
+          "name": "wave.012",
+          "position": [-56.5, -133.1, 92.4]
+        },
+        {
+          "name": "wave.013",
+          "position": [0.0, -154.6, 92.6]
+        }
+      ],
+      "part_groups": [
+        {
+          "parts": [
+            {
+              "name": "part_west.001",
+              "position": [-68.7, -139.2, 96.6]
+            },
+            {
+              "name": "part_west.002",
+              "position": [-63.4, -166.4, 93.6]
+            }
+          ],
+          "chosen": [
+            {
+              "name": "chosen_west.001",
+              "position": [-102.2, -120.9, 97.3]
+            },
+            {
+              "name": "chosen_west.002",
+              "position": [-120.9, -97.8, 90.6]
+            },
+            {
+              "name": "chosen_west.003",
+              "position": [-120.1, -128.6, 98.2]
+            },
+            {
+              "name": "chosen_west.004",
+              "position": [-108.9, -117.6, 97.6]
+            },
+            {
+              "name": "chosen_west.005",
+              "position": [-122.6, -125.6, 98.0]
+            }
+          ]
+        },
+        {
+          "parts": [
+            {
+              "name": "part_east.001",
+              "position": [28.1, -144.1, 96.2]
+            },
+            {
+              "name": "part_east.002",
+              "position": [31.4, -163.5, 92.2]
+            }
+          ],
+          "chosen": [
+            {
+              "name": "chosen_east.001",
+              "position": [95.6, -145.0, 94.3]
+            },
+            {
+              "name": "chosen_east.002",
+              "position": [59.4, -118.1, 91.7]
+            },
+            {
+              "name": "chosen_east.003",
+              "position": [83.9, -115.9, 97.5]
+            },
+            {
+              "name": "chosen_east.004",
+              "position": [79.3, -115.0, 97.5]
+            }
+          ]
+        }
+      ],
+      "boss_wave": [
+        {
+          "name": "boss_wave.001",
+          "position": [92.4, -148.1, 94.1],
+          "monster": 1196
+        },
+        {
+          "name": "boss_wave.002",
+          "position": [59.4, -118.1, 91.7],
+          "monster": 326
+        },
+        {
+          "name": "boss_wave.003",
+          "position": [3.5, -175.0, 88.5],
+          "monster": 1196
+        },
+        {
+          "name": "boss_wave.004",
+          "position": [59.3, -118.1, 91.7],
+          "monster": 326
+        }
+      ],
+      "settings": {
+        "defend_seconds": 267,
+        "darkslip_seconds": 600,
+        "leave_seconds": 120,
+        "wave_seconds": 20,
+        "wave_size": 2,
+        "max_alive": 6,
+        "extra_alive_per_player": 3,
+        "health_per_extra_player": 0.5
+      }
+    }
+  ]
+}

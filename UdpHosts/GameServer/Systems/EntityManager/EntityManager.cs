@@ -430,8 +430,8 @@ public class EntityManager
             SpawnCarryable(26, new Vector3(160.3f, 250.3f, 491.93f));
         }
 
-        // Checkerboard, Harvester/Crash Down
-        if (_shard.ZoneId == 12 || _shard.ZoneId == 1003)
+        // Checkerboard (Crash Down runs its own mission now)
+        if (_shard.ZoneId == 12)
         {
             // Battleframe Station
             SpawnDeployable(395, new Vector3(0, 0, 0f), Quaternion.Identity);

@@ -86,6 +86,14 @@ public class EncounterManager
     public void SpawnZoneEncounters(uint zoneId)
     {
         var content = _shard.Content;
+        if (content.Encounters.OfType<ZoneCrashDown>().FirstOrDefault() is { } crashDown)
+        {
+            var guid = _shard.GetNextGuid((byte)Controller.Encounter);
+            var mission = new CrashDown(_shard, guid, crashDown);
+            Add(guid, mission);
+            StartUpdatingEncounter(mission);
+        }
+
         foreach (var repulsor in content.Encounters.OfType<ZoneMeldingRepulsor>())
         {
             var guid = _shard.GetNextGuid((byte)Controller.Encounter);
