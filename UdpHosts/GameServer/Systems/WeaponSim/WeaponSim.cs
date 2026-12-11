@@ -445,8 +445,8 @@ public class WeaponSim
     private static bool HasZoomScope(CharacterEntity entity) => entity.GetWeaponDetails(0)?.Weapon is { ScopeId: not 0 } main
         && SDBInterface.GetWeaponScope(main.ScopeId) is { Minzoom: not 0f, Maxzoom: not 0f };
 
-    private static bool FiresNoProjectile(CharacterEntity.ActiveWeaponDetails details) => details.Weapon.AttackAbility == 0
-        && (SDBInterface.GetAmmo(details.Weapon.AmmoId) == null || (details.WeaponProfile.RoundsPerBurst == 0 && details.Weapon.AmmoPerBurst == 0));
+    private static bool FiresNoProjectile(CharacterEntity entity, CharacterEntity.ActiveWeaponDetails details) => details.Weapon.AttackAbility == 0
+        && (SDBInterface.GetAmmo(entity.AmmoIdFor(details)) == null || (details.WeaponProfile.RoundsPerBurst == 0 && details.Weapon.AmmoPerBurst == 0));
 
     // An AmmoPerBurst of 0 fires for free, e.g. the Bio Rifle's heal beam (client 0x7AE300)
     private static bool HasRoundsFor(AmmoState ammo, WeaponTemplateResult weapon) => !ammo.HasAmmo || weapon.AmmoPerBurst <= 0 || ammo.Clip > 0;
@@ -834,7 +834,8 @@ public class WeaponSim
         float range = spreadProfile.Range;
 
         // Ammo
-        var ammo = SDBInterface.GetAmmo(weapon.AmmoId); // TODO: Handle ammo overrides
+        var ammoOverride = entity.GetAmmoOverride(details);
+        var ammo = SDBInterface.GetAmmo(ammoOverride?.AmmoId ?? weapon.AmmoId);
         if (ammo == null)
         {
             _logger.Debug("[FireSim] {Weapon} has no ammo {AmmoId}, the shot of {Entity} is skipped", weapon.DebugName, weapon.AmmoId, entity);
@@ -861,6 +862,10 @@ public class WeaponSim
         }
 
         float damage = spreadProfile.DamagePerRound;
+        if (ammoOverride != null)
+        {
+            damage = (damage * (ammoOverride.DamageMult == 0f ? 1f : ammoOverride.DamageMult)) + ammoOverride.DamageAdd;
+        }
 
         // Parabolic monster ammo needs a ballistic firing solution; a flat muzzle-to-chest aim drops into the ground.
         aim = ResolveBallisticAim(entity, origin, aim, ammo, projectileSpeed);
@@ -1736,7 +1741,7 @@ public class WeaponSim
 
     private bool IsShotReady(CharacterEntity entity, WeaponPlayerSim sim, CharacterEntity.ActiveWeaponDetails details, uint shotTime, uint currentTime)
     {
-        if (!entity.IsPlayerControlled || FiresNoProjectile(details))
+        if (!entity.IsPlayerControlled || FiresNoProjectile(entity, details))
         {
             return true;
         }
@@ -2164,7 +2169,7 @@ public class WeaponSim
         }
 
         // Monster attack weapons
-        if (!firedViaAbility && !entity.IsPlayerControlled && SDBInterface.GetAmmo(weapon.AmmoId) == null)
+        if (!firedViaAbility && !entity.IsPlayerControlled && SDBInterface.GetAmmo(entity.AmmoIdFor(details)) == null)
         {
             firedViaAbility = true;
         }
@@ -2343,7 +2348,7 @@ public class WeaponSim
 
         float spreadPct = WeaponSpreadMath.GetCurrentSpreadPct(activeWeaponDetails.WeaponProfile, weaponSimState, time, Accuracy(entity));
 
-        var ammo = SDBInterface.GetAmmo(weapon.AmmoId);
+        var ammo = SDBInterface.GetAmmo(entity.AmmoIdFor(activeWeaponDetails));
         var eventData = new DebugWeaponSimEventData()
         {
             WeaponName = weapon.DebugName,

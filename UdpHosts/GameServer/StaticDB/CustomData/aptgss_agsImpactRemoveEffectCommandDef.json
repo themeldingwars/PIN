@@ -12837,19 +12837,27 @@
 	},
 	{
 		"id": 1399145,
-		"comment": " through logic 1399149 - "
+		"comment": "through logic 1399149 - | Overload weapon handler: off slot 2 removes glow 3953",
+    "effect_id": 3953,
+    "remove_from_self": true
 	},
 	{
 		"id": 1399160,
-		"comment": "Triggered by Effect 3930  "
+		"comment": "Triggered by Effect 3930 | Overload end removes R36 ammo 7016",
+    "effect_id": 7016,
+    "remove_from_self": true
 	},
 	{
 		"id": 1399161,
-		"comment": "Triggered by Effect 3930  "
+		"comment": "Triggered by Effect 3930 | Overload end removes ammo 7017",
+    "effect_id": 7017,
+    "remove_from_self": true
 	},
 	{
 		"id": 1399162,
-		"comment": "Triggered by Effect 3930  "
+		"comment": "Triggered by Effect 3930 | Overload end removes ammo 13753",
+    "effect_id": 13753,
+    "remove_from_self": true
 	},
 	{
 		"id": 1400055,

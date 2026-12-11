@@ -71,6 +71,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     private readonly AimSample[] _aimSamples = new AimSample[_maxAimSamples];
     private readonly Dictionary<AptitudeStat, ActiveStatModifier> _statOverrides = new();
     private readonly List<MovementEffect> _movementEffects = [];
+    private readonly List<AmmoOverride> _ammoOverrides = [];
     private readonly Queue<PendingAbilityProjectile> _pendingAbilityProjectiles = new();
     private readonly List<(uint Time, Vector3 Aim, Vector3? Velocity)> _heldFires = [];
     private readonly List<(uint Time, float Before, float After)> _fireRateChanges = [];
@@ -1371,6 +1372,41 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         }
 
         return value;
+    }
+
+    public void AddAmmoOverride(AmmoOverride ammoOverride)
+    {
+        _ammoOverrides.Add(ammoOverride);
+    }
+
+    public void RemoveAmmoOverride(AmmoOverride ammoOverride)
+    {
+        _ammoOverrides.Remove(ammoOverride);
+    }
+
+    public AmmoOverride GetAmmoOverride(ActiveWeaponDetails details)
+    {
+        if (details?.Weapon == null || _ammoOverrides.Count == 0 || _weaponDetailsCache == null)
+        {
+            return null;
+        }
+
+        for (var i = _ammoOverrides.Count - 1; i >= 0; i--)
+        {
+            var candidate = _ammoOverrides[i];
+            if (candidate.Slot <= 2 && ReferenceEquals(_weaponDetailsCache[candidate.Slot, candidate.Mode], details)
+                && (candidate.ReplaceAmmoId == 0 || candidate.ReplaceAmmoId == details.Weapon.AmmoId))
+            {
+                return candidate;
+            }
+        }
+
+        return null;
+    }
+
+    public ushort AmmoIdFor(ActiveWeaponDetails details)
+    {
+        return GetAmmoOverride(details)?.AmmoId ?? details?.Weapon?.AmmoId ?? 0;
     }
 
     public void RegisterMovementEffect(uint statusEffectId, byte moveStateIndex, ushort flags, bool reapply)
@@ -4101,6 +4137,8 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         public uint OrnamentsMapGroupId3;
         public uint OrnamentsMapGroupId4;
     }
+
+    public sealed record AmmoOverride(byte Slot, byte Mode, ushort AmmoId, ushort ReplaceAmmoId, float DamageMult, float DamageAdd);
 
     public class ActiveWeaponDetails
     {

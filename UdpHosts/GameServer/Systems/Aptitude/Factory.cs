@@ -272,8 +272,8 @@ public class Factory
             //     return new NPCBehaviorChangeCommand(CustomDBInterface.GetNPCBehaviorChangeCommandDef(commandId));
             // case CommandType.RequireAimMode:
             //     return new RequireAimModeCommand(SDBInterface.GetRequireAimModeCommandDef(commandId));
-            // case CommandType.SlotAmmo:
-            //     return new SlotAmmoCommand(SDBInterface.GetSlotAmmoCommandDef(commandId));
+            case CommandType.SlotAmmo:
+                return new SlotAmmoCommand(SDBInterface.GetSlotAmmoCommandDef(commandId));
             // case CommandType.AddPhysics:
             //     return new AddPhysicsCommand(SDBInterface.GetAddPhysicsCommandDef(commandId));
             case CommandType.RequireReload:
