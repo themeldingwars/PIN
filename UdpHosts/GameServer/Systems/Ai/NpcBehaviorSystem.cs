@@ -22,7 +22,7 @@ namespace GameServer.Systems.Ai;
 ///     goals. Runs before <see cref="NpcMovementSystem" /> (steering) and the WeaponSim (which reads the aim the
 ///     movement system leaves on the NPC).
 ///     - Aggro: a combat-capable NPC acquires the nearest live player or player's deployable it is hostile to within its
-///       perception/aggro radius and enters the Offensive behavior (or Base if it has none), setting a combat standoff goal
+///       perception/aggro radius, or the target an encounter gave it, and enters the Offensive behavior (or Base if it has none), setting a combat standoff goal
 ///       (combatDist / minDist) on the component.
     ///     - Ranged fire: while in combat, within weapon range, and with line of sight, drives the WeaponSim fire state
     ///       machine with single-shot 1ms trigger presses spaced by the behavior/weapon cadence. Projectile abilities
@@ -54,6 +54,15 @@ public sealed class NpcBehaviorSystem
     // Muzzle/chest heights (Z-up) for the line-of-sight ray, matching NpcMovementSystem's combat aim.
     private const float _losMuzzleHeight = 1.2f;
     private const float _losChestHeight = 1.0f;
+
+    // Not in the replays, how far in front of an objective's aim point a hit still counts as seeing it
+    private const float _deployableLosSlack = 3f;
+
+    // Not in the replays, how close an NPC walking to an encounter's spot has to be to its objective to engage it early
+    private const float _objectiveEngageDistance = 15f;
+
+    // Not in the replays, close enough to the approach spot to count as there
+    private const float _approachReached = 3f;
 
     // triggerPullTime / fireRestDuration / am1Cooldown are stored in milliseconds in the SDB.
     private const float _msToSeconds = 0.001f;
@@ -153,7 +162,7 @@ public sealed class NpcBehaviorSystem
 
                 // One line-of-sight raycast per engaged NPC per tick: gates firing here, and drives strafe-vs-reposition in
                 // the movement system (which runs after this one) through the component.
-                var los = HasLineOfSight(npc, aggro);
+                var los = HasLineOfSight(npc, aggro, aggro.EntityId == comp.ObjectiveTargetId);
                 comp.SetCombatLos(los);
 
                 RunCombatFire(npc, combat, aggro, combatDist, dt, los);
@@ -340,10 +349,35 @@ public sealed class NpcBehaviorSystem
         }
     }
 
-    // Nearest player or player's deployable in reach, else who provoked the NPC
+    // A target an encounter gave the NPC comes before anyone in reach, only who provoked it comes first. In the replay
+    // the waves go for the wreck with the player standing next to them, and turn on a turret or the player for a while.
     private BaseAptitudeEntity? FindAggroTarget(CharacterEntity npc, NpcMovementComponent comp, float radius)
     {
         var provoker = FindProvoker(npc, comp);
+        if (CombatTarget.Find(_shard, comp.ObjectiveTargetId) is { } objective)
+        {
+            if (provoker != null)
+            {
+                return provoker;
+            }
+
+            // Combat paths straight at the target, so the encounter's walk to its approach spot comes first, again after
+            // a fight with a provoker
+            if (comp.ObjectiveApproach is { } spot && HorizontalDistance(npc.Position, objective.Position) > _objectiveEngageDistance)
+            {
+                if (HorizontalDistance(npc.Position, spot) <= _approachReached)
+                {
+                    comp.ReachedApproach();
+                }
+                else if ((comp.Commanded && comp.IsMoving) || comp.RetryApproach())
+                {
+                    return null;
+                }
+            }
+
+            return objective;
+        }
+
         BaseAptitudeEntity? best = null;
         var bestDist = float.MaxValue;
         foreach (var entity in _shard.Entities.Values)
@@ -375,7 +409,7 @@ public sealed class NpcBehaviorSystem
     }
 
     // Players, and deployables players own. In the replay the creatures go for a player's turret and Teleportal on their
-    // own, not for the wreck, its vulnerable spots and the powerups the encounter owns.
+    // own, but for the wreck, its vulnerable spots and the powerups the encounter owns only when it sends them.
     private bool CanAggroOn(CharacterEntity npc, BaseAptitudeEntity candidate) => candidate switch
     {
         CharacterEntity { IsNpc: false } => IsAttackable(npc, candidate),
@@ -603,12 +637,15 @@ public sealed class NpcBehaviorSystem
 
     // True when nothing but the target itself blocks the muzzle->chest ray. Static terrain and other entities (deployables,
     // vehicles) occlude; other NPCs are ignored so a crowd never blinds the shooter. A hit on the target counts as clear.
-    private bool HasLineOfSight(CharacterEntity npc, BaseAptitudeEntity target)
+    // An encounter's objective can sit inside or behind the hull it is part of (the wreck's vulnerable spots), so a hit
+    // close to it counts as clear too.
+    private bool HasLineOfSight(CharacterEntity npc, BaseAptitudeEntity target, bool objective)
     {
         var from = new Vector3(npc.Position.X, npc.Position.Y, npc.Position.Z + _losMuzzleHeight);
         var to = target is CharacterEntity ? new Vector3(target.Position.X, target.Position.Y, target.Position.Z + _losChestHeight) : CombatTarget.AimPoint(target);
         var hit = _shard.Physics.SegmentRayCast(from, to, npc.EntityId, ignoreNpcs: true, lineOfSight: true);
-        return !hit.Hit || hit.HitEntityId == target.EntityId;
+        return !hit.Hit || hit.HitEntityId == target.EntityId
+            || (objective && Vector3.DistanceSquared(hit.HitPosition, to) <= _deployableLosSlack * _deployableLosSlack);
     }
 
     // Ability (am1/am2) cadence: when a slot's cooldown has elapsed, the target is within the ability's max distance,

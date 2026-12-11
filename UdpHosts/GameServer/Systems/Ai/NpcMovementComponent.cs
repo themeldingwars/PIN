@@ -110,6 +110,15 @@ public sealed class NpcMovementComponent
 
     public ulong ProvokedBy { get; private set; }
 
+    // A target an encounter gave the NPC. It comes before anyone in aggro reach and stays until it dies or is cleared.
+    public ulong ObjectiveTargetId { get; private set; }
+
+    // Where the encounter wants the NPC before it engages the objective, combat would path straight at it
+    public Vector3? ObjectiveApproach { get; private set; }
+
+    private const int MaxApproachAttempts = 5;
+    public int ApproachAttempts { get; private set; }
+
     public ulong ProvokedUntil { get; private set; }
 
     // Combat maneuvering. CombatHasLos is set by the behavior system each tick (whether the target is visible) and drives
@@ -304,6 +313,28 @@ public sealed class NpcMovementComponent
         CombatStrafeSide = 1;
         CombatManeuverTimer = 0f;
     }
+
+    public void SetObjective(ulong targetId, Vector3? approach = null)
+    {
+        ObjectiveTargetId = targetId;
+        ObjectiveApproach = approach;
+        ApproachAttempts = 0;
+    }
+
+    // Walks to the approach spot again, after a fight or a stop, until it gives up on it
+    public bool RetryApproach()
+    {
+        if (ObjectiveApproach is not { } spot || ++ApproachAttempts > MaxApproachAttempts)
+        {
+            ObjectiveApproach = null;
+            return false;
+        }
+
+        SetDestination(spot, true);
+        return true;
+    }
+
+    public void ReachedApproach() => ObjectiveApproach = null;
 
     public void Provoke(ulong attackerId, ulong until)
     {
