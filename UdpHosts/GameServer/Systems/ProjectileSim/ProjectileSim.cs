@@ -498,7 +498,7 @@ public class ProjectileSim
 
         var span = (float)Math.Max(0, unchecked((int)(end - segmentTime)));
         msPerMeter = length > 0.001f ? span / length : 0f;
-        var start = (float)unchecked((int)(segmentTime - projectile.FireTime));
+        var start = MathF.Max(0f, unchecked((int)(segmentTime - projectile.FireTime)));
         return start + (length > 0.001f ? span * (hit.T / length) : 0f);
     }
 
@@ -621,7 +621,7 @@ public class ProjectileSim
         }
 
         var crossing = CrossingAfterFireMs(projectile, hit, segmentTime, currentTime, out _);
-        if (crossing < _clientProjectileStepMs)
+        if (crossing < _clientProjectileStepMs && !projectile.IsAbilityProjectile)
         {
             return false;
         }
