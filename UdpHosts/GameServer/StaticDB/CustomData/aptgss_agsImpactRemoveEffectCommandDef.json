@@ -13473,11 +13473,15 @@
 	},
 	{
 		"id": 1491865,
-		"comment": "Triggered by Ability 35231 - Energy Wall - Projectile Impact \u0000 "
+		"comment": "Triggered by Ability 35231 - Energy Wall - Projectile Impact \u0000 | Shield Wall impact: ends the caster's 3395, which starts lock 14727",
+		"effect_id": 3395,
+		"remove_from_self": false
 	},
 	{
 		"id": 1492390,
-		"comment": "Triggered by Effect 3857  "
+		"comment": "Triggered by Effect 3857 | Wall destroyed 3857: ends the owner's lock 14727, starting the cooldown",
+		"effect_id": 14727,
+		"remove_from_self": false
 	},
 	{
 		"id": 1492392,
@@ -14149,7 +14153,9 @@
 	},
 	{
 		"id": 1548708,
-		"comment": " through logic 1548711 - Triggered by Ability 35229 - Shield Wall\u0000 "
+		"comment": " through logic 1548711 - Triggered by Ability 35229 - Shield Wall\u0000 | Shield Wall second press: detonates the shot and ends 3395",
+		"effect_id": 3395,
+		"remove_from_self": true
 	},
 	{
 		"id": 1548861,

@@ -1343,23 +1343,28 @@
     },
     {
         "id": 1491850,
-        "comment": " through logic 1491864 -  through logic 1491868 - Triggered by Ability 35231 - Energy Wall - Projectile Impact \u0000 "
+        "comment": " through logic 1491864 -  through logic 1491868 - Triggered by Ability 35231 - Energy Wall - Projectile Impact \u0000 | Shield Wall stat 1807=0: Energy Wall 940 (src 35229)",
+        "deployable_type_id": 940
     },
     {
         "id": 1491852,
-        "comment": " through logic 1491863 -  through logic 1491868 - Triggered by Ability 35231 - Energy Wall - Projectile Impact \u0000 "
+        "comment": " through logic 1491863 -  through logic 1491868 - Triggered by Ability 35231 - Energy Wall - Projectile Impact \u0000 | Shield Wall stat 1807=1: Thermal Wall 3759 (order of 35533's branches)",
+        "deployable_type_id": 3759
     },
     {
         "id": 1491854,
-        "comment": " through logic 1491862 -  through logic 1491868 - Triggered by Ability 35231 - Energy Wall - Projectile Impact \u0000 "
+        "comment": " through logic 1491862 -  through logic 1491868 - Triggered by Ability 35231 - Energy Wall - Projectile Impact \u0000 | Shield Wall stat 1807=2: Cryo Wall 3760 (order of 35533's branches)",
+        "deployable_type_id": 3760
     },
     {
         "id": 1491856,
-        "comment": " through logic 1491861 -  through logic 1491868 - Triggered by Ability 35231 - Energy Wall - Projectile Impact \u0000 "
+        "comment": " through logic 1491861 -  through logic 1491868 - Triggered by Ability 35231 - Energy Wall - Projectile Impact \u0000 | Shield Wall stat 1807=3: Chemical Wall 3761 (order of 35533's branches)",
+        "deployable_type_id": 3761
     },
     {
         "id": 1491858,
-        "comment": " through logic 1491860 -  through logic 1491868 - Triggered by Ability 35231 - Energy Wall - Projectile Impact \u0000 "
+        "comment": " through logic 1491860 -  through logic 1491868 - Triggered by Ability 35231 - Energy Wall - Projectile Impact \u0000 | Shield Wall stat 1807=4: Melding Wall 3762 (order of 35533's branches)",
+        "deployable_type_id": 3762
     },
     {
         "id": 1504230,
