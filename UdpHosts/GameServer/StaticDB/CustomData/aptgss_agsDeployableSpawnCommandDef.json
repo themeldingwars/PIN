@@ -1367,7 +1367,8 @@
     },
     {
         "id": 1516047,
-        "comment": "Triggered by Ability 41728 - PvP SIN Beacon Impact\u0000 "
+        "comment": "Triggered by Ability 41728 - PvP SIN Beacon Impact\u0000 | PvP SIN Beacon, deployable 4289",
+        "deployable_type_id": 4289
     },
     {
         "id": 1519960,
@@ -1450,7 +1451,8 @@
     },
     {
         "id": 1615540,
-        "comment": "Triggered by Ability 34529 - \u0000 "
+        "comment": "Triggered by Ability 34529 - \u0000 | SIN Beacon, deployable 568",
+        "deployable_type_id": 568
     },
     {
         "id": 1616130,
