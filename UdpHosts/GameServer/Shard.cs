@@ -463,6 +463,12 @@ public class Shard : IShard
                 NetworkTick(stopwatch.Elapsed, ct);
             }
 
+            // An instance can close itself during its tick, its token's wait handle is disposed then
+            if (ct.IsCancellationRequested)
+            {
+                break;
+            }
+
             var wait = nextTick - stopwatch.Elapsed;
             if (wait > TimeSpan.Zero)
             {
