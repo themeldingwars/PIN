@@ -22,7 +22,8 @@ public class HostilityResolver
 
     public bool CanDamage(IEntity attacker, IEntity target)
     {
-        return GetStance(attacker, target) is HostilityStance.Hostile or HostilityStance.Neutral;
+        return GetStance(attacker, target) is HostilityStance.Hostile or HostilityStance.Neutral ||
+               (target != null && attacker != null && attacker.EntityId != target.EntityId && IsPvpFlagged(target.HostilityInfo));
     }
 
     public HostilityStance GetStance(IEntity attacker, IEntity target)

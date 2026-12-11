@@ -112,6 +112,10 @@ public sealed class NpcMovementComponent
 
     public ulong ProvokedUntil { get; private set; }
 
+    public ulong ForcedTargetId { get; private set; }
+
+    public ulong ForcedTargetUntil { get; private set; }
+
     // Combat maneuvering. CombatHasLos is set by the behavior system each tick (whether the target is visible) and drives
     // strafe-vs-reposition. CombatFacing is the horizontal body-yaw direction the NPC faces while fighting; the movement
     // system re-points it at the target's live position every tick, so the body keeps turning to track the target even
@@ -309,6 +313,21 @@ public sealed class NpcMovementComponent
     {
         ProvokedBy = attackerId;
         ProvokedUntil = until;
+    }
+
+    public void ForceTarget(ulong targetId, ulong until)
+    {
+        ForcedTargetId = targetId;
+        ForcedTargetUntil = until;
+    }
+
+    public void ClearForcedTarget(ulong targetId)
+    {
+        if (ForcedTargetId == targetId)
+        {
+            ForcedTargetId = 0;
+            ForcedTargetUntil = 0;
+        }
     }
 
     /// <summary>Records whether the combat target is currently visible (set by the behavior system each tick).</summary>

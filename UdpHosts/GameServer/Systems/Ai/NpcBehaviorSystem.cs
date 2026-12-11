@@ -340,6 +340,14 @@ public sealed class NpcBehaviorSystem
 
     private CharacterEntity? FindAggroTarget(CharacterEntity npc, NpcMovementComponent comp, float radius)
     {
+        if (comp.ForcedTargetId != 0 && comp.ForcedTargetId != npc.EntityId && _shard.CurrentTimeLong < comp.ForcedTargetUntil
+            && _shard.Entities.TryGetValue(comp.ForcedTargetId, out var forced)
+            && forced is CharacterEntity { IsAlive: true, NotTargetable: false } forcedTarget
+            && HorizontalDistance(npc.Position, forcedTarget.Position) <= _provokedLeashDistance)
+        {
+            return forcedTarget;
+        }
+
         CharacterEntity? best = null;
         var bestDist = float.MaxValue;
         foreach (var entity in _shard.Entities.Values)
