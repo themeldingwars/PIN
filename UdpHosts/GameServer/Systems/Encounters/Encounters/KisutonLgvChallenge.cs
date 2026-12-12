@@ -417,7 +417,7 @@ public class KisutonLgvChallenge : BaseEncounter, IExitAttachmentHandler, IProxi
             [
                 new StatInfo() { NameId = RewardStatNames.GoldTime, Type = StatInfo.StatType.NumericValue, Value = MathF.Floor(_goldTimeMs / 1000f), StringValue = string.Empty },
                 new StatInfo() { NameId = RewardStatNames.Time, Type = StatInfo.StatType.NumericValue, Value = MathF.Floor(remainingMs / 1000f), StringValue = string.Empty },
-                new StatInfo() { NameId = RewardStatNames.ExperiencePoints, Type = StatInfo.StatType.NumericValue, Value = _rewardExperience, StringValue = string.Empty },
+                new StatInfo() { NameId = RewardStatNames.ExperiencePoints, Type = StatInfo.StatType.NumericValue, Value = Shard.Progression.BoostXp(SoloParticipant.CharacterEntity, _rewardExperience), StringValue = string.Empty },
             ],
             Rewards1 =
             [

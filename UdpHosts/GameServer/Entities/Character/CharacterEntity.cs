@@ -48,6 +48,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     public const uint DefaultEliteLevel = 0;
     public const uint TeleportLeadMs = 400;
     public const byte VendorTerminalType = 7;
+    public const uint CrystiteSdbId = 10;
     private const ulong ReopenTerminalDelayMs = 100;
     private const int _maxMovementSamples = 32; // ~1.6s at 20 samples/s
     private const int _maxAimSamples = 8; // aim samples only arrive while firing, so a short history is enough
@@ -354,6 +355,30 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         { AptitudeStat.EnergyRechargeDelay,  1.0f },
         { AptitudeStat.EnergyRechargeRate,   1.0f },
         { AptitudeStat.HkmChargeRate,        1.0f },
+        { AptitudeStat.DamageTaken,          1.0f },
+        { AptitudeStat.DamageDealt,          1.0f },
+        { AptitudeStat.HealingReceived,      1.0f },
+        { AptitudeStat.HealingDealt,         1.0f },
+        { AptitudeStat.XpBoost,              1.0f },
+        { AptitudeStat.XpPermanent,          1.0f },
+        { AptitudeStat.XpZone,               1.0f },
+        { AptitudeStat.XpVip,                1.0f },
+        { AptitudeStat.XpEvent,              1.0f },
+        { AptitudeStat.ResourceBoost,        1.0f },
+        { AptitudeStat.ResourcePermanent,    1.0f },
+        { AptitudeStat.ResourceZone,         1.0f },
+        { AptitudeStat.ResourceVip,          1.0f },
+        { AptitudeStat.ResourceEvent,        1.0f },
+        { AptitudeStat.MoneyBoost,           1.0f },
+        { AptitudeStat.MoneyPermanent,       1.0f },
+        { AptitudeStat.MoneyZone,            1.0f },
+        { AptitudeStat.MoneyVip,             1.0f },
+        { AptitudeStat.MoneyEvent,           1.0f },
+        { AptitudeStat.ReputationBoost,      1.0f },
+        { AptitudeStat.ReputationPermanent,  1.0f },
+        { AptitudeStat.ReputationZone,       1.0f },
+        { AptitudeStat.ReputationVip,        1.0f },
+        { AptitudeStat.ReputationEvent,      1.0f },
     };
 
     public IReadOnlyList<uint> AmmoRiders => _ammoRiders;
@@ -1521,8 +1546,32 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         return _fireRateChanges.Count > 0 ? _fireRateChanges[0].Before : GetCurrentStatModifierValue(AptitudeStat.FireRateModifier);
     }
 
+    public uint BoostReward(uint sdbId, uint quantity)
+    {
+        float multiplier;
+        if (sdbId == CrystiteSdbId)
+        {
+            multiplier = RewardMultiplier(AptitudeStat.MoneyBoost, AptitudeStat.MoneyPermanent, AptitudeStat.MoneyZone, AptitudeStat.MoneyVip, AptitudeStat.MoneyEvent);
+        }
+        else if (SDBInterface.GetRootItem(sdbId) is { } item && (ItemType)item.Type == ItemType.ResourceItem)
+        {
+            multiplier = RewardMultiplier(AptitudeStat.ResourceBoost, AptitudeStat.ResourcePermanent, AptitudeStat.ResourceZone, AptitudeStat.ResourceVip, AptitudeStat.ResourceEvent);
+        }
+        else
+        {
+            return quantity;
+        }
+
+        return (uint)MathF.Round(quantity * MathF.Max(0f, multiplier));
+    }
+
     public override void RefreshStatModifier(AptitudeStat stat)
     {
+        if (RefreshRewardModifier(stat))
+        {
+            return;
+        }
+
         if (stat == AptitudeStat.FireRateModifier)
         {
             var before = _fireRateChanges.Count > 0 ? _fireRateChanges[^1].After : BaseStatModifiers.GetValueOrDefault(stat, 1.0f);
@@ -3524,6 +3573,105 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         return result;
     }
 
+    private float RewardMultiplier(params AptitudeStat[] stats)
+    {
+        return stats.Aggregate(1f, (product, stat) => product * GetCurrentStatModifierValue(stat));
+    }
+
+    private bool RefreshRewardModifier(AptitudeStat stat)
+    {
+        if (stat is not ((>= AptitudeStat.XpBoost and <= AptitudeStat.MoneyBoost) or AptitudeStat.XpPermanent or (>= AptitudeStat.XpZone and <= AptitudeStat.ResourceZone)
+            or (>= AptitudeStat.MoneyPermanent and <= AptitudeStat.MoneyVip) or (>= AptitudeStat.XpEvent and <= AptitudeStat.MoneyEvent)
+            or (>= AptitudeStat.ReputationBoost and <= AptitudeStat.ReputationEvent)))
+        {
+            return false;
+        }
+
+        if (Character_BaseController is not { } controller)
+        {
+            return true;
+        }
+
+        uint source = 0;
+        var strongest = float.MinValue;
+        foreach (var effect in GetActiveEffects())
+        {
+            if (effect is { Context: { } context } && context.StatChangelist.TryGetValue(stat, out var mod) && mod.Multi > strongest)
+            {
+                strongest = mod.Multi;
+                source = effect.Effect.Id;
+            }
+        }
+
+        var value = new StatModifierData { ModifierId = source, StatValue = GetCurrentStatModifierValue(stat) };
+        Logger.Debug("{Entity} reward modifier {Stat} set to {Value} by effect {Effect}", this, stat, value.StatValue, source);
+        switch (stat)
+        {
+            case AptitudeStat.XpBoost:
+                controller.XpBoostModifierProp = value;
+                break;
+            case AptitudeStat.XpPermanent:
+                controller.XpPermanentModifierProp = value;
+                break;
+            case AptitudeStat.XpZone:
+                controller.XpZoneModifierProp = value;
+                break;
+            case AptitudeStat.XpVip:
+                controller.XpVipModifierProp = value;
+                break;
+            case AptitudeStat.XpEvent:
+                controller.XpEventModifierProp = value;
+                break;
+            case AptitudeStat.ResourceBoost:
+                controller.ResourceBoostModifierProp = value;
+                break;
+            case AptitudeStat.ResourcePermanent:
+                controller.ResourcePermanentModifierProp = value;
+                break;
+            case AptitudeStat.ResourceZone:
+                controller.ResourceZoneModifierProp = value;
+                break;
+            case AptitudeStat.ResourceVip:
+                controller.ResourceVipModifierProp = value;
+                break;
+            case AptitudeStat.ResourceEvent:
+                controller.ResourceEventModifierProp = value;
+                break;
+            case AptitudeStat.MoneyBoost:
+                controller.MoneyBoostModifierProp = value;
+                break;
+            case AptitudeStat.MoneyPermanent:
+                controller.MoneyPermanentModifierProp = value;
+                break;
+            case AptitudeStat.MoneyZone:
+                controller.MoneyZoneModifierProp = value;
+                break;
+            case AptitudeStat.MoneyVip:
+                controller.MoneyVipModifierProp = value;
+                break;
+            case AptitudeStat.MoneyEvent:
+                controller.MoneyEventModifierProp = value;
+                break;
+            case AptitudeStat.ReputationBoost:
+                controller.ReputationBoostModifierProp = value;
+                break;
+            case AptitudeStat.ReputationPermanent:
+                controller.ReputationPermanentModifierProp = value;
+                break;
+            case AptitudeStat.ReputationZone:
+                controller.ReputationZoneModifierProp = value;
+                break;
+            case AptitudeStat.ReputationVip:
+                controller.ReputationVipModifierProp = value;
+                break;
+            case AptitudeStat.ReputationEvent:
+                controller.ReputationEventModifierProp = value;
+                break;
+        }
+
+        return true;
+    }
+
     private ulong GetCurrentFrameXp() => Player?.Battleframes.Get(Player.Battleframes.CurrentChassisId)?.CurrentXp ?? 0;
 
     private void UpdateLevelProps()
@@ -3684,21 +3832,21 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
             XpZoneModifierProp = new StatModifierData { ModifierId = 0, StatValue = 1.0f },
             XpVipModifierProp = new StatModifierData { ModifierId = 0, StatValue = 1.0f },
             XpEventModifierProp = new StatModifierData { ModifierId = 0, StatValue = 1.0f },
-            ResourceBoostModifierProp = new StatModifierData { ModifierId = 0, StatValue = 0.0f },
-            ResourcePermanentModifierProp = new StatModifierData { ModifierId = 0, StatValue = 0.0f },
-            ResourceZoneModifierProp = new StatModifierData { ModifierId = 0, StatValue = 0.0f },
-            ResourceVipModifierProp = new StatModifierData { ModifierId = 0, StatValue = 0.0f },
-            ResourceEventModifierProp = new StatModifierData { ModifierId = 0, StatValue = 0.0f },
-            MoneyBoostModifierProp = new StatModifierData { ModifierId = 0, StatValue = 0.0f },
-            MoneyPermanentModifierProp = new StatModifierData { ModifierId = 0, StatValue = 0.0f },
-            MoneyZoneModifierProp = new StatModifierData { ModifierId = 0, StatValue = 0.0f },
-            MoneyVipModifierProp = new StatModifierData { ModifierId = 0, StatValue = 0.0f },
-            MoneyEventModifierProp = new StatModifierData { ModifierId = 0, StatValue = 0.0f },
-            ReputationBoostModifierProp = new StatModifierData { ModifierId = 0, StatValue = 0.0f },
-            ReputationPermanentModifierProp = new StatModifierData { ModifierId = 0, StatValue = 0.0f },
-            ReputationZoneModifierProp = new StatModifierData { ModifierId = 0, StatValue = 0.0f },
-            ReputationVipModifierProp = new StatModifierData { ModifierId = 0, StatValue = 0.0f },
-            ReputationEventModifierProp = new StatModifierData { ModifierId = 0, StatValue = 0.0f },
+            ResourceBoostModifierProp = new StatModifierData { ModifierId = 0, StatValue = 1.0f },
+            ResourcePermanentModifierProp = new StatModifierData { ModifierId = 0, StatValue = 1.0f },
+            ResourceZoneModifierProp = new StatModifierData { ModifierId = 0, StatValue = 1.0f },
+            ResourceVipModifierProp = new StatModifierData { ModifierId = 0, StatValue = 1.0f },
+            ResourceEventModifierProp = new StatModifierData { ModifierId = 0, StatValue = 1.0f },
+            MoneyBoostModifierProp = new StatModifierData { ModifierId = 0, StatValue = 1.0f },
+            MoneyPermanentModifierProp = new StatModifierData { ModifierId = 0, StatValue = 1.0f },
+            MoneyZoneModifierProp = new StatModifierData { ModifierId = 0, StatValue = 1.0f },
+            MoneyVipModifierProp = new StatModifierData { ModifierId = 0, StatValue = 1.0f },
+            MoneyEventModifierProp = new StatModifierData { ModifierId = 0, StatValue = 1.0f },
+            ReputationBoostModifierProp = new StatModifierData { ModifierId = 0, StatValue = 1.0f },
+            ReputationPermanentModifierProp = new StatModifierData { ModifierId = 0, StatValue = 1.0f },
+            ReputationZoneModifierProp = new StatModifierData { ModifierId = 0, StatValue = 1.0f },
+            ReputationVipModifierProp = new StatModifierData { ModifierId = 0, StatValue = 1.0f },
+            ReputationEventModifierProp = new StatModifierData { ModifierId = 0, StatValue = 1.0f },
             WalletProp = Wallet,
             LoyaltyProp = new LoyaltyData { Current = 0, Lifetime = 0, Tier = 0 },
             LevelProp = Level,

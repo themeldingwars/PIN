@@ -313,6 +313,7 @@ public class LootService
 
         bool granted;
         uint firstModule = 0;
+        var boosted = quantity;
 
         if ((ItemType)rootItem.Type == ItemType.Powerup)
         {
@@ -320,7 +321,8 @@ public class LootService
         }
         else if (((ItemFlags)rootItem.Flags).HasFlag(ItemFlags.Resource))
         {
-            player.Inventory.AddResource(sdbId, quantity);
+            boosted = player.CharacterEntity?.BoostReward(sdbId, quantity) ?? quantity;
+            player.Inventory.AddResource(sdbId, boosted);
             granted = true;
         }
         else
@@ -346,7 +348,8 @@ public class LootService
             Item = new RewardInfoData
             {
                 SdbId = sdbId,
-                Quantity = (ushort)Math.Min(quantity, ushort.MaxValue),
+                Quantity = (ushort)Math.Min(boosted, ushort.MaxValue),
+                Boosted = (ushort)Math.Min(boosted > quantity ? boosted - quantity : 0, ushort.MaxValue),
                 Module1 = firstModule,
             },
             RewardType = SimulateLootPickup.Type.General,

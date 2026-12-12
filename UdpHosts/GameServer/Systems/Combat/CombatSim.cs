@@ -2,6 +2,7 @@ using System;
 using GameServer.Entities;
 using GameServer.Entities.Character;
 using GameServer.Entities.TinyObject;
+using GameServer.Enums;
 using GameServer.StaticDB;
 using GameServer.Systems.Aptitude;
 using GameServer.Systems.SystemEvents;
@@ -58,7 +59,7 @@ public class CombatSim
 
         var damageResponse = target.DamageResponse;
         var multiplier = SDBInterface.GetDamageResponseDamageType(damageResponse, evt.DamageType) ?? 1f;
-        int damageAmount = (int)(evt.DamageAmount * multiplier);
+        int damageAmount = ScaleDamage(source, target, (int)(evt.DamageAmount * multiplier), evt.Origin);
         if (!_damage.ApplyDamage(target, damageAmount, source, new DamageInfo(damageAmount, evt.DamageType, evt.Crit, evt.Origin, evt.HitMaterial)))
         {
             return;
@@ -120,6 +121,8 @@ public class CombatSim
             dmg = (int)MathF.Round(dmg * evt.HeadshotMult);
         }
 
+        dmg = ScaleDamage(source, target, dmg, origin);
+
         if (!_damage.ApplyDamage(target, dmg, source, new DamageInfo(dmg, evt.DamageType, headShot || crit, origin, evt.HitMaterial, headShot)))
         {
             return;
@@ -130,6 +133,26 @@ public class CombatSim
         {
             _eventBus.Enqueue(new DebugChatDirectMessageEvent($"You hit {evt.ShapeName} of {target}", sourceChar.Player));
         }
+    }
+
+    private int ScaleDamage(IEntity source, IEntity target, int amount, DamageOrigin origin)
+    {
+        var scale = 1f;
+        if (source is BaseAptitudeEntity dealer)
+        {
+            scale *= MathF.Max(0f, dealer.GetCurrentStatModifierValue(AptitudeStat.DamageDealt));
+            if (origin == DamageOrigin.Weapon)
+            {
+                scale *= MathF.Max(0f, dealer.GetCurrentStatModifierValue(AptitudeStat.WeaponDamageDealtMod));
+            }
+        }
+
+        if (target is BaseAptitudeEntity victim)
+        {
+            scale *= MathF.Max(0f, victim.GetCurrentStatModifierValue(AptitudeStat.DamageTaken));
+        }
+
+        return (int)MathF.Round(amount * scale);
     }
 
     private void HitTinyObject(TinyObjectEntity tinyObject, IEntity source)

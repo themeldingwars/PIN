@@ -4,6 +4,7 @@ using System.Linq;
 using System.Numerics;
 using Aero.Gen;
 using AeroMessages.Common;
+using AeroMessages.GSS.Character;
 using AeroMessages.GSS.Character.Event;
 using AeroMessages.GSS.Generic;
 using GameServer.Entities.Vehicle;
@@ -80,8 +81,20 @@ public abstract class BaseEncounter : IEncounter
     {
         foreach (var p in Participants)
         {
-            p.Inventory.AddResource(resourceId, quantity);
+            RewardWithResource(p, resourceId, quantity);
         }
+    }
+
+    protected RewardInfoData RewardWithResource(INetworkPlayer player, uint resourceId, uint quantity)
+    {
+        var boosted = player.CharacterEntity?.BoostReward(resourceId, quantity) ?? quantity;
+        player.Inventory.AddResource(resourceId, boosted);
+        return new RewardInfoData
+        {
+            SdbId = resourceId,
+            Quantity = (ushort)Math.Min(boosted, ushort.MaxValue),
+            Boosted = (ushort)Math.Min(boosted > quantity ? boosted - quantity : 0, ushort.MaxValue),
+        };
     }
 
     protected void DismountAndRemoveVehicle(VehicleEntity vehicle)

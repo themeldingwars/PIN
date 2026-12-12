@@ -86,10 +86,16 @@ public class ProgressionService
             return null;
         }
 
-        SendRewardInfo(player, null, xp, xp, uiType);
-        SendRewardCombatLog(player, null, rewardTypeId, (int)xp, (int)xp, false);
+        var total = uiType == XpRewardUiType.FromEncounter ? BoostXp(character, xp) : xp;
+        SendRewardInfo(player, null, total, xp, uiType);
+        SendRewardCombatLog(player, null, rewardTypeId, (int)total, (int)xp, false);
 
-        return AddXp(player, character.CurrentLoadout.ChassisID, xp);
+        return AddXp(player, character.CurrentLoadout.ChassisID, total);
+    }
+
+    public uint BoostXp(CharacterEntity character, uint xp)
+    {
+        return (uint)Math.Floor(xp * GetXpBoost(character));
     }
 
     /// <summary>

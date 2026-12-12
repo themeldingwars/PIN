@@ -1,8 +1,10 @@
+using System;
 using System.Threading;
 using AeroMessages.GSS.Character;
 using GameServer.Entities;
 using GameServer.Entities.Character;
 using GameServer.Entities.Deployable;
+using GameServer.Enums;
 using GameServer.StaticDB;
 using GameServer.Systems.Aptitude;
 using GameServer.Systems.NpcDeath;
@@ -56,6 +58,18 @@ public class DamageSystem
 
     public int ApplyHeal(IEntity target, int amount, IEntity source = null)
     {
+        var scale = 1f;
+        if (source is BaseAptitudeEntity healer)
+        {
+            scale *= MathF.Max(0f, healer.GetCurrentStatModifierValue(AptitudeStat.HealingDealt));
+        }
+
+        if (target is BaseAptitudeEntity patient)
+        {
+            scale *= MathF.Max(0f, patient.GetCurrentStatModifierValue(AptitudeStat.HealingReceived));
+        }
+
+        amount = (int)MathF.Round(amount * scale);
         if (amount <= 0)
         {
             return 0;
@@ -76,9 +90,9 @@ public class DamageSystem
             return 0;
         }
 
-        if (source is CharacterEntity healer)
+        if (source is CharacterEntity medic)
         {
-            _shard.SuperCharge.OnHealDealt(healer, amount);
+            _shard.SuperCharge.OnHealDealt(medic, amount);
         }
 
         _shard.Abilities.FireAbilityTrigger(target.EntityId, AbilityTriggerEvent.HealingReceived, new AbilityTriggerArgs(source as IAptitudeTarget, amount));

@@ -176,38 +176,14 @@ public class LgvRace : BaseEncounter, IExitAttachmentHandler, IProximityHandler,
         var time = Shard.CurrentTimeLong - _startTime;
         var crystite = (uint)Rng.Next(70, 90);
 
-        RewardWithResource(_crystite, crystite);
-
-        List<RewardInfoData> rewards =
-        [
-            new RewardInfoData()
-            {
-                Unk = 0,
-                Boosted = 0,
-                SdbId = _crystite,
-                Quantity = (ushort)crystite,
-                Quality = 0,
-                Module1 = 0,
-                Module2 = 0,
-            },
-        ];
+        List<RewardInfoData> rewards = [RewardWithResource(SoloParticipant, _crystite, crystite)];
 
         // The doubloon is only earned by beating the bonus time, so it's only listed then.
         if (time < _bonusTimeMs)
         {
             exp = 5000;
             PlayDialog(11014);
-            RewardWithResource(_mustangDoubloon, 1);
-            rewards.Add(new RewardInfoData()
-            {
-                Boosted = 0,
-                SdbId = _mustangDoubloon,
-                Quantity = 1,
-                Quality = 0,
-                Unk = 0,
-                Module1 = 0,
-                Module2 = 0,
-            });
+            rewards.Add(RewardWithResource(SoloParticipant, _mustangDoubloon, 1));
         }
         else
         {
