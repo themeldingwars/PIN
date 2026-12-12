@@ -14,6 +14,20 @@ public class TargetByHostilityCommand : Command, ICommand
         Params = par;
     }
 
+    private enum FilterType : byte
+    {
+        Friendly = 0,
+        Hostile = 1,
+        HostileOrNeutral = 2,
+    }
+
+    private enum ExcludeMode : byte
+    {
+        OnlyCaster = 0,
+        Never = 1,
+        Always = 2,
+    }
+
     public override void Execute(Context context, ref CommandResult result)
     {
         if (context.Targets.Count == 0 && Params.FailNoTargets == 1)
@@ -48,11 +62,6 @@ public class TargetByHostilityCommand : Command, ICommand
         return;
     }
 
-    private static bool IsNamed(Context context, IAptitudeTarget target)
-    {
-        return target == context.Self || target == context.Initiator || target == context.Self.Owner;
-    }
-
     private bool Keep(Context context, IEntity compareFrom, IAptitudeTarget target)
     {
         if (target is not IEntity entity)
@@ -60,33 +69,50 @@ public class TargetByHostilityCommand : Command, ICommand
             return true;
         }
 
-        if (!Matches(context.Shard.Hostility.GetStance(compareFrom, entity)))
+        var stance = context.Shard.Hostility.GetStance(compareFrom, entity);
+        var excludeMode = (ExcludeMode)Params.ExcludeMode;
+
+        if (MatchesFilter(stance))
         {
-            return IsIncluded(context, target);
+            return excludeMode != ExcludeMode.Always || !IsExcluded(context, target);
         }
 
-        if (Params.ExcludeMode == 1)
+        if (CatchesCaster(stance))
         {
-            return true;
+            return excludeMode == ExcludeMode.Never || !IsExcluded(context, target);
         }
 
-        return IsIncluded(context, target) || !IsNamed(context, target);
+        return IsIncluded(context, target);
     }
 
-    private bool Matches(HostilityStance stance)
+    private bool MatchesFilter(HostilityStance stance)
     {
-        switch (Params.FilterType)
+        switch ((FilterType)Params.FilterType)
         {
-            case 0:
-                return stance is HostilityStance.Friendly or HostilityStance.Self;
-            case 1:
+            case FilterType.Friendly:
+                return stance is HostilityStance.Friendly;
+            case FilterType.Hostile:
                 return stance is HostilityStance.Hostile;
-            case 2:
+            case FilterType.HostileOrNeutral:
                 return stance is HostilityStance.Hostile or HostilityStance.Neutral;
             default:
                 Logger.Warning("{Command} {CommandId} has unhandled filter type {FilterType}, keeping every target", nameof(TargetByHostilityCommand), Params.Id, Params.FilterType);
                 return true;
         }
+    }
+
+    private bool CatchesCaster(HostilityStance stance)
+    {
+        return stance is HostilityStance.Self
+            && (FilterType)Params.FilterType == FilterType.Friendly
+            && Params.IncludeNormalOnly == 0;
+    }
+
+    private bool IsExcluded(Context context, IAptitudeTarget target)
+    {
+        return (target == context.Self && Params.IncludeSelf == 0) ||
+            (target == context.Initiator && Params.IncludeInitiator == 0) ||
+            (target == context.Self.Owner && Params.IncludeOwner == 0);
     }
 
     private bool IsIncluded(Context context, IAptitudeTarget target)
