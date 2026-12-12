@@ -191,10 +191,13 @@ public class LgvRace : BaseEncounter, IExitAttachmentHandler, IProximityHandler,
             PlayDialog(11586);
         }
 
+        var boostedExp = Shard.Progression.BoostXp(SoloParticipant.CharacterEntity, exp);
+        Shard.Progression.AwardXp(SoloParticipant, exp);
+
         var msg = new DisplayRewards()
                 {
                     ResourceTargetId = new EntityId() { Backing = 0 },
-                    Experience = exp,
+                    Experience = boostedExp,
                     Reputations = [],
                     Rewards1 = [.. rewards],
                     Rewards2 = [],
