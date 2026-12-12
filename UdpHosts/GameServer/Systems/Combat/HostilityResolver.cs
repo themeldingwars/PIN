@@ -20,6 +20,11 @@ public class HostilityResolver
         _factionHostility = new FactionHostility();
     }
 
+    public static bool IsPvpFlagged(HostilityInfoData info)
+    {
+        return (info.Unk4 & 1) != 0;
+    }
+
     public bool CanDamage(IEntity attacker, IEntity target)
     {
         return GetStance(attacker, target) is HostilityStance.Hostile or HostilityStance.Neutral ||
@@ -72,12 +77,7 @@ public class HostilityResolver
         return attackerTeam == targetOpponent && attackerOpponent == targetTeam;
     }
 
-    private static bool IsPvpFlagged(HostilityInfoData info)
-    {
-        return (info.Unk4 & 1) != 0;
-    }
-
-    private HostilityStance GetFactionStance(IEntity attacker, IEntity target)
+    public HostilityStance GetFactionStance(IEntity attacker, IEntity target)
     {
         var attackerInfo = attacker.HostilityInfo;
         var targetInfo = target.HostilityInfo;
