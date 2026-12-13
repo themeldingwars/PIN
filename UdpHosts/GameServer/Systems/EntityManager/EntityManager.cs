@@ -547,18 +547,6 @@ public class EntityManager
         return _contentDeployables.TryGetValue(contentId, out deployable);
     }
 
-    private void SpawnContentDeployable(ZoneDeployable deployable)
-    {
-        var entity = SpawnDeployable(deployable.Type, deployable.Position, deployable.Orientation);
-
-        if (deployable.Type == LgvRental.TerminalTypeId)
-        {
-            LgvRental.SetUpTerminal(entity);
-        }
-
-        _contentDeployables[deployable.Id] = entity;
-    }
-
     public void SpawnZoneEntities(uint zoneId)
     {
         var content = _shard.Content;
@@ -2251,6 +2239,18 @@ public class EntityManager
             or GssCharacterView.CombatView
             or GssCharacterView.MovementView
             or GssCharacterView.TinyObjectView;
+
+    private void SpawnContentDeployable(ZoneDeployable deployable)
+    {
+        var entity = SpawnDeployable(deployable.Type, deployable.Position, deployable.Orientation);
+
+        if (deployable.Type == LgvRental.TerminalTypeId)
+        {
+            LgvRental.SetUpTerminal(entity);
+        }
+
+        _contentDeployables[deployable.Id] = entity;
+    }
 
     private bool ShouldBeScoped(INetworkPlayer player, IEntity entity)
     {
