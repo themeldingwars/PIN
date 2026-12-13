@@ -44,6 +44,11 @@ public class TargetByHealthCommand : Command, ICommand
         return;
     }
 
+    public override void Reset(Context context)
+    {
+        return;
+    }
+
     private static bool HealthAtLeast(IAptitudeTarget target, float healthPct)
     {
         (long current, long max) = target switch
@@ -55,10 +60,5 @@ public class TargetByHealthCommand : Command, ICommand
         };
 
         return max > 0 && current * 100 / max >= healthPct;
-    }
-
-    public override void Reset(Context context)
-    {
-        return;
     }
 }

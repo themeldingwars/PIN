@@ -17,6 +17,7 @@ public sealed class TinyObjectEntity : BaseAptitudeEntity, IAptitudeTarget
             Position = position,
             HostilityInfo = hostility,
         };
+        HostilityInfo = hostility;
         Position = position;
         Container = container;
         ContainerIndex = containerIndex;
@@ -45,6 +46,8 @@ public sealed class TinyObjectEntity : BaseAptitudeEntity, IAptitudeTarget
 
     public IEntity Container { get; private set; }
     public uint ContainerIndex { get; private set; }
+    public uint LimitGroup { get; set; }
+    public uint SpawnTime { get; set; }
 
     public uint SpawnEffectId { get; private set; }
     public uint HitEffectId { get; private set; }

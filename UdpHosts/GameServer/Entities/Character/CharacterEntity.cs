@@ -58,20 +58,26 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     private const int _maxAbilityProjectilePending = 8; // safety cap for queued ability projectiles
     private const uint _abilityFireWaitMs = 500;
     private const uint _heldFireMs = 100;
+    private const uint _projectileTargetLifetimeMs = 60000;
+    private const int _abilityFireMatchMs = 49;
     private const int _maxHeldFires = 8;
     private const float _defaultEnergyRechargeDelayMs = 500f;
     private const uint HealthRegenIntervalMs = 1000;
     private const float MaxReportedPositionJump = 25f;
     private const uint TeleportGraceMs = 2000;
     private const float TeleportArrivalRadius = 2f;
-    private static readonly ItemAttributeId[] _characterWeaponBonuses = [ItemAttributeId.WeaponChargeupBonus, ItemAttributeId.ReloadTimeBonus, ItemAttributeId.ClipSizeBonus, ItemAttributeId.AmmoCapacityBonus];
+    private static readonly ItemAttributeId[] _characterWeaponBonuses = [ItemAttributeId.WeaponChargeupBonus, ItemAttributeId.ReloadTimeBonus, ItemAttributeId.ClipSizeBonus, ItemAttributeId.AmmoCapacityBonus, ItemAttributeId.OverheatTime];
     private readonly MapMarkerState[] _mapMarkers = new MapMarkerState[MaxMapMarkerCount];
     private readonly MovementSample[] _movementSamples = new MovementSample[_maxMovementSamples];
     private readonly AimSample[] _aimSamples = new AimSample[_maxAimSamples];
     private readonly Dictionary<AptitudeStat, ActiveStatModifier> _statOverrides = new();
     private readonly List<MovementEffect> _movementEffects = [];
+    private readonly List<AmmoOverride> _ammoOverrides = [];
+    private readonly Dictionary<uint, (ulong EntityId, Vector3 Point, uint Expires)> _projectileTargets = [];
+    private readonly Dictionary<ushort, float> _itemAttributeModifiers = [];
     private readonly Queue<PendingAbilityProjectile> _pendingAbilityProjectiles = new();
     private readonly List<(uint Time, Vector3 Aim, Vector3? Velocity)> _heldFires = [];
+    private readonly List<(uint Time, float Before, float After)> _fireRateChanges = [];
     private readonly Dictionary<uint, Context> _activatedDefaultAbilities = new();
     private readonly List<Context> _weaponModuleAbilities = new();
     private readonly List<uint> _ammoRiders = new();
@@ -125,6 +131,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     public INetworkPlayer Player { get; set; }
     public CharacterBattleframes Battleframes { get; set; }
     public bool IsPlayerControlled => Player != null;
+    public uint ScopeEffectId { get; set; }
     public Vector3 Velocity { get; set; }
     public Vector3 AimDirection { get; set; }
     public Vector2 Heading { get; set; }
@@ -250,7 +257,6 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     public AttachedToData? AttachedTo { get; set; }
     public IEntity AttachedToEntity { get; set; }
     public int SelectedLoadout { get; set; }
-    public List<DeployableEntity> OwnedDeployables { get; set; } = [];
     public RespawnTimesData? RespawnTimes { get; private set; }
     public IEntity InteractionTarget { get; set; }
     public Guid? InteractionExecutionId { get; set; }
@@ -347,6 +353,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         { AptitudeStat.MaxEnergy,            1.0f },
         { AptitudeStat.EnergyRechargeDelay,  1.0f },
         { AptitudeStat.EnergyRechargeRate,   1.0f },
+        { AptitudeStat.HkmChargeRate,        1.0f },
     };
 
     public IReadOnlyList<uint> AmmoRiders => _ammoRiders;
@@ -606,7 +613,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
 
             Logger.Debug("{Entity} activating {Source} default ability {AbilityId}", this, source, abilityId);
 
-            _activatedDefaultAbilities[abilityId] = Shard.Abilities.HandleActivateAbility(Shard, this, abilityId, Shard.CurrentTime, new AptitudeTargets(this));
+            _activatedDefaultAbilities[abilityId] = Shard.Abilities.HandleActivateAbility(Shard, this, abilityId, Shard.CurrentTime, new AptitudeTargets(this), initiate: context => context.Register = 0f);
         }
 
         Logger.Debug(
@@ -1008,6 +1015,11 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         }
     }
 
+    public void ResendLevels()
+    {
+        UpdateLevelProps();
+    }
+
     public EliteBonuses GetEliteBonuses(uint chassisId)
     {
         var frame = Battleframes?.Get(chassisId);
@@ -1024,7 +1036,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         }
     }
 
-    public void ApplyLoadout(CharacterLoadout loadout)
+    public void ApplyLoadout(CharacterLoadout loadout, bool resetCombatState = true)
     {
         uint previousChassisId = CurrentLoadout?.ChassisID ?? 0u;
         var frameAbilities = FrameAbilities(loadout);
@@ -1282,7 +1294,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         }
 
         var equipment = EquipmentSignature(loadout);
-        if (previousChassisId != 0 && previousChassisId != loadout.ChassisID)
+        if (resetCombatState && previousChassisId != 0 && previousChassisId != loadout.ChassisID)
         {
             if (IsPlayerControlled)
             {
@@ -1294,7 +1306,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
                 ActivateDefaultAbilities(includeMonster: false, includeBattleframe: true);
             }
         }
-        else if (previousChassisId != 0 && _appliedEquipment != null && _appliedEquipment != equipment)
+        else if (resetCombatState && previousChassisId != 0 && _appliedEquipment != null && _appliedEquipment != equipment)
         {
             Logger.Debug("{Entity} equipment changed on chassis {ChassisId}, re-running default and weapon module abilities", this, loadout.ChassisID);
             ResetDefaultAbilities(includeMonster: false);
@@ -1345,19 +1357,89 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     // Get ItemAttributes + WeaponA/WeaponB attributes
     public float GetItemStat(ushort id)
     {
+        // Mine launcher hack
+        if (id == (ushort)ItemAttributeId.WeaponRange && !HasItemStat(id) && HasItemStat((ushort)ItemAttributeId.ArcMineRange))
+        {
+            id = (ushort)ItemAttributeId.ArcMineRange;
+        }
+
         var value = GetRawItemStat(id);
         return IsNpc || CurrentLoadout == null ? value : CurrentLoadout.ScaleAttribute(id, value);
+    }
+
+    public bool HasItemStat(ushort id)
+    {
+        return CurrentLoadout?.ItemAttributes.ContainsKey(id) == true || _itemAttributeModifiers.ContainsKey(id) || (WeaponIndex.Index is 1 or 2 && GetActiveWeaponDetails() is { IsEmpty: false } weapon && weapon.Attributes.ContainsKey(id));
     }
 
     public float GetRawItemStat(ushort id)
     {
         float value = CurrentLoadout?.ItemAttributes.GetValueOrDefault(id) ?? 0f;
+        if (!_characterWeaponBonuses.Contains((ItemAttributeId)id))
+        {
+            value += _itemAttributeModifiers.GetValueOrDefault(id);
+        }
+
         if (WeaponIndex.Index is 1 or 2 && GetActiveWeaponDetails() is { IsEmpty: false } weapon)
         {
             value += weapon.Attributes.GetValueOrDefault(id);
         }
 
         return value;
+    }
+
+    public void SetProjectileTarget(uint ammoId, ulong entityId, Vector3 point, uint time)
+    {
+        _projectileTargets[ammoId] = (entityId, point, time + _projectileTargetLifetimeMs);
+    }
+
+    public bool TryGetProjectileTarget(uint ammoId, uint time, out ulong entityId, out Vector3 point)
+    {
+        if (_projectileTargets.TryGetValue(ammoId, out var target) && unchecked((int)(target.Expires - time)) > 0)
+        {
+            entityId = target.EntityId;
+            point = target.Point;
+            return true;
+        }
+
+        entityId = 0;
+        point = Vector3.Zero;
+        return false;
+    }
+
+    public void AddAmmoOverride(AmmoOverride ammoOverride)
+    {
+        _ammoOverrides.Add(ammoOverride);
+    }
+
+    public void RemoveAmmoOverride(AmmoOverride ammoOverride)
+    {
+        _ammoOverrides.Remove(ammoOverride);
+    }
+
+    public AmmoOverride GetAmmoOverride(ActiveWeaponDetails details)
+    {
+        if (details?.Weapon == null || _ammoOverrides.Count == 0 || _weaponDetailsCache == null)
+        {
+            return null;
+        }
+
+        for (var i = _ammoOverrides.Count - 1; i >= 0; i--)
+        {
+            var candidate = _ammoOverrides[i];
+            if (candidate.Slot <= 2 && ReferenceEquals(_weaponDetailsCache[candidate.Slot, candidate.Mode], details)
+                && (candidate.ReplaceAmmoId == 0 || candidate.ReplaceAmmoId == details.Weapon.AmmoId))
+            {
+                return candidate;
+            }
+        }
+
+        return null;
+    }
+
+    public ushort AmmoIdFor(ActiveWeaponDetails details)
+    {
+        return GetAmmoOverride(details)?.AmmoId ?? details?.Weapon?.AmmoId ?? 0;
     }
 
     public void RegisterMovementEffect(uint statusEffectId, byte moveStateIndex, ushort flags, bool reapply)
@@ -1388,6 +1470,36 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         RefreshStatModifier(mod.Stat);
     }
 
+    public void RefreshItemAttributeModifiers()
+    {
+        if (CurrentLoadout is not { } loadout)
+        {
+            return;
+        }
+
+        var attributes = new Dictionary<ushort, float>(loadout.ItemAttributes);
+        _itemAttributeModifiers.Clear();
+        foreach (var effect in GetActiveEffects())
+        {
+            if (effect is { Context: { } ctx })
+            {
+                foreach (var (id, change) in ctx.ItemAttributeChangelist)
+                {
+                    attributes[id] = attributes.GetValueOrDefault(id) + change.Value;
+                    _itemAttributeModifiers[id] = _itemAttributeModifiers.GetValueOrDefault(id) + change.Value;
+                }
+            }
+        }
+
+        SetCharacterStats(CharacterStats with
+        {
+            ItemAttributes = [.. attributes.Where(pair => pair.Value != 0).OrderBy(pair => pair.Key).Select(pair => new StatsData { Id = pair.Key, Value = pair.Value })],
+        });
+
+        RefreshWeaponSlotAttributes(1, loadout.GetPrimaryWeaponAttributes(), attributes, loadout);
+        RefreshWeaponSlotAttributes(2, loadout.GetSecondaryWeaponAttributes(), attributes, loadout);
+    }
+
     public void RemoveStatModifier(uint reference, AptitudeStat stat)
     {
         if (_statOverrides.Remove(stat))
@@ -1396,8 +1508,31 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         }
     }
 
+    public float FireRateAt(uint time)
+    {
+        for (var i = _fireRateChanges.Count - 1; i >= 0; i--)
+        {
+            if (unchecked((int)(time - _fireRateChanges[i].Time)) >= 0)
+            {
+                return i == _fireRateChanges.Count - 1 ? GetCurrentStatModifierValue(AptitudeStat.FireRateModifier) : _fireRateChanges[i].After;
+            }
+        }
+
+        return _fireRateChanges.Count > 0 ? _fireRateChanges[0].Before : GetCurrentStatModifierValue(AptitudeStat.FireRateModifier);
+    }
+
     public override void RefreshStatModifier(AptitudeStat stat)
     {
+        if (stat == AptitudeStat.FireRateModifier)
+        {
+            var before = _fireRateChanges.Count > 0 ? _fireRateChanges[^1].After : BaseStatModifiers.GetValueOrDefault(stat, 1.0f);
+            _fireRateChanges.Add((Shard.CurrentTime, before, GetCurrentStatModifierValue(stat)));
+            if (_fireRateChanges.Count > 8)
+            {
+                _fireRateChanges.RemoveAt(0);
+            }
+        }
+
         if (Character_CombatController != null)
         {
             StatMultiplierData value = new()
@@ -2332,7 +2467,19 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
 
     public List<PendingAbilityProjectile> TakeAbilityProjectiles(uint fireTime)
     {
-        return TakeAbilityProjectiles(pending => pending.FireTime == fireTime);
+        var exact = TakeAbilityProjectiles(pending => pending.FireTime == fireTime);
+        if (exact.Count > 0 || _pendingAbilityProjectiles.Count == 0)
+        {
+            return exact;
+        }
+
+        var nearest = _pendingAbilityProjectiles.MinBy(pending => Math.Abs(unchecked((int)(pending.FireTime - fireTime))));
+        if (Math.Abs(unchecked((int)(nearest.FireTime - fireTime))) > _abilityFireMatchMs)
+        {
+            return exact;
+        }
+
+        return TakeAbilityProjectiles(pending => pending.ExecutionId == nearest.ExecutionId && pending.FireTime == nearest.FireTime);
     }
 
     public List<PendingAbilityProjectile> TakeOverdueAbilityProjectiles(uint currentTime)
@@ -2351,22 +2498,34 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         _heldFires.Add((time, aim, velocity));
     }
 
-    public bool TryGetHeldFire(uint fireTime, uint currentTime, out Vector3 aim, out Vector3? velocity)
+    public bool TryGetHeldFire(uint fireTime, uint currentTime, out uint time, out Vector3 aim, out Vector3? velocity)
     {
         DropHeldFires(currentTime);
-        foreach (var held in _heldFires)
+        var best = -1;
+        for (var i = 0; i < _heldFires.Count; i++)
         {
-            if (held.Time == fireTime)
+            var offset = Math.Abs(unchecked((int)(_heldFires[i].Time - fireTime)));
+            if (offset <= _abilityFireMatchMs && (best < 0 || offset < Math.Abs(unchecked((int)(_heldFires[best].Time - fireTime)))))
             {
-                aim = held.Aim;
-                velocity = held.Velocity;
-                return true;
+                best = i;
             }
         }
 
-        aim = Vector3.Zero;
-        velocity = null;
-        return false;
+        if (best < 0)
+        {
+            time = 0;
+            aim = Vector3.Zero;
+            velocity = null;
+            return false;
+        }
+
+        (time, aim, velocity) = _heldFires[best];
+        if (time != fireTime)
+        {
+            _heldFires.RemoveAt(best);
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -2895,7 +3054,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
             return null;
         }
 
-        return scope.Minzoom != 0f && scope.Maxzoom != 0f && (alt.WeaponFlags & 0x20) != 0 ? scope : null;
+        return scope.Minzoom != 0f && scope.Maxzoom != 0f && ((WeaponFlags)alt.WeaponFlags).AltFireAvailable ? scope : null;
     }
 
     protected override void SetSinAcquiredBy(SinFactionsAcquiredByData? factions, SinTeamsAcquiredByData? teams)
@@ -2994,15 +3153,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
             return;
         }
 
-        var attributes = weaponAttributes.ToDictionary(p => p.Id, p => p.Value);
-        foreach (var id in _characterWeaponBonuses)
-        {
-            if (characterAttributes.TryGetValue((ushort)id, out var bonus) && bonus > 0f)
-            {
-                attributes[(ushort)id] = bonus;
-            }
-        }
-
+        var attributes = WithCharacterWeaponBonuses(weaponAttributes, characterAttributes);
         var (mainProfile, altProfile) = WeaponProfile.BuildModes(weaponId, weaponDetails.Main, weaponDetails.Alt, ScaleCategoryAttributes(attributes, scaling));
 
         var main = new ActiveWeaponDetails()
@@ -3051,6 +3202,20 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         {
             altDetails.WeaponProfile = alt;
         }
+    }
+
+    private static Dictionary<ushort, float> WithCharacterWeaponBonuses(StatsData[] weaponAttributes, Dictionary<ushort, float> characterAttributes)
+    {
+        var attributes = weaponAttributes.ToDictionary(p => p.Id, p => p.Value);
+        foreach (var id in _characterWeaponBonuses)
+        {
+            if (characterAttributes.TryGetValue((ushort)id, out var bonus) && bonus > 0f)
+            {
+                attributes[(ushort)id] = bonus;
+            }
+        }
+
+        return attributes;
     }
 
     private static void MergeAttributeRange(Dictionary<ushort, float> result, uint itemId)
@@ -3141,6 +3306,25 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     private bool IsAltFireMode()
     {
         return GetFireMode(WeaponIndex.Index) != 0;
+    }
+
+    private void RefreshWeaponSlotAttributes(int slot, StatsData[] weaponAttributes, Dictionary<ushort, float> characterAttributes, CharacterLoadout loadout)
+    {
+        var main = _weaponDetailsCache?[slot, 0];
+        if (main == null || main.IsEmpty)
+        {
+            return;
+        }
+
+        var attributes = WithCharacterWeaponBonuses(weaponAttributes, characterAttributes);
+        main.Attributes = attributes;
+        var alt = _weaponDetailsCache[slot, 1];
+        if (alt != null && !alt.IsEmpty)
+        {
+            alt.Attributes = attributes;
+        }
+
+        RebuildWeaponSlotProfiles(_weaponDetailsCache, slot, IsNpc ? null : loadout);
     }
 
     private void RebuildWeaponDetailsCache(CharacterLoadout loadout)
@@ -3988,6 +4172,8 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         public uint OrnamentsMapGroupId3;
         public uint OrnamentsMapGroupId4;
     }
+
+    public sealed record AmmoOverride(byte Slot, byte Mode, ushort AmmoId, ushort ReplaceAmmoId, float DamageMult, float DamageAdd);
 
     public class ActiveWeaponDetails
     {

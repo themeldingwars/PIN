@@ -20,7 +20,7 @@ public static class CooldownInfliction
         }
 
         var now = context.CurrentTime;
-        var abilityId = context.AbilityId;
+        var abilityId = context.SourceAbilityId != 0 ? context.SourceAbilityId : context.AbilityId;
         var local = Scaled(context, spec.LocalCooldown, spec.DurationRegop);
         var category = Scaled(context, spec.CategoryCooldown, spec.DurationRegop);
         if (consumeRegisters)

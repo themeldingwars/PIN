@@ -317,7 +317,7 @@ public class CustomDBLoader
 
     public Dictionary<uint, TargetByNPCCommandDef> LoadTargetByNPCCommandDef()
     {
-        return LoadJSON<TargetByNPCCommandDef>("./StaticDB/CustomData/Todo/aptgss_agsTargetByNPCCommandDef.json")
+        return LoadJSON<TargetByNPCCommandDef>("./StaticDB/CustomData/aptgss_agsTargetByNPCCommandDef.json")
             .ToDictionary(row => row.Id);
     }
 
@@ -359,7 +359,7 @@ public class CustomDBLoader
 
     public Dictionary<uint, TinyObjectUpdateCommandDef> LoadTinyObjectUpdateCommandDef()
     {
-        return LoadJSON<TinyObjectUpdateCommandDef>("./StaticDB/CustomData/Todo/aptgss_agsTinyObjectUpdateCommandDef.json")
+        return LoadJSON<TinyObjectUpdateCommandDef>("./StaticDB/CustomData/aptgss_agsTinyObjectUpdateCommandDef.json")
             .ToDictionary(row => row.Id);
     }
 
@@ -473,7 +473,7 @@ public class CustomDBLoader
 
     public Dictionary<uint, HostilityHackCommandDef> LoadHostilityHackCommandDef()
     {
-        return LoadJSON<HostilityHackCommandDef>("./StaticDB/CustomData/Todo/aptgss_HostilityHackCommandDef.json")
+        return LoadJSON<HostilityHackCommandDef>("./StaticDB/CustomData/aptgss_HostilityHackCommandDef.json")
             .ToDictionary(row => row.Id);
     }
 
@@ -491,7 +491,7 @@ public class CustomDBLoader
 
     public Dictionary<uint, ItemAttributeModifierCommandDef> LoadItemAttributeModifierCommandDef()
     {
-        return LoadJSON<ItemAttributeModifierCommandDef>("./StaticDB/CustomData/Todo/aptgss_ItemAttributeModifierCommandDef.json")
+        return LoadJSON<ItemAttributeModifierCommandDef>("./StaticDB/CustomData/aptgss_ItemAttributeModifierCommandDef.json")
             .ToDictionary(row => row.Id);
     }
 
@@ -557,7 +557,7 @@ public class CustomDBLoader
 
     public Dictionary<uint, ModifyHostilityCommandDef> LoadModifyHostilityCommandDef()
     {
-        return LoadJSON<ModifyHostilityCommandDef>("./StaticDB/CustomData/Todo/aptgss_ModifyHostilityCommandDef.json")
+        return LoadJSON<ModifyHostilityCommandDef>("./StaticDB/CustomData/aptgss_ModifyHostilityCommandDef.json")
             .ToDictionary(row => row.Id);
     }
 
@@ -785,7 +785,7 @@ public class CustomDBLoader
 
     public Dictionary<uint, TargetOwnedDeployablesCommandDef> LoadTargetOwnedDeployablesCommandDef()
     {
-        return LoadJSON<TargetOwnedDeployablesCommandDef>("./StaticDB/CustomData/Todo/aptgss_TargetOwnedDeployablesCommandDef.json")
+        return LoadJSON<TargetOwnedDeployablesCommandDef>("./StaticDB/CustomData/aptgss_TargetOwnedDeployablesCommandDef.json")
             .ToDictionary(row => row.Id);
     }
 

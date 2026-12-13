@@ -12,6 +12,13 @@ using static GameServer.Physics.PoseLoader.PoseData;
 
 namespace GameServer.Physics;
 
+public enum MeshFace : byte
+{
+    None,
+    Front,
+    Back,
+}
+
 public struct CompoundCacheEntry
 {
     public TypedIndex ShapeIndex;
@@ -25,6 +32,7 @@ public struct ActivePoseShapeData
     public string Name = string.Empty;
     public float DamageMod = 1.0f;
     public string HitTagType = "Default";
+    public MeshFace Face;
 
     public ActivePoseShapeData()
     {
@@ -73,7 +81,7 @@ public partial class PhysicsEngine
                     {
                         var bodyPose = body.Pose;
                         bodyPose.Position *= scale;
-                        foreach (var convex in ConvexChildren(body.Shape, poseDef.Name, name))
+                        foreach (var (convex, face) in ConvexChildren(body.Shape, poseDef.Name, name))
                         {
                             builder.AddForKinematic(convex, bodyPose, 1);
                             result.Add(childIndex++, new ActivePoseShapeData()
@@ -84,6 +92,7 @@ public partial class PhysicsEngine
                                 Name = shapeDef.Name,
                                 ShapeFlags = shapeDef.Flags,
                                 ShapeId = convex,
+                                Face = face,
                             });
                         }
                     }
@@ -123,7 +132,7 @@ public partial class PhysicsEngine
                     var stat = statics[i];
                     var statPose = stat.Pose;
                     statPose.Position += shapeDef.Origin * scale; // NOTE: Not sure if hkx shapes in .pose files can reference a rotation?
-                    foreach (var statShapeId in ConvexChildren(stat.Shape, poseDef.Name, name))
+                    foreach (var (statShapeId, face) in ConvexChildren(stat.Shape, poseDef.Name, name))
                     {
                         builder.AddForKinematic(statShapeId, statPose, 1);
                         result.Add(childIndex++, new ActivePoseShapeData()
@@ -134,6 +143,7 @@ public partial class PhysicsEngine
                             Name = shapeDef.Name,
                             ShapeFlags = shapeDef.Flags,
                             ShapeId = statShapeId,
+                            Face = face,
                         });
                     }
                 }
@@ -312,7 +322,7 @@ public partial class PhysicsEngine
         return GetAssetShape(key);
     }
 
-    private List<TypedIndex> ConvexChildren(TypedIndex shape, string poseName, string shapeName)
+    private List<(TypedIndex Shape, MeshFace Face)> ConvexChildren(TypedIndex shape, string poseName, string shapeName)
     {
         if (shape.Type != Mesh.Id)
         {
@@ -322,11 +332,11 @@ public partial class PhysicsEngine
                 return [];
             }
 
-            return [shape];
+            return [(shape, MeshFace.None)];
         }
 
         ref var mesh = ref Simulation.Shapes.GetShape<Mesh>(shape.Index);
-        var triangles = new List<TypedIndex>(mesh.Triangles.Length);
+        var triangles = new List<(TypedIndex Shape, MeshFace Face)>(mesh.Triangles.Length * 2);
         for (int i = 0; i < mesh.Triangles.Length; i++)
         {
             ref var source = ref mesh.Triangles[i];
@@ -338,7 +348,8 @@ public partial class PhysicsEngine
                 continue;
             }
 
-            triangles.Add(Simulation.Shapes.Add(new Triangle(a, b, c)));
+            triangles.Add((Simulation.Shapes.Add(new Triangle(a, b, c)), MeshFace.Front));
+            triangles.Add((Simulation.Shapes.Add(new Triangle(a, c, b)), MeshFace.Back));
         }
 
         _logger.Debug("Pose {PoseFileName} - {ShapeName} mesh child split into {Count} triangles", poseName, shapeName, triangles.Count);

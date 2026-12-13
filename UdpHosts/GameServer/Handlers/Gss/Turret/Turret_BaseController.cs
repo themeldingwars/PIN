@@ -17,9 +17,7 @@ public static class Turret_BaseController
     public static void PoseUpdate(NetworkClient client, IShard shard, IPlayer player, ulong entityId, GamePacket packet)
     {
         var poseUpdate = packet.Unpack<PoseUpdate>();
-        var turret = shard.Entities[entityId & 0xffffffffffffff00] as TurretEntity;
-
-        if (turret.ControllingPlayer == player)
+        if (shard.Entities.TryGetValue(entityId & 0xffffffffffffff00, out var entity) && entity is TurretEntity turret && turret.ControllingPlayer == player)
         {
             turret.Turret_ObserverView.CurrentPoseProp = new CurrentPoseStruct()
                  {
@@ -33,18 +31,20 @@ public static class Turret_BaseController
     public static void FireBurst(NetworkClient client, IShard shard, IPlayer player, ulong entityId, GamePacket packet)
     {
         var fireBurst = packet.Unpack<FireBurst>();
-        var turret = shard.Entities[entityId & 0xffffffffffffff00] as TurretEntity;
-
-        turret.SetFireBurst(fireBurst.Time);
+        if (shard.Entities.TryGetValue(entityId & 0xffffffffffffff00, out var entity) && entity is TurretEntity turret)
+        {
+            turret.SetFireBurst(fireBurst.Time);
+        }
     }
 
     [MessageID(GssTurretCommand.FireEnd)]
     public static void FireEnd(NetworkClient client, IShard shard, IPlayer player, ulong entityId, GamePacket packet)
     {
         var fireEnd = packet.Unpack<FireEnd>();
-        var turret = shard.Entities[entityId & 0xffffffffffffff00] as TurretEntity;
-
-        turret.SetFireEnd(fireEnd.Time);
+        if (shard.Entities.TryGetValue(entityId & 0xffffffffffffff00, out var entity) && entity is TurretEntity turret)
+        {
+            turret.SetFireEnd(fireEnd.Time);
+        }
     }
 
     [MessageID(GssTurretCommand.ReportProjectileHit)]

@@ -99,6 +99,8 @@ public class Context
     public Vector3 InitAimOrigin { get; set; }
     public Vector3 InitAimDirection { get; set; }
 
+    public Vector3? TargetOffset { get; set; }
+
     public ExecutionHint ExecutionHint { get; set; }
     public Guid ExecutionId { get; set; }
     public CommandResult PreviousResult { get; set; }
@@ -111,6 +113,7 @@ public class Context
     public uint? ProcessBase { get; set; }
     public uint NextProcessTime { get; set; }
     public bool IsUpdate { get; set; }
+    public bool IsEffectContext { get; set; }
     public List<int> YieldStack { get; } = [];
 
     /// <summary>
@@ -120,6 +123,8 @@ public class Context
     public HashSet<uint> FiredOnceCommandIds { get; } = [];
 
     public Dictionary<AptitudeStat, ActiveStatModifier> StatChangelist { get; } = new();
+
+    public Dictionary<ushort, (uint SourceId, float Value)> ItemAttributeChangelist { get; } = new();
 
     public static Context CopyContext(Context original)
     {
@@ -153,6 +158,7 @@ public class Context
             InitBodyPosition = original.InitBodyPosition,
             InitAimOrigin = original.InitAimOrigin,
             InitAimDirection = original.InitAimDirection,
+            TargetOffset = original.TargetOffset,
             ExecutionHint = original.ExecutionHint,
             ExecutionId = original.ExecutionId,
         };

@@ -58,6 +58,7 @@ public class FireProjectileCommand : Command, ICommand
             ActivationTime = activationTime,
             ExecutionId = context.ExecutionId,
             SourceAbilityId = context.SourceAbilityId,
+            SpreadSeed = SpreadSeed(Params.Id),
 
             // The logical time the projectile should fire at. UpdateWaitAndFireOnceCommand temporarily rewinds
             // context.CurrentTime to the delayed fire time, so this is the attack time rather than the tick time.
@@ -82,6 +83,12 @@ public class FireProjectileCommand : Command, ICommand
             context.ExecutionId);
 
         result.SetPass();
+    }
+
+    private static byte SpreadSeed(uint commandId)
+    {
+        var value = PRNG.PRNG.UInt(commandId);
+        return (byte)((value >> 24) ^ (value >> 16) ^ (value >> 8) ^ value);
     }
 
     private static Vector3 ParseVector(string value)

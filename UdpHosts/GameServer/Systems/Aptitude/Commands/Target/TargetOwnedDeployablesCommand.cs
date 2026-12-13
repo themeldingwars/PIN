@@ -1,4 +1,6 @@
+using System.Linq;
 using GameServer.Entities.Character;
+using GameServer.Entities.Deployable;
 using GameServer.StaticDB.Records.customdata;
 
 namespace GameServer.Systems.Aptitude.Commands.Target;
@@ -24,9 +26,9 @@ public class TargetOwnedDeployablesCommand : Command, ICommand
 
         context.FormerTargets = new AptitudeTargets(context.Targets);
 
-        foreach (var d in character.OwnedDeployables)
+        foreach (var deployable in context.Shard.Entities.Values.OfType<DeployableEntity>().Where(deployable => deployable.Owner == character))
         {
-            context.Targets.Push(d);
+            context.Targets.Push(deployable);
         }
 
         result.SetPass();

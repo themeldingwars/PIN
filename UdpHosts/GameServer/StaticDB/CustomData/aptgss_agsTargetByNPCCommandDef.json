@@ -649,11 +649,13 @@
   },
   {
     "id": 886292,
-    "comment": ""
+    "comment": "SIN Scrambler 3714 apply: NPCs only",
+    "npc": true
   },
   {
     "id": 886306,
-    "comment": ""
+    "comment": "SIN Scrambler 3714 update: NPCs only",
+    "npc": true
   },
   {
     "id": 900045,
@@ -1137,11 +1139,13 @@
   },
   {
     "id": 1196206,
-    "comment": ""
+    "comment": "SIN Scrambler 2489 apply: NPCs only",
+    "npc": true
   },
   {
     "id": 1196220,
-    "comment": ""
+    "comment": "SIN Scrambler 2489 update: NPCs only",
+    "npc": true
   },
   {
     "id": 1205029,
@@ -1265,11 +1269,13 @@
   },
   {
     "id": 1345021,
-    "comment": ""
+    "comment": "SIN Scrambler 11833 apply: NPCs only",
+    "npc": true
   },
   {
     "id": 1345034,
-    "comment": ""
+    "comment": "SIN Scrambler 11833 update: NPCs only",
+    "npc": true
   },
   {
     "id": 1361862,

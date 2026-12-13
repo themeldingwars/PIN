@@ -65,11 +65,13 @@
   },
   {
     "id": 886291,
-    "comment": ""
+    "comment": "SIN Scrambler 3714 apply: nearby allies attack the scrambled NPC",
+    "target_self": true
   },
   {
     "id": 886305,
-    "comment": ""
+    "comment": "SIN Scrambler 3714 update: nearby allies attack the scrambled NPC",
+    "target_self": true
   },
   {
     "id": 913980,
@@ -125,11 +127,13 @@
   },
   {
     "id": 1196205,
-    "comment": ""
+    "comment": "SIN Scrambler 2489 apply: nearby allies attack the scrambled NPC",
+    "target_self": true
   },
   {
     "id": 1196219,
-    "comment": ""
+    "comment": "SIN Scrambler 2489 update: nearby allies attack the scrambled NPC",
+    "target_self": true
   },
   {
     "id": 1244764,
@@ -177,11 +181,13 @@
   },
   {
     "id": 1345020,
-    "comment": ""
+    "comment": "SIN Scrambler 11833 apply: nearby allies attack the scrambled NPC",
+    "target_self": true
   },
   {
     "id": 1345033,
-    "comment": ""
+    "comment": "SIN Scrambler 11833 update: nearby allies attack the scrambled NPC",
+    "target_self": true
   },
   {
     "id": 1371134,

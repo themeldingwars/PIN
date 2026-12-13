@@ -3869,7 +3869,9 @@
 	},
 	{
 		"id": 517241,
-		"comment": "Triggered by Effect 206  "
+		"comment": "Triggered by Effect 206  | Gunner takes the turret, removes its unmanned 2418",
+		"effect_id": 2418,
+		"remove_from_self": true
 	},
 	{
 		"id": 518864,
@@ -12273,7 +12275,9 @@
 	},
 	{
 		"id": 1356190,
-		"comment": "Triggered by Effect 203  "
+		"comment": "Triggered by Effect 203  | Gunner leaves, removes 206 from the turret",
+		"effect_id": 206,
+		"remove_from_self": false
 	},
 	{
 		"id": 1356466,
@@ -12833,19 +12837,27 @@
 	},
 	{
 		"id": 1399145,
-		"comment": " through logic 1399149 - "
+		"comment": "through logic 1399149 - | Overload weapon handler: off slot 2 removes glow 3953",
+    "effect_id": 3953,
+    "remove_from_self": true
 	},
 	{
 		"id": 1399160,
-		"comment": "Triggered by Effect 3930  "
+		"comment": "Triggered by Effect 3930 | Overload end removes R36 ammo 7016",
+    "effect_id": 7016,
+    "remove_from_self": true
 	},
 	{
 		"id": 1399161,
-		"comment": "Triggered by Effect 3930  "
+		"comment": "Triggered by Effect 3930 | Overload end removes ammo 7017",
+    "effect_id": 7017,
+    "remove_from_self": true
 	},
 	{
 		"id": 1399162,
-		"comment": "Triggered by Effect 3930  "
+		"comment": "Triggered by Effect 3930 | Overload end removes ammo 13753",
+    "effect_id": 13753,
+    "remove_from_self": true
 	},
 	{
 		"id": 1400055,
@@ -13461,11 +13473,15 @@
 	},
 	{
 		"id": 1491865,
-		"comment": "Triggered by Ability 35231 - Energy Wall - Projectile Impact \u0000 "
+		"comment": "Triggered by Ability 35231 - Energy Wall - Projectile Impact \u0000 | Shield Wall impact: ends the caster's 3395, which starts lock 14727",
+		"effect_id": 3395,
+		"remove_from_self": false
 	},
 	{
 		"id": 1492390,
-		"comment": "Triggered by Effect 3857  "
+		"comment": "Triggered by Effect 3857 | Wall destroyed 3857: ends the owner's lock 14727, starting the cooldown",
+		"effect_id": 14727,
+		"remove_from_self": false
 	},
 	{
 		"id": 1492392,
@@ -14137,7 +14153,9 @@
 	},
 	{
 		"id": 1548708,
-		"comment": " through logic 1548711 - Triggered by Ability 35229 - Shield Wall\u0000 "
+		"comment": " through logic 1548711 - Triggered by Ability 35229 - Shield Wall\u0000 | Shield Wall second press: detonates the shot and ends 3395",
+		"effect_id": 3395,
+		"remove_from_self": true
 	},
 	{
 		"id": 1548861,
@@ -14653,11 +14671,15 @@
 	},
 	{
 		"id": 1573223,
-		"comment": "Triggered by Effect 15250  "
+		"comment": "Triggered by Effect 15250  | Gunner leaves, removes 4436",
+		"effect_id": 4436,
+		"remove_from_self": true
 	},
 	{
 		"id": 1573224,
-		"comment": "Triggered by Effect 15250  "
+		"comment": "Triggered by Effect 15250  | Gunner leaves, removes 394",
+		"effect_id": 394,
+		"remove_from_self": true
 	},
 	{
 		"id": 1573773,
@@ -15013,11 +15035,15 @@
 	},
 	{
 		"id": 1613780,
-		"comment": "Triggered by Effect 15301  "
+		"comment": "Triggered by Effect 15301 | Fuel cloud 466 hit, removes its 15300 to ignite",
+		"effect_id": 15300,
+		"remove_from_self": true
 	},
 	{
 		"id": 1613839,
-		"comment": "Triggered by Effect 12199  "
+		"comment": "Triggered by Effect 12199 | Pulsar orb 340 hit, removes its 12198 to explode",
+		"effect_id": 12198,
+		"remove_from_self": true
 	},
 	{
 		"id": 1614221,

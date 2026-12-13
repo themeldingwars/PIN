@@ -1574,7 +1574,9 @@
   },
   {
     "id": 1399155,
-    "comment": ""
+    "comment": "Overload 3930: weapon change re-applies glow 3953 on slot 2, else removes it (chain 1399149)",
+    "event": "weapon_changed",
+    "chain": 1399149
   },
   {
     "id": 1409279,
@@ -1970,7 +1972,9 @@
   },
   {
     "id": 1609205,
-    "comment": ""
+    "comment": "Eruption 15357: kills explode, chain 1609204 applies 15359 to the victim",
+    "event": "kill",
+    "chain": 1609204
   },
   {
     "id": 1609231,

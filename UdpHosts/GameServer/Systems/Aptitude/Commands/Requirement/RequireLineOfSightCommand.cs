@@ -29,7 +29,7 @@ public class RequireLineOfSightCommand : Command, ICommand
             : context.Self is CharacterEntity character ? character.GetProjectileOrigin() : context.Self.Position;
         Vector3 to = target.Position + new Vector3(0f, 0f, _targetHeight);
 
-        var hit = context.Shard.Physics.SegmentRayCast(from, to, context.Self.EntityId);
+        var hit = context.Shard.Physics.SegmentRayCast(from, to, context.Self.EntityId, lineOfSight: true);
         if (!hit.Hit || hit.HitEntityId == target.EntityId)
         {
             result.SetPass();

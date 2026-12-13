@@ -124,7 +124,7 @@ public abstract class BaseAptitudeEntity : BaseEntity, IAptitudeTarget
         NamedVars.FlushUi((key, value) => channel.SendMessage(new UiNamedVariableUpdate { VariableId = key.ToStoreKey(), Value = value }, character.EntityId));
     }
 
-    public EffectState AddEffect(Effect effect, Context context)
+    public EffectState AddEffect(Effect effect, Context context, StatusEffectMoreData? moreData = null)
     {
         byte firstFreeIndex = InvalidIndex;
         var usedStackIndexes = new HashSet<byte>();
@@ -190,6 +190,12 @@ public abstract class BaseAptitudeEntity : BaseEntity, IAptitudeTarget
             Time = state.Time,
             MoreDataFlag = 0
         };
+        if (moreData.HasValue)
+        {
+            data.MoreDataFlag = 1;
+            data.MoreData = moreData.Value;
+        }
+
         var index = state.Index;
         SetStatusEffect(index, time, data);
         Shard.EntityMan.FlushChanges(this); // Force flush so that we communicate every change

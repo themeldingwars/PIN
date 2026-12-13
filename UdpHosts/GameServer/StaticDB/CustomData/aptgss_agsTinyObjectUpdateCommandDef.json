@@ -81,11 +81,13 @@
   },
   {
     "id": 1318728,
-    "comment": ""
+    "comment": "NPC fuel air bomb cloud 397 to blast 398",
+    "type": 398
   },
   {
     "id": 1320171,
-    "comment": ""
+    "comment": "NPC fuel air bomb blast 398 to heat sphere 399",
+    "type": 399
   },
   {
     "id": 1335254,
@@ -177,11 +179,13 @@
   },
   {
     "id": 1608055,
-    "comment": ""
+    "comment": "Fuel Air Bomb blast 374 to heat sphere 110",
+    "type": 110
   },
   {
     "id": 1608098,
-    "comment": ""
+    "comment": "Fuel Air Bomb cloud 375 to blast 374",
+    "type": 374
   },
   {
     "id": 1635389,

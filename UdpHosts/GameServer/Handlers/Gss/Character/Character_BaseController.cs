@@ -560,11 +560,13 @@ public static class Character_BaseController
             player.CharacterEntity.LogSpeedSnapshot($"before switching to loadout {query.LoadoutId}");
 
             player.Battleframes.ApplyFrameProgression(player.CharacterEntity, loadout.ChassisID);
-            player.CharacterEntity.ApplyLoadout(loadout);
+            player.CharacterEntity.ResendLevels();
+            player.CharacterEntity.ApplyLoadout(loadout, resetCombatState: !loadoutChanged);
 
             if (loadoutChanged)
             {
                 player.CharacterEntity.ResetCombatState($"switched to loadout {query.LoadoutId}");
+                shard.EntityMan.RemoveTinyObjects(player.CharacterEntity);
                 SendFrameSwitch(client, shard, player, loadout.ChassisID);
                 shard.EventBus.Publish(new LoadoutSwitchedEvent(player.CharacterEntity, query.LoadoutId, loadout.ChassisID));
             }

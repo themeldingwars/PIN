@@ -37,5 +37,6 @@ public enum ItemAttributeId : ushort
     PowerRating = 1451,
     SprintSpeed = 1377,
     OverheatTime = 1665,
-    AmmoRegeneration = 1762
+    AmmoRegeneration = 1762,
+    ArcMineRange = 2069
 }

@@ -340,6 +340,14 @@ public sealed class NpcBehaviorSystem
 
     private CharacterEntity? FindAggroTarget(CharacterEntity npc, NpcMovementComponent comp, float radius)
     {
+        if (comp.ForcedTargetId != 0 && comp.ForcedTargetId != npc.EntityId && _shard.CurrentTimeLong < comp.ForcedTargetUntil
+            && _shard.Entities.TryGetValue(comp.ForcedTargetId, out var forced)
+            && forced is CharacterEntity { IsAlive: true, NotTargetable: false } forcedTarget
+            && HorizontalDistance(npc.Position, forcedTarget.Position) <= _provokedLeashDistance)
+        {
+            return forcedTarget;
+        }
+
         CharacterEntity? best = null;
         var bestDist = float.MaxValue;
         foreach (var entity in _shard.Entities.Values)
@@ -594,7 +602,7 @@ public sealed class NpcBehaviorSystem
     {
         var from = new Vector3(npc.Position.X, npc.Position.Y, npc.Position.Z + _losMuzzleHeight);
         var to = new Vector3(target.Position.X, target.Position.Y, target.Position.Z + _losChestHeight);
-        var hit = _shard.Physics.SegmentRayCast(from, to, npc.EntityId, ignoreNpcs: true);
+        var hit = _shard.Physics.SegmentRayCast(from, to, npc.EntityId, ignoreNpcs: true, lineOfSight: true);
         return !hit.Hit || hit.HitEntityId == target.EntityId;
     }
 

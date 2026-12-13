@@ -1,3 +1,4 @@
+using System;
 using System.Numerics;
 using GameServer.StaticDB.Records.customdata;
 
@@ -17,6 +18,11 @@ public class DeployableSpawnCommand : Command, ICommand
     {
         var position = context.InitPosition;
         var orientation = Quaternion.Identity;
+        var facing = new Vector2(context.InitAimDirection.X, context.InitAimDirection.Y);
+        if (facing.LengthSquared() > 1e-6f)
+        {
+            orientation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.Atan2(facing.X, facing.Y));
+        }
 
         if (Params.DeployableTypeId != null && Params.DeployableTypeId != 0)
         {

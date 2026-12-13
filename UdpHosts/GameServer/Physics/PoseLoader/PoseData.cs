@@ -178,62 +178,25 @@ public class PoseData
 
     public static ShapeFlags ParseFlags(string flagString)
     {
-        var flags = flagString.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        var result = new ShapeFlags();
-
-        foreach (var flag in flags)
+        var flags = flagString.ToUpperInvariant();
+        return new ShapeFlags
         {
-            switch (flag.ToUpperInvariant())
-            {
-                case "HEADSHOT":
-                    result.Headshot = true;
-                    break;
-                case "SHIELD":
-                    result.Shield = true;
-                    break;
-                case "AREAONLY":
-                    result.AreaOnly = true;
-                    break;
-                case "SHOOTOUT":
-                    result.ShootOut = true;
-                    break;
-                case "SHOOTIN":
-                    result.ShootIn = true;
-                    break;
-                case "SHOOTTHROUGH":
-                    result.ShootThrough = true;
-                    break;
-                case "INTERACT_ONLY":
-                    result.InteractOnly = true;
-                    break;
-                case "NON_INTERACTIVE":
-                    result.NonInteractive = true;
-                    break;
-                case "TRANSPARENT":
-                    result.Transparent = true;
-                    break;
-                case "BOUNCE_BULLETS":
-                    result.BounceBullets = true;
-                    break;
-                case "REFRACT_BULLETS":
-                    result.RefractBullets = true;
-                    break;
-                case "NPC_WARNING":
-                    result.NpcWarning = true;
-                    break;
-                case "RAGDOLL_QUERY_ONLY":
-                    result.RagdollQueryOnly = true;
-                    break;
-                case "NPC_QUERY_ONLY":
-                    result.NpcQueryOnly = true;
-                    break;
-                case "IGNORE_PROJECTILES":
-                    result.IgnoreProjectiles = true;
-                    break;
-            }
-        }
-
-        return result;
+            Headshot = flags.Contains("HEADSHOT"),
+            Shield = flags.Contains("SHIELD"),
+            AreaOnly = flags.Contains("AREAONLY"),
+            ShootOut = flags.Contains("SHOOTOUT"),
+            ShootIn = flags.Contains("SHOOTIN"),
+            ShootThrough = flags.Contains("SHOOTTHROUGH"),
+            InteractOnly = flags.Contains("INTERACT_ONLY"),
+            NonInteractive = flags.Contains("NON_INTERACTIVE"),
+            Transparent = flags.Contains("TRANSPARENT"),
+            BounceBullets = flags.Contains("BOUNCE_BULLETS"),
+            RefractBullets = flags.Contains("REFRACT_BULLETS"),
+            NpcWarning = flags.Contains("NPC_WARNING"),
+            RagdollQueryOnly = flags.Contains("RAGDOLL_QUERY_ONLY"),
+            NpcQueryOnly = flags.Contains("NPC_QUERY_ONLY"),
+            IgnoreProjectiles = flags.Contains("IGNORE_PROJECTILES"),
+        };
     }
 
     public class ShapeFlags

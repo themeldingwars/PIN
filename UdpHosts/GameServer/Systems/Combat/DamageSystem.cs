@@ -174,6 +174,7 @@ public class DamageSystem
 
         deployable.MarkDead();
         _shard.EntityMan.DetachNpcGunner(deployable);
+        _shard.EntityMan.EjectTurretPlayer(deployable.Turret);
 
         var deployableInfo = SDBInterface.GetDeployable(deployable.Type);
         uint gibsetId = deployableInfo?.GibsetId ?? 0;

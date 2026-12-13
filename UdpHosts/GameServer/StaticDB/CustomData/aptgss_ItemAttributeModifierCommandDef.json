@@ -61,11 +61,15 @@
   },
   {
     "id": 1626507,
-    "comment": ""
+    "comment": "Overcharge effect 3639, overheat time 1665 = 250 on the character while active (capture)",
+    "attribute_id": 1665,
+    "value": 250
   },
   {
     "id": 1631730,
-    "comment": ""
+    "comment": "Supercharge 15293: Supercharge Active 2096 = 1, Hellfire 14771 and Pulsar 12197/12198 test == 1",
+    "attribute_id": 2096,
+    "value": 1
   },
   {
     "id": 1634983,

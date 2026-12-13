@@ -1,7 +1,9 @@
 using System;
 using GameServer.Entities;
 using GameServer.Entities.Character;
+using GameServer.Entities.TinyObject;
 using GameServer.StaticDB;
+using GameServer.Systems.Aptitude;
 using GameServer.Systems.SystemEvents;
 using Serilog;
 
@@ -86,6 +88,12 @@ public class CombatSim
             return;
         }
 
+        if (target is TinyObjectEntity tinyObject)
+        {
+            HitTinyObject(tinyObject, source);
+            return;
+        }
+
         if (!_hostility.CanDamage(source, target))
         {
             _logger.Debug(
@@ -122,5 +130,21 @@ public class CombatSim
         {
             _eventBus.Enqueue(new DebugChatDirectMessageEvent($"You hit {evt.ShapeName} of {target}", sourceChar.Player));
         }
+    }
+
+    private void HitTinyObject(TinyObjectEntity tinyObject, IEntity source)
+    {
+        if (tinyObject.HitEffectId == 0)
+        {
+            return;
+        }
+
+        _logger.Debug("{Source} hit {TinyObject}, applying hit effect {EffectId}", source, tinyObject, tinyObject.HitEffectId);
+        _shard.Abilities.DoApplyEffect(tinyObject.HitEffectId, tinyObject, new Context(_shard, tinyObject)
+        {
+            InitTime = _shard.CurrentTime,
+            CurrentTime = _shard.CurrentTime,
+            Initiator = source as IAptitudeTarget ?? tinyObject,
+        });
     }
 }

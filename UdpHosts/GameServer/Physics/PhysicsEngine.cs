@@ -708,7 +708,7 @@ public partial class PhysicsEngine
         return hit.Hit;
     }
 
-    public SegmentRaycastHit SegmentRayCastAt(Vector3 from, Vector3 to, ulong ignoreEntityId, uint time, ulong ignoreSecondEntityId = 0, uint shotTime = 0, IReadOnlyCollection<ulong>? passThrough = null)
+    public SegmentRaycastHit SegmentRayCastAt(Vector3 from, Vector3 to, ulong ignoreEntityId, uint time, ulong ignoreSecondEntityId = 0, uint shotTime = 0, IReadOnlyCollection<ulong>? passThrough = null, bool projectile = false)
     {
         AssertSimulationThread();
 
@@ -745,7 +745,7 @@ public partial class PhysicsEngine
 
         try
         {
-            var hit = SegmentRayCast(from, to, ignoreEntityId, false, ignoreSecondEntityId, shotTime, passThrough);
+            var hit = SegmentRayCast(from, to, ignoreEntityId, false, ignoreSecondEntityId, shotTime, passThrough, projectile);
             if (hit.Hit && hit.Collidable.Mobility != CollidableMobility.Static)
             {
                 hit.TestedBodyPose = Simulation.Bodies[hit.Collidable.BodyHandle].Pose;
@@ -765,7 +765,7 @@ public partial class PhysicsEngine
         }
     }
 
-    public SegmentRaycastHit SegmentRayCast(Vector3 from, Vector3 to, ulong ignoreEntityId, bool ignoreNpcs = false, ulong ignoreSecondEntityId = 0, uint shotTime = 0, IReadOnlyCollection<ulong>? passThrough = null)
+    public SegmentRaycastHit SegmentRayCast(Vector3 from, Vector3 to, ulong ignoreEntityId, bool ignoreNpcs = false, ulong ignoreSecondEntityId = 0, uint shotTime = 0, IReadOnlyCollection<ulong>? passThrough = null, bool projectile = false, bool lineOfSight = false)
     {
         AssertSimulationThread();
 
@@ -788,7 +788,9 @@ public partial class PhysicsEngine
         hitHandler.SkipUnhittable = HasUnhittableBodies;
         hitHandler.ShotTime = shotTime;
         hitHandler.AvoidBodies = BodiesOf(passThrough);
-        hitHandler.Engine = ignoreNpcs || hitHandler.SkipUnhittable ? this : null;
+        hitHandler.ProjectileShapeFlags = projectile;
+        hitHandler.LineOfSight = lineOfSight;
+        hitHandler.Engine = ignoreNpcs || hitHandler.SkipUnhittable || projectile || lineOfSight ? this : null;
 
         Simulation.RayCast(from, direction, distance, BufferPool, ref hitHandler);
 
@@ -1013,6 +1015,32 @@ public partial class PhysicsEngine
         }
 
         return poseShapeData.ShapeFlags.Headshot || SDBInterface.GetPhysicsMaterial((uint)poseShapeData.Material)?.IsCritHit == 1;
+    }
+
+    public bool IsTransparentShape(CollidableReference collidable, int childIndex)
+    {
+        return collidable.Mobility != CollidableMobility.Static && TryGetActivePoseShapeData(collidable, childIndex, out var shapeData) && shapeData.ShapeFlags.Transparent;
+    }
+
+    public bool ProjectilePassesShape(CollidableReference collidable, int childIndex)
+    {
+        if (collidable.Mobility == CollidableMobility.Static || !TryGetActivePoseShapeData(collidable, childIndex, out var shapeData))
+        {
+            return false;
+        }
+
+        var flags = shapeData.ShapeFlags;
+        if (flags.ShootThrough || flags.IgnoreProjectiles)
+        {
+            return true;
+        }
+
+        return shapeData.Face switch
+        {
+            MeshFace.Back => flags.ShootOut,
+            MeshFace.Front => flags.ShootIn,
+            _ => false,
+        };
     }
 
     public bool TryGetActivePoseShapeData(CollidableReference collidable, int childIndex, out ActivePoseShapeData shapeData)
@@ -1789,6 +1817,8 @@ public partial class PhysicsEngine
         public PhysicsEngine? Engine;
         public Vector3 Normal;
         public int ChildIndex;
+        public bool ProjectileShapeFlags;
+        public bool LineOfSight;
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public readonly bool AllowTest(CollidableReference collidable)
@@ -1863,6 +1893,16 @@ public partial class PhysicsEngine
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void OnRayHit(in RayData ray, ref float maximumT, float t, Vector3 normal, CollidableReference collidable, int childIndex)
         {
+            if (ProjectileShapeFlags && Engine is { } engine && engine.ProjectilePassesShape(collidable, childIndex))
+            {
+                return;
+            }
+
+            if (LineOfSight && Engine is { } sightEngine && sightEngine.IsTransparentShape(collidable, childIndex))
+            {
+                return;
+            }
+
             maximumT = t;
             T = t;
             HitCollidable = collidable;

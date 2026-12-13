@@ -76,9 +76,9 @@ public class WeaponSim
 
     public void QueueAbilityProjectile(CharacterEntity entity, PendingAbilityProjectile pending)
     {
-        if (entity.IsPlayerControlled && !_firingAttackAbility && entity.TryGetHeldFire(pending.FireTime, _shard.CurrentTime, out var aim, out var velocity))
+        if (entity.IsPlayerControlled && !_firingAttackAbility && entity.TryGetHeldFire(pending.FireTime, _shard.CurrentTime, out var heldTime, out var aim, out var velocity))
         {
-            OnFireAbilityProjectile(entity, pending, pending.FireTime, aim, velocity);
+            OnFireAbilityProjectile(entity, pending, heldTime, aim, velocity);
             return;
         }
 
@@ -168,13 +168,30 @@ public class WeaponSim
             BroadcastWeaponProjectileFired(entity, time, localAimDir, shooterVelocity);
         }
 
-        BroadcastAbilityProjectileFired(entity, time, localAimDir, pending, shooterVelocity, roundsToFire, pending.Origin.HasValue ? origin - entity.Position : Vector3.Zero);
+        ulong homingTargetId = 0;
+        Vector3? homingPoint = null;
+        if (pending.UseHomingTarget && entity.TryGetProjectileTarget(pending.AmmoType, time, out var targetId, out var targetPoint))
+        {
+            if (targetId != 0)
+            {
+                homingTargetId = targetId;
+            }
+            else
+            {
+                homingPoint = targetPoint;
+            }
+        }
 
+        BroadcastAbilityProjectileFired(entity, time, localAimDir, pending, shooterVelocity, roundsToFire, pending.Origin.HasValue ? origin - entity.Position : Vector3.Zero, homingTargetId);
+
+        var sim = GetOrCreatePlayerSim(entity.EntityId);
         for (byte round = 0; round < roundsToFire; round++)
         {
-            PRNG.PRNG.Spread(time, 0, round, aimForward, aimRight, aimUp, pending.Spread, Vector3.Zero, 0, out Vector3 direction);
+            PRNG.PRNG.Spread(time, 0, (byte)(pending.SpreadSeed + round), aimForward, aimRight, aimUp, pending.Spread, sim.LastSpreadDirection, sim.LastSpreadTime, out Vector3 direction);
+            sim.LastSpreadDirection = direction;
+            sim.LastSpreadTime = time;
             uint trace = PRNG.PRNG.Trace(time, round);
-            _shard.ProjectileSim.FireProjectile(entity, trace, origin, direction, ammo, pending.Range, projectileSpeed, impactRadius, maxRadius, damage, isAbilityProjectile: true, sourceExecutionId: pending.ExecutionId, fireTime: time, sourceAbilityId: pending.SourceAbilityId);
+            _shard.ProjectileSim.FireProjectile(entity, trace, origin, direction, ammo, pending.Range, projectileSpeed, impactRadius, maxRadius, damage, isAbilityProjectile: true, sourceExecutionId: pending.ExecutionId, fireTime: time, sourceAbilityId: pending.SourceAbilityId, homingTargetId: homingTargetId, homingPoint: homingPoint);
         }
 
         _logger.Debug("Fired ability projectile ammo={AmmoType} range={Range} burst={Burst} entity={Entity} exec={ExecId}", pending.AmmoType, pending.Range, roundsToFire, entity.EntityId, pending.ExecutionId);
@@ -254,40 +271,26 @@ public class WeaponSim
         }
     }
 
-    /// <summary>
-    ///     True when the fire mode fires continuously while the trigger is held (resumes after a reload).
-    ///     M2 (bolt action / semi) and M4 (charge) need a fresh trigger press.
-    /// </summary>
-    /// <param name="weapon">The active weapon template.</param>
-    /// <returns>True when a held trigger fires continuously; false when each shot needs a fresh press.</returns>
     internal static bool IsContinuousFireMode(WeaponTemplateResult weapon)
     {
-        // Bolt-action weapons (the BoltAction flag, which is independent of the low-bit burst mode) and the M2/M4 modes
-        // require a fresh trigger press per shot: a held trigger must not auto-repeat. This is the server-side guard that
-        // stops a held trigger (e.g. an NPC's) from firing a bolt-action weapon more than once per press.
-        if (((WeaponFlags)weapon.WeaponFlags).BoltAction)
-        {
-            return false;
-        }
-
-        byte burstMode = (byte)(weapon.WeaponFlags & 7u);
-        return burstMode != 2 && burstMode != 4;
+        var flags = (WeaponFlags)weapon.WeaponFlags;
+        return !flags.BoltAction && flags.Chargeup is not (WeaponFlags.ChargeupMode.ScaledCharge or WeaponFlags.ChargeupMode.AutoCharge);
     }
 
     /// <summary>
-    ///     True when the active mode is the M1 chargeup weapon: the first shot of a press is
+    ///     True when the active mode is a FullCharge chargeup weapon: the first shot of a press is
     ///     gated on the weapon charge reaching the armed threshold.
     /// </summary>
     /// <param name="weapon">The active weapon template.</param>
-    /// <returns>True when the mode is the M1 chargeup weapon.</returns>
-    internal static bool IsM1Chargeup(WeaponTemplateResult weapon)
+    /// <returns>True when the mode is a FullCharge chargeup weapon.</returns>
+    internal static bool IsFullCharge(WeaponTemplateResult weapon)
     {
-        return (weapon.WeaponFlags & 7u) == 1u && weapon.MsChargeUp > 0;
+        return ((WeaponFlags)weapon.WeaponFlags).Chargeup == WeaponFlags.ChargeupMode.FullCharge && weapon.MsChargeUp > 0;
     }
 
     internal static bool IsHeldNpcFireMode(WeaponTemplateResult weapon)
     {
-        return IsM1Chargeup(weapon) || IsContinuousFireMode(weapon) || weapon.MsChargeUp > 0;
+        return IsFullCharge(weapon) || IsContinuousFireMode(weapon) || weapon.MsChargeUp > 0;
     }
 
     private static bool NeedsAmmo(int ammo, int max) => ammo < max && (max < 10000 || ammo <= max / 2);
@@ -437,20 +440,20 @@ public class WeaponSim
     // MaxAmmo includes the clip, the live servers sent 316 + 1'084 for a capacity of 1'400
     private static ushort FullReserve(WeaponProfile profile) => (ushort)Math.Max(0, profile.MaxAmmo - profile.BaseClipSize);
 
-    private static bool IsLinked(WeaponTemplateResult weapon) => (weapon.WeaponFlags & 8) != 0;
+    private static bool IsLinked(WeaponTemplateResult weapon) => ((WeaponFlags)weapon.WeaponFlags).LinkedModes;
 
     private static bool HasZoomScope(CharacterEntity entity) => entity.GetWeaponDetails(0)?.Weapon is { ScopeId: not 0 } main
         && SDBInterface.GetWeaponScope(main.ScopeId) is { Minzoom: not 0f, Maxzoom: not 0f };
 
-    private static bool FiresNoProjectile(CharacterEntity.ActiveWeaponDetails details) => details.Weapon.AttackAbility == 0
-        && (SDBInterface.GetAmmo(details.Weapon.AmmoId) == null || (details.WeaponProfile.RoundsPerBurst == 0 && details.Weapon.AmmoPerBurst == 0));
+    private static bool FiresNoProjectile(CharacterEntity entity, CharacterEntity.ActiveWeaponDetails details) => details.Weapon.AttackAbility == 0
+        && (SDBInterface.GetAmmo(entity.AmmoIdFor(details)) == null || (details.WeaponProfile.RoundsPerBurst == 0 && details.Weapon.AmmoPerBurst == 0));
 
     // An AmmoPerBurst of 0 fires for free, e.g. the Bio Rifle's heal beam (client 0x7AE300)
     private static bool HasRoundsFor(AmmoState ammo, WeaponTemplateResult weapon) => !ammo.HasAmmo || weapon.AmmoPerBurst <= 0 || ammo.Clip > 0;
 
-    private static bool IsReleaseCharge(WeaponTemplateResult weapon) => (weapon.WeaponFlags & 7u) == 2u;
+    private static bool IsScaledCharge(WeaponTemplateResult weapon) => ((WeaponFlags)weapon.WeaponFlags).Chargeup == WeaponFlags.ChargeupMode.ScaledCharge;
 
-    private static bool IsChargeScaled(WeaponTemplateResult weapon, WeaponProfile profile) => (weapon.WeaponFlags & 0x2000u) != 0 && profile.MsChargeUp > 0;
+    private static bool IsChargeScaledAmmo(WeaponTemplateResult weapon, WeaponProfile profile) => ((WeaponFlags)weapon.WeaponFlags).ChargeScaledAmmo && profile.MsChargeUp > 0;
 
     private static int RoundAway(float value) => (int)(value < 0f ? value - 0.5f : value + 0.5f);
 
@@ -469,7 +472,7 @@ public class WeaponSim
 
     private static uint ClipChargeMs(WeaponTemplateResult weapon, AmmoState ammo, uint ms)
     {
-        if ((weapon.WeaponFlags & 0x2000u) == 0 || !ammo.HasAmmo || weapon.AmmoPerBurst <= 0 || ammo.Clip >= weapon.AmmoPerBurst)
+        if (!((WeaponFlags)weapon.WeaponFlags).ChargeScaledAmmo || !ammo.HasAmmo || weapon.AmmoPerBurst <= 0 || ammo.Clip >= weapon.AmmoPerBurst)
         {
             return ms;
         }
@@ -521,7 +524,7 @@ public class WeaponSim
 
     private static int BurstAmmo(WeaponTemplateResult weapon, WeaponProfile profile, float chargeFraction, float consumption)
     {
-        if (!IsChargeScaled(weapon, profile))
+        if (!IsChargeScaledAmmo(weapon, profile))
         {
             return Math.Max(0, (int)MathF.Round(weapon.AmmoPerBurst * consumption));
         }
@@ -538,7 +541,7 @@ public class WeaponSim
     private static int ChargeRounds(WeaponTemplateResult weapon, WeaponProfile profile, int ammo, float chargeFraction)
     {
         int rounds = profile.RoundsPerBurst;
-        if (weapon.AmmoPerBurst == 0 || (weapon.WeaponFlags & 0x2000u) == 0 || chargeFraction < 0.001f)
+        if (weapon.AmmoPerBurst == 0 || !((WeaponFlags)weapon.WeaponFlags).ChargeScaledAmmo || chargeFraction < 0.001f)
         {
             return rounds;
         }
@@ -549,6 +552,19 @@ public class WeaponSim
         }
 
         return RoundAway(weapon.MinRoundsPerBurst + ((rounds - weapon.MinRoundsPerBurst) * (float)(ammo - weapon.MinAmmoPerBurst) / (weapon.AmmoPerBurst - weapon.MinAmmoPerBurst)));
+    }
+
+    private static bool CanPayBurst(CharacterEntity entity, AmmoState ammo, WeaponTemplateResult weapon, WeaponProfile profile, float chargeFraction)
+    {
+        if (!ammo.HasAmmo)
+        {
+            return true;
+        }
+
+        var consumption = MathF.Max(0f, entity.GetCurrentStatModifierValue(AptitudeStat.AmmoConsumption));
+        var burstAmmo = BurstAmmo(weapon, profile, chargeFraction, consumption);
+        var perShot = IsChargeScaledAmmo(weapon, profile) ? Math.Min(burstAmmo, ammo.Clip) : burstAmmo;
+        return ammo.Clip >= perShot;
     }
 
     private static bool TryPayRound(AmmoState ammo, ref QueuedRound round)
@@ -701,12 +717,12 @@ public class WeaponSim
 
     private static bool IsNpcChargedShot(WeaponTemplateResult weapon)
     {
-        return weapon.MsChargeUp > 0 && !IsM1Chargeup(weapon) && !IsContinuousFireMode(weapon);
+        return weapon.MsChargeUp > 0 && !IsFullCharge(weapon) && !IsContinuousFireMode(weapon);
     }
 
     private static bool ShouldSendProjectileFired(CharacterEntity entity, WeaponPlayerSim sim, WeaponTemplateResult weapon, uint time)
     {
-        if (entity.IsPlayerControlled || (weapon.WeaponFlags & 7u) is not (1u or 3u))
+        if (entity.IsPlayerControlled || ((WeaponFlags)weapon.WeaponFlags).Chargeup is not (WeaponFlags.ChargeupMode.FullCharge or WeaponFlags.ChargeupMode.DecayingCharge))
         {
             return true;
         }
@@ -748,6 +764,53 @@ public class WeaponSim
         return context => context.DamagePoints = damage;
     }
 
+    private static uint BurstSpacing(CharacterEntity entity, CharacterEntity.ActiveWeaponDetails details, uint time)
+    {
+        var fireRate = MathF.Max(0.01f, entity.FireRateAt(time));
+        var spacing = (uint)((ulong)details.WeaponProfile.MsPerBurst * (uint)MathF.Round(fireRate * 1000f) / 1000);
+        return Math.Max(Math.Max(1u, spacing), entity.IsPlayerControlled ? 0u : entity.NpcShotIntervalMs);
+    }
+
+    private static bool EventBeforeShot(WeaponFireEvent evt, WeaponFireState fire) => evt.Time < fire.NextShotTime
+        || (evt.Time == fire.NextShotTime && (evt.Type is WeaponFireEventType.FireAimSample or WeaponFireEventType.AcquireTarget or WeaponFireEventType.LoseTarget
+            || (evt.Type is WeaponFireEventType.FireEnd or WeaponFireEventType.FireCancel or WeaponFireEventType.SelectFireMode && fire.TriggerHeldTime != fire.NextShotTime)));
+
+    private static bool SpinBurstFires(WeaponPlayerSim sim, CharacterEntity.ActiveWeaponDetails details)
+    {
+        return !IsChargeOnlyMode(details.Weapon, details.WeaponProfile) && sim.ChargeAt(sim.Fire.NextShotTime) >= sim.ChargeMin;
+    }
+
+    private static uint NextSpinBurst(CharacterEntity entity, WeaponPlayerSim sim, CharacterEntity.ActiveWeaponDetails details, uint time)
+    {
+        uint spacing = BurstSpacing(entity, details, time);
+        uint charge = sim.ChargeAt(time);
+        if (!sim.ChargeRising)
+        {
+            return charge < sim.ChargeMin ? time + (sim.ChargeMin - charge) : time + spacing;
+        }
+
+        uint origin = sim.ChargeTime - sim.Charge;
+        uint next = origin;
+        while (unchecked((int)(next - time)) <= 0)
+        {
+            charge = next - origin;
+            if (charge < sim.ChargeMin)
+            {
+                next += sim.ChargeMin - charge;
+            }
+            else if (charge < sim.ChargeCap)
+            {
+                next += (uint)((ulong)(sim.ChargeCap - charge) * (spacing * (_spinRampStartBursts - 1)) / sim.ChargeCap) + spacing;
+            }
+            else
+            {
+                next = time - ((time - next) % spacing) + spacing;
+            }
+        }
+
+        return next;
+    }
+
     /// <summary>
     ///     Spawns a single weapon projectile directly from the weapon/ammo templates.
     /// </summary>
@@ -771,7 +834,8 @@ public class WeaponSim
         float range = spreadProfile.Range;
 
         // Ammo
-        var ammo = SDBInterface.GetAmmo(weapon.AmmoId); // TODO: Handle ammo overrides
+        var ammoOverride = entity.GetAmmoOverride(details);
+        var ammo = SDBInterface.GetAmmo(ammoOverride?.AmmoId ?? weapon.AmmoId);
         if (ammo == null)
         {
             _logger.Debug("[FireSim] {Weapon} has no ammo {AmmoId}, the shot of {Entity} is skipped", weapon.DebugName, weapon.AmmoId, entity);
@@ -798,6 +862,10 @@ public class WeaponSim
         }
 
         float damage = spreadProfile.DamagePerRound;
+        if (ammoOverride != null)
+        {
+            damage = (damage * (ammoOverride.DamageMult == 0f ? 1f : ammoOverride.DamageMult)) + ammoOverride.DamageAdd;
+        }
 
         // Parabolic monster ammo needs a ballistic firing solution; a flat muzzle-to-chest aim drops into the ground.
         aim = ResolveBallisticAim(entity, origin, aim, ammo, projectileSpeed);
@@ -879,7 +947,7 @@ public class WeaponSim
 
     // Sends AbilityProjectileFired to every player that has the shooter scoped in, so clients render the ability
     // projectile on the server's aim/ammo. Mirrors BroadcastWeaponProjectileFired for weapon shots.
-    private void BroadcastAbilityProjectileFired(CharacterEntity entity, uint time, Vector3 aim, PendingAbilityProjectile pending, Vector3? velocity, byte burstCount, Vector3 originOffset)
+    private void BroadcastAbilityProjectileFired(CharacterEntity entity, uint time, Vector3 aim, PendingAbilityProjectile pending, Vector3? velocity, byte burstCount, Vector3 originOffset, ulong homingTargetId = 0)
     {
         var message = new AbilityProjectileFired
         {
@@ -895,7 +963,7 @@ public class WeaponSim
             Unk5 = 0,
             Hardpoint = pending.Hardpoint,
             HaveHomingTarget = (byte)(pending.UseHomingTarget ? 1 : 0),
-            HomingTarget = default,
+            HomingTarget = homingTargetId != 0 && _shard.Entities.TryGetValue(homingTargetId, out var homingTarget) ? homingTarget.AeroEntityId : default,
         };
 
         _shard.EntityMan.SendToScopedReliable(entity, message);
@@ -953,8 +1021,8 @@ public class WeaponSim
             bool otherHasWeapon = otherDetails != null && otherDetails.Weapon != null;
 
             bool newHasScope = HasZoomScope(entity);
-            bool newLinked = (activeWeaponDetails.Weapon.WeaponFlags & 8) != 0;
-            bool otherLinked = otherHasWeapon && (otherDetails.Weapon!.WeaponFlags & 8) != 0;
+            bool newLinked = ((WeaponFlags)activeWeaponDetails.Weapon.WeaponFlags).LinkedModes;
+            bool otherLinked = otherHasWeapon && ((WeaponFlags)otherDetails.Weapon!.WeaponFlags).LinkedModes;
 
             WeaponSpreadMath.SeedModeStateOnSwitch(
                 activeWeaponDetails.WeaponProfile,
@@ -1220,7 +1288,7 @@ public class WeaponSim
                 uint readyTime = Math.Max(fire.NextShotTime, fire.TriggerHeldTime);
                 readyTime = Math.Max(readyTime, fire.ReloadCompleteTime + _reloadFireDelayMs);
                 uint readyCharge = sim.ChargeAt(readyTime);
-                if (IsM1Chargeup(weapon) && readyCharge < sim.ChargeMin)
+                if (IsFullCharge(weapon) && readyCharge < sim.ChargeMin)
                 {
                     fire.NextShotTime = readyTime + (sim.ChargeMin - readyCharge);
                     _logger.Debug(
@@ -1239,7 +1307,7 @@ public class WeaponSim
                 }
             }
 
-            if (fire.TriggerHeld && entity.IsPlayerControlled && IsReleaseCharge(weapon) && !fire.ChargeRelease)
+            if (fire.TriggerHeld && entity.IsPlayerControlled && IsScaledCharge(weapon) && !fire.ChargeRelease)
             {
                 BeginReleaseCharge(entity, sim, activeWeaponDetails, Math.Max(fire.ReloadCompleteTime, fire.TriggerHeldTime));
             }
@@ -1252,9 +1320,22 @@ public class WeaponSim
             && HasRoundsFor(sim.Ammo, weapon)
             && fire.NextShotTime <= time)
         {
-            _logger.Debug("[FireSim] Resuming fire at ready time (server={ServerTime} ready={ReadyTime} press={PressTime})", _shard.CurrentTime, fire.NextShotTime, fire.TriggerHeldTime);
-            sim.NpcChargePending = false;
-            StartFiring(entity, sim, weapon, Math.Max(fire.NextShotTime, fire.TriggerHeldTime));
+            while (sim.Events.Count > 0 && sim.Events[0].Time <= time && EventBeforeShot(sim.Events[0], fire))
+            {
+                var earlier = sim.Events[0];
+                sim.Events.RemoveAt(0);
+                if (HandleFireEventSwitchesMode(entity, sim, activeWeaponDetails, earlier))
+                {
+                    return true;
+                }
+            }
+
+            if (fire.State == WeaponFireStateEnum.Idle && fire.TriggerHeld && fire.TriggerHeldTime < fire.NextShotTime)
+            {
+                _logger.Debug("[FireSim] Resuming fire at ready time (server={ServerTime} ready={ReadyTime} press={PressTime})", _shard.CurrentTime, fire.NextShotTime, fire.TriggerHeldTime);
+                sim.NpcChargePending = false;
+                StartFiring(entity, sim, weapon, Math.Max(fire.NextShotTime, fire.TriggerHeldTime));
+            }
         }
 
         while (true)
@@ -1310,7 +1391,7 @@ public class WeaponSim
             }
 
             bool shotDue = fire.State == WeaponFireStateEnum.Firing && PendingShotTime(fire) <= time;
-            if (shotDue && entity.IsPlayerControlled && IsM1Chargeup(weapon) && !SpinBurstFires(sim, activeWeaponDetails))
+            if (shotDue && entity.IsPlayerControlled && IsFullCharge(weapon) && !SpinBurstFires(sim, activeWeaponDetails))
             {
                 if (sim.Events.Count > 0 && sim.Events[0].Time <= time && EventBeforeShot(sim.Events[0], fire))
                 {
@@ -1381,10 +1462,6 @@ public class WeaponSim
         return false;
     }
 
-    private static bool EventBeforeShot(WeaponFireEvent evt, WeaponFireState fire) => evt.Time < fire.NextShotTime
-        || (evt.Time == fire.NextShotTime && (evt.Type is WeaponFireEventType.FireAimSample or WeaponFireEventType.AcquireTarget or WeaponFireEventType.LoseTarget
-            || (evt.Type is WeaponFireEventType.FireEnd or WeaponFireEventType.FireCancel or WeaponFireEventType.SelectFireMode && fire.TriggerHeldTime != fire.NextShotTime)));
-
     private bool HandleFireEventSwitchesMode(CharacterEntity entity, WeaponPlayerSim sim, CharacterEntity.ActiveWeaponDetails details, WeaponFireEvent evt)
     {
         HandleFireEvent(entity, sim, details, evt);
@@ -1442,7 +1519,7 @@ public class WeaponSim
 
                 if (!entity.IsPlayerControlled && IsHeldNpcFireMode(weapon))
                 {
-                    if (IsM1Chargeup(weapon))
+                    if (IsFullCharge(weapon))
                     {
                         sim.SetCharge(evt.Time, 0, true);
                     }
@@ -1457,7 +1534,7 @@ public class WeaponSim
                     break; // resume at reload completion
                 }
 
-                if (entity.IsPlayerControlled && IsM1Chargeup(weapon))
+                if (entity.IsPlayerControlled && IsFullCharge(weapon))
                 {
                     PressSpinUp(entity, sim, details, evt.Time);
                     break;
@@ -1488,7 +1565,7 @@ public class WeaponSim
                     break;
                 }
 
-                if (IsM1Chargeup(weapon))
+                if (IsFullCharge(weapon))
                 {
                     // Rotary Cannon, HMG
                     uint slot = fire.NextShotTime > evt.Time ? fire.NextShotTime : evt.Time;
@@ -1508,7 +1585,7 @@ public class WeaponSim
                     }
                 }
 
-                if (entity.IsPlayerControlled && IsReleaseCharge(weapon))
+                if (entity.IsPlayerControlled && IsScaledCharge(weapon))
                 {
                     if (!fire.ChargeRelease)
                     {
@@ -1664,7 +1741,7 @@ public class WeaponSim
 
     private bool IsShotReady(CharacterEntity entity, WeaponPlayerSim sim, CharacterEntity.ActiveWeaponDetails details, uint shotTime, uint currentTime)
     {
-        if (!entity.IsPlayerControlled || FiresNoProjectile(details))
+        if (!entity.IsPlayerControlled || FiresNoProjectile(entity, details))
         {
             return true;
         }
@@ -1703,6 +1780,7 @@ public class WeaponSim
     private bool TryFireScheduledShot(CharacterEntity entity, WeaponPlayerSim sim, CharacterEntity.ActiveWeaponDetails details, WeaponModeState modeState, WeaponFireState fire)
     {
         var shotTime = fire.NextShotTime;
+        var releaseShot = fire.ChargeRelease;
         if (fire.ChargeRelease)
         {
             var autoFire = fire.TriggerHeld;
@@ -1724,9 +1802,9 @@ public class WeaponSim
                 return true;
             }
 
-            if (details.Weapon.BurstAbility != 0)
+            if (details.Weapon.BurstAbility != 0 && CanPayBurst(entity, sim.Ammo, details.Weapon, details.WeaponProfile, ChargeFraction(entity, sim, details, shotTime)))
             {
-                ActivateWeaponAbility(entity, details.Weapon.BurstAbility, shotTime);
+                ActivateBurstAbility(entity, details.Weapon, shotTime);
             }
         }
 
@@ -1740,7 +1818,7 @@ public class WeaponSim
 
         if (fire.ShotsRemainingInBurst == -1 && (fire.ShotIndexInPress > 0 || fire.BurstAbilityOnFirstShot) && details.Weapon.BurstAbility != 0)
         {
-            ActivateWeaponAbility(entity, details.Weapon.BurstAbility, shotTime);
+            ActivateBurstAbility(entity, details.Weapon, shotTime);
         }
 
         fire.ShotIndexInPress++;
@@ -1750,13 +1828,15 @@ public class WeaponSim
         // the shot that emptied the clip. A press made during that down period must not
         // masquerade as an immediate shot. Clamp to >= 1 so a zero MsPerBurst cannot stall
         // the loop (client does the same).
-        if (entity.IsPlayerControlled && IsM1Chargeup(details.Weapon))
+        if (entity.IsPlayerControlled && IsFullCharge(details.Weapon))
         {
             fire.NextShotTime = NextSpinBurst(entity, sim, details, shotTime);
         }
         else
         {
-            fire.NextShotTime += BurstSpacing(entity, details);
+            var spacing = BurstSpacing(entity, details, shotTime);
+            var sincePress = shotTime - fire.FireStartTime;
+            fire.NextShotTime = entity.IsPlayerControlled && !releaseShot && unchecked((int)sincePress) >= 0 ? shotTime + spacing - (sincePress % spacing) : fire.NextShotTime + spacing;
         }
 
         if (fire.ShotsRemainingInBurst >= 0)
@@ -1798,12 +1878,6 @@ public class WeaponSim
         }
     }
 
-    private static uint BurstSpacing(CharacterEntity entity, CharacterEntity.ActiveWeaponDetails details)
-    {
-        var fireRate = MathF.Max(0.01f, entity.GetCurrentStatModifierValue(AptitudeStat.FireRateModifier));
-        return Math.Max(Math.Max(1u, (uint)MathF.Round(details.WeaponProfile.MsPerBurst * fireRate)), entity.IsPlayerControlled ? 0u : entity.NpcShotIntervalMs);
-    }
-
     private void PressSpinUp(CharacterEntity entity, WeaponPlayerSim sim, CharacterEntity.ActiveWeaponDetails details, uint time)
     {
         var weapon = details.Weapon;
@@ -1835,42 +1909,6 @@ public class WeaponSim
         _logger.Debug("[FireSim] Spin up press (server={ServerTime} client={ClientTime} burst={BurstTime} charge={Charge}/{Min})", _shard.CurrentTime, time, slot, sim.Charge, sim.ChargeMin);
     }
 
-    private static bool SpinBurstFires(WeaponPlayerSim sim, CharacterEntity.ActiveWeaponDetails details)
-    {
-        return !IsChargeOnlyMode(details.Weapon, details.WeaponProfile) && sim.ChargeAt(sim.Fire.NextShotTime) >= sim.ChargeMin;
-    }
-
-    private static uint NextSpinBurst(CharacterEntity entity, WeaponPlayerSim sim, CharacterEntity.ActiveWeaponDetails details, uint time)
-    {
-        uint spacing = BurstSpacing(entity, details);
-        uint charge = sim.ChargeAt(time);
-        if (!sim.ChargeRising)
-        {
-            return charge < sim.ChargeMin ? time + (sim.ChargeMin - charge) : time + spacing;
-        }
-
-        uint origin = sim.ChargeTime - sim.Charge;
-        uint next = origin;
-        while (unchecked((int)(next - time)) <= 0)
-        {
-            charge = next - origin;
-            if (charge < sim.ChargeMin)
-            {
-                next += sim.ChargeMin - charge;
-            }
-            else if (charge < sim.ChargeCap)
-            {
-                next += (uint)((ulong)(sim.ChargeCap - charge) * (spacing * (_spinRampStartBursts - 1)) / sim.ChargeCap) + spacing;
-            }
-            else
-            {
-                next = time - (time - next) % spacing + spacing;
-            }
-        }
-
-        return next;
-    }
-
     private void SkipSpinBurst(CharacterEntity entity, WeaponPlayerSim sim, CharacterEntity.ActiveWeaponDetails details)
     {
         var fire = sim.Fire;
@@ -1878,7 +1916,7 @@ public class WeaponSim
         uint charge = sim.ChargeAt(time);
         if (charge >= sim.ChargeMin && details.Weapon.BurstAbility != 0 && IsChargeOnlyMode(details.Weapon, details.WeaponProfile))
         {
-            ActivateWeaponAbility(entity, details.Weapon.BurstAbility, time);
+            ActivateBurstAbility(entity, details.Weapon, time);
         }
 
         fire.NextShotTime = NextSpinBurst(entity, sim, details, time);
@@ -1899,8 +1937,8 @@ public class WeaponSim
         fire.ShotIndexInPress = 0;
         fire.BurstAbilityOnFirstShot = false;
 
-        byte burstMode = (byte)(weapon.WeaponFlags & 7u);
-        bool oneShotPerPress = ((WeaponFlags)weapon.WeaponFlags).BoltAction || burstMode == 2 || burstMode == 4;
+        WeaponFlags weaponFlags = weapon.WeaponFlags;
+        bool oneShotPerPress = weaponFlags.BoltAction || weaponFlags.Chargeup is WeaponFlags.ChargeupMode.ScaledCharge or WeaponFlags.ChargeupMode.AutoCharge;
         int roundsInPress;
         if (oneShotPerPress)
         {
@@ -1914,9 +1952,10 @@ public class WeaponSim
             roundsInPress = sim.Ammo.HasAmmo ? Math.Max(1, sim.Ammo.Clip) : 1;
         }
 
-        if (weapon.BurstAbility != 0 && roundsInPress >= Math.Max(1, (int)weapon.MinRoundsPerBurst))
+        if (weapon.BurstAbility != 0 && roundsInPress >= Math.Max(1, (int)weapon.MinRoundsPerBurst)
+            && (GetActiveProfile(entity, weapon) is not { } profile || CanPayBurst(entity, sim.Ammo, weapon, profile, 0f)))
         {
-            ActivateWeaponAbility(entity, weapon.BurstAbility, time);
+            ActivateBurstAbility(entity, weapon, time);
         }
     }
 
@@ -2007,14 +2046,32 @@ public class WeaponSim
         }
     }
 
-    private void ActivateWeaponAbility(CharacterEntity entity, uint abilityId, uint time)
+    private void ActivateBurstAbility(CharacterEntity entity, WeaponTemplateResult weapon, uint time)
     {
-        if (abilityId == 0 || entity is not IAptitudeTarget initiator)
+        var context = ActivateWeaponAbility(entity, weapon.BurstAbility, time);
+        if (context == null || entity.IsPlayerControlled || ((WeaponFlags)weapon.WeaponFlags).TargetSource != WeaponFlags.BurstTargetSource.BurstAbility)
         {
             return;
         }
 
-        _shard.Abilities.HandleActivateAbility(_shard, initiator, abilityId, time, new AptitudeTargets(), initiate: WithWeaponDamage(entity));
+        var targets = GetOrCreatePlayerSim(entity.EntityId).Fire.Targets;
+        foreach (var target in context.Targets)
+        {
+            if (target is CharacterEntity character && character.EntityId != entity.EntityId && !targets.Contains(character.EntityId))
+            {
+                targets.Add(character.EntityId);
+            }
+        }
+    }
+
+    private Context ActivateWeaponAbility(CharacterEntity entity, uint abilityId, uint time)
+    {
+        if (abilityId == 0 || entity is not IAptitudeTarget initiator)
+        {
+            return null;
+        }
+
+        return _shard.Abilities.HandleActivateAbility(_shard, initiator, abilityId, time, new AptitudeTargets(), initiate: WithWeaponDamage(entity));
     }
 
     /// <summary>
@@ -2080,7 +2137,7 @@ public class WeaponSim
         int perShot = 0;
         if (sim.Ammo.HasAmmo)
         {
-            perShot = IsChargeScaled(weapon, details.WeaponProfile) ? Math.Min(burstAmmo, sim.Ammo.Clip) : burstAmmo;
+            perShot = IsChargeScaledAmmo(weapon, details.WeaponProfile) ? Math.Min(burstAmmo, sim.Ammo.Clip) : burstAmmo;
             if (sim.Ammo.Clip < perShot)
             {
                 return false;
@@ -2130,7 +2187,7 @@ public class WeaponSim
         }
 
         // Monster attack weapons
-        if (!firedViaAbility && !entity.IsPlayerControlled && SDBInterface.GetAmmo(weapon.AmmoId) == null)
+        if (!firedViaAbility && !entity.IsPlayerControlled && SDBInterface.GetAmmo(entity.AmmoIdFor(details)) == null)
         {
             firedViaAbility = true;
         }
@@ -2176,19 +2233,29 @@ public class WeaponSim
     private List<ulong> TakeBurstTargets(CharacterEntity entity, WeaponPlayerSim sim, WeaponTemplateResult weapon)
     {
         var targets = new List<ulong>();
-        if ((weapon.WeaponFlags & 0x180u) != 0 && weapon.MaxTargets > 0)
+        var flags = (WeaponFlags)weapon.WeaponFlags;
+        var source = flags.TargetSource;
+        if (source != WeaponFlags.BurstTargetSource.None && weapon.MaxTargets > 0)
         {
-            if (entity.IsPlayerControlled)
+            if (entity.IsPlayerControlled || source == WeaponFlags.BurstTargetSource.BurstAbility)
             {
                 foreach (var id in sim.Fire.Targets)
                 {
-                    if (targets.Count < weapon.MaxTargets && _shard.Entities.ContainsKey(id))
+                    if (targets.Count < weapon.MaxTargets && !targets.Contains(id) && _shard.Entities.ContainsKey(id))
                     {
                         targets.Add(id);
                     }
                 }
             }
-            else if (_shard.Entities.TryGetValue(entity.NpcMovement?.CombatTargetId ?? 0, out var target) && target is CharacterEntity { IsAlive: true })
+            else if (source == WeaponFlags.BurstTargetSource.AimOnFire)
+            {
+                if (AcquireTargetOnFire(entity, weapon) is { } id)
+                {
+                    targets.Add(id);
+                }
+            }
+            else if (flags.Chargeup == WeaponFlags.ChargeupMode.ScaledCharge
+                     && _shard.Entities.TryGetValue(entity.NpcMovement?.CombatTargetId ?? 0, out var target) && target is CharacterEntity { IsAlive: true })
             {
                 targets.Add(target.EntityId);
             }
@@ -2196,6 +2263,22 @@ public class WeaponSim
 
         sim.Fire.Targets.Clear();
         return targets;
+    }
+
+    private ulong? AcquireTargetOnFire(CharacterEntity entity, WeaponTemplateResult weapon)
+    {
+        var aim = entity.AimDirection;
+        if (aim.LengthSquared() < 1e-6f || weapon.TargetingRange <= 0f)
+        {
+            return null;
+        }
+
+        aim = Vector3.Normalize(aim);
+        var origin = entity.GetProjectileOrigin(aim);
+        var hit = _shard.Physics.SegmentRayCast(origin, origin + (aim * weapon.TargetingRange), entity.EntityId);
+        return hit.Hit && _shard.Entities.TryGetValue(hit.HitEntityId, out var target) && target is CharacterEntity { IsAlive: true } character && _shard.Hostility.CanDamage(entity, character)
+            ? character.EntityId
+            : null;
     }
 
     private List<QueuedRound> PlanRounds(CharacterEntity entity, WeaponPlayerSim sim, CharacterEntity.ActiveWeaponDetails details, uint time, int burstAmmo, float chargeFraction)
@@ -2309,7 +2392,7 @@ public class WeaponSim
 
         float spreadPct = WeaponSpreadMath.GetCurrentSpreadPct(activeWeaponDetails.WeaponProfile, weaponSimState, time, Accuracy(entity));
 
-        var ammo = SDBInterface.GetAmmo(weapon.AmmoId);
+        var ammo = SDBInterface.GetAmmo(entity.AmmoIdFor(activeWeaponDetails));
         var eventData = new DebugWeaponSimEventData()
         {
             WeaponName = weapon.DebugName,

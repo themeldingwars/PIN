@@ -791,7 +791,8 @@
     },
     {
         "id": 1087794,
-        "comment": "Triggered by Ability 35568 - Artillery Strike - Target Painted\u0000 "
+        "comment": "Triggered by Ability 35568 - Artillery Strike - Target Painted\u0000 | The beacon deployable 998 runs ability 35697 Artillery Strike - Spawned on spawn",
+        "deployable_type_id": 998
     },
     {
         "id": 1101223,
@@ -995,23 +996,28 @@
     },
     {
         "id": 1218625,
-        "comment": " through logic 1218639 -  through logic 1218644 - Triggered by Ability 39407 - Quick Deploy Forcefield Impact\u0000 "
+        "comment": " through logic 1218639 -  through logic 1218644 - Triggered by Ability 39407 - Quick Deploy Forcefield Impact\u0000 | Energy Shield Element Type 0, every 1962 module has it, the 1962 replays show deployable 3156 with AbilitySrcId 39406 and 41639",
+        "deployable_type_id": 3156
     },
     {
         "id": 1218627,
-        "comment": " through logic 1218638 -  through logic 1218644 - Triggered by Ability 39407 - Quick Deploy Forcefield Impact\u0000 "
+        "comment": " through logic 1218638 -  through logic 1218644 - Triggered by Ability 39407 - Quick Deploy Forcefield Impact\u0000 | Energy Shield Element Type 1, guess by id order between types 0 and 4, no 1962 module sets the type above 0",
+        "deployable_type_id": 3735
     },
     {
         "id": 1218629,
-        "comment": " through logic 1218637 -  through logic 1218644 - Triggered by Ability 39407 - Quick Deploy Forcefield Impact\u0000 "
+        "comment": " through logic 1218637 -  through logic 1218644 - Triggered by Ability 39407 - Quick Deploy Forcefield Impact\u0000 | Energy Shield Element Type 2, guess by id order between types 0 and 4, no 1962 module sets the type above 0",
+        "deployable_type_id": 3736
     },
     {
         "id": 1218631,
-        "comment": " through logic 1218636 -  through logic 1218644 - Triggered by Ability 39407 - Quick Deploy Forcefield Impact\u0000 "
+        "comment": " through logic 1218636 -  through logic 1218644 - Triggered by Ability 39407 - Quick Deploy Forcefield Impact\u0000 | Energy Shield Element Type 3, guess by id order between types 0 and 4, no 1962 module sets the type above 0",
+        "deployable_type_id": 3737
     },
     {
         "id": 1218633,
-        "comment": " through logic 1218635 -  through logic 1218644 - Triggered by Ability 39407 - Quick Deploy Forcefield Impact\u0000 "
+        "comment": " through logic 1218635 -  through logic 1218644 - Triggered by Ability 39407 - Quick Deploy Forcefield Impact\u0000 | Energy Shield Element Type 4, the PTS 1298 replays show deployable 3738 with AbilitySrcId 39406 and effect 12492, which the spawn ability applies for type 4",
+        "deployable_type_id": 3738
     },
     {
         "id": 1228705,
@@ -1337,23 +1343,28 @@
     },
     {
         "id": 1491850,
-        "comment": " through logic 1491864 -  through logic 1491868 - Triggered by Ability 35231 - Energy Wall - Projectile Impact \u0000 "
+        "comment": " through logic 1491864 -  through logic 1491868 - Triggered by Ability 35231 - Energy Wall - Projectile Impact \u0000 | Shield Wall stat 1807=0: Energy Wall 940 (src 35229)",
+        "deployable_type_id": 940
     },
     {
         "id": 1491852,
-        "comment": " through logic 1491863 -  through logic 1491868 - Triggered by Ability 35231 - Energy Wall - Projectile Impact \u0000 "
+        "comment": " through logic 1491863 -  through logic 1491868 - Triggered by Ability 35231 - Energy Wall - Projectile Impact \u0000 | Shield Wall stat 1807=1: Thermal Wall 3759 (order of 35533's branches)",
+        "deployable_type_id": 3759
     },
     {
         "id": 1491854,
-        "comment": " through logic 1491862 -  through logic 1491868 - Triggered by Ability 35231 - Energy Wall - Projectile Impact \u0000 "
+        "comment": " through logic 1491862 -  through logic 1491868 - Triggered by Ability 35231 - Energy Wall - Projectile Impact \u0000 | Shield Wall stat 1807=2: Cryo Wall 3760 (order of 35533's branches)",
+        "deployable_type_id": 3760
     },
     {
         "id": 1491856,
-        "comment": " through logic 1491861 -  through logic 1491868 - Triggered by Ability 35231 - Energy Wall - Projectile Impact \u0000 "
+        "comment": " through logic 1491861 -  through logic 1491868 - Triggered by Ability 35231 - Energy Wall - Projectile Impact \u0000 | Shield Wall stat 1807=3: Chemical Wall 3761 (order of 35533's branches)",
+        "deployable_type_id": 3761
     },
     {
         "id": 1491858,
-        "comment": " through logic 1491860 -  through logic 1491868 - Triggered by Ability 35231 - Energy Wall - Projectile Impact \u0000 "
+        "comment": " through logic 1491860 -  through logic 1491868 - Triggered by Ability 35231 - Energy Wall - Projectile Impact \u0000 | Shield Wall stat 1807=4: Melding Wall 3762 (order of 35533's branches)",
+        "deployable_type_id": 3762
     },
     {
         "id": 1504230,
@@ -1361,11 +1372,13 @@
     },
     {
         "id": 1516047,
-        "comment": "Triggered by Ability 41728 - PvP SIN Beacon Impact\u0000 "
+        "comment": "Triggered by Ability 41728 - PvP SIN Beacon Impact\u0000 | PvP SIN Beacon, deployable 4289",
+        "deployable_type_id": 4289
     },
     {
         "id": 1519960,
-        "comment": "Triggered by Ability 41739 - PvP Artillery Strike - Target Painted\u0000 "
+        "comment": "Triggered by Ability 41739 - PvP Artillery Strike - Target Painted\u0000 | The beacon deployable 4294 runs ability 41740 PvP Artillery Strike - Spawned on spawn",
+        "deployable_type_id": 4294
     },
     {
         "id": 1520917,
@@ -1443,7 +1456,8 @@
     },
     {
         "id": 1615540,
-        "comment": "Triggered by Ability 34529 - \u0000 "
+        "comment": "Triggered by Ability 34529 - \u0000 | SIN Beacon, deployable 568",
+        "deployable_type_id": 568
     },
     {
         "id": 1616130,
@@ -1464,7 +1478,8 @@
     },
     {
         "id": 1630422,
-        "comment": "Triggered by Ability 42026 "
+        "comment": "Triggered by Ability 42026 | Guess: the newest Energy Shield deployable, ability 42017 never shows up in the replays",
+        "deployable_type_id": 4374
     },
     {
         "id": 1634363,

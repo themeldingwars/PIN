@@ -22,7 +22,7 @@ public class ImpactApplyEffectCommand : Command, ICommand
             SourceAbilityId = context.SourceAbilityId,
             CurrentTime = context.CurrentTime,
             ExecutionHint = ExecutionHint.ApplyEffect,
-            DamagePoints = context.DamagePoints,
+            DamagePoints = context.IsEffectContext ? 0 : context.DamagePoints,
             DamageType = context.DamageType,
         };
 
@@ -96,13 +96,13 @@ public class ImpactApplyEffectCommand : Command, ICommand
         var applied = new List<EffectState>();
         if (Params.ApplyToSelf == 1)
         {
-            applied.Add(context.Abilities.DoApplyEffect(Params.EffectId, context.Self, effectContext, inheritInitPose));
+            applied.Add(context.Abilities.DoApplyEffect(Params.EffectId, context.Self, effectContext, inheritInitPose, context.Register));
         }
         else
         {
             foreach (IAptitudeTarget target in context.Targets)
             {
-                applied.Add(context.Abilities.DoApplyEffect(Params.EffectId, target, effectContext, inheritInitPose));
+                applied.Add(context.Abilities.DoApplyEffect(Params.EffectId, target, effectContext, inheritInitPose, context.Register));
             }
         }
 

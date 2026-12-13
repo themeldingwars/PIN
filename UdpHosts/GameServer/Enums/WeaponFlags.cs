@@ -5,33 +5,47 @@ namespace GameServer.Enums;
 public readonly record struct WeaponFlags(uint Raw)
 {
     // Treated as a value in MaybeApplyWeaponTweak
-    public enum BurstMode : byte
+    public enum ChargeupMode : byte
     {
-        M0 = 0, // Standard?
-        M1 = 1, // HMG?
-        M2 = 2, // Bolt Action?
-        M3 = 3,
-        M4 = 4, // ?
-        M5 = 5, // gets double recoil alt fire?
-        M6 = 6, // Rated limited
-        M7 = 7 // Similar to M1
+        None = 0,
+        FullCharge = 1,
+        ScaledCharge = 2,
+        DecayingCharge = 3,
+        AutoCharge = 4,
+        Heat = 5,
+        ClipCharge = 6,
+        FullChargeAlt = 7
+    }
+
+    public enum BurstTargetSource : byte
+    {
+        None = 0,
+        AimOnFire = 1,
+        AimWhileHeld = 2,
+        BurstAbility = 3
     }
 
     /// <summary>
-    /// A value that alters behavior in various sim funcs
+    /// Alters chargeup gauge behavior
     /// </summary>
-    public BurstMode Mode =>
-        (BurstMode)((Raw & 7u) >> 0);
+    public ChargeupMode Chargeup =>
+        (ChargeupMode)((Raw & 7u) >> 0);
 
     /// <summary>
-    /// 81% of all weapon templates have this flag. Seems like if this is set on either mode, both modes use the same clip.
+    /// Alters WeaponTarget behavior
+    /// </summary>
+    public BurstTargetSource TargetSource =>
+        (BurstTargetSource)((Raw >> 7) & 3u);
+
+    /// <summary>
+    /// 81% of all weapon templates have this flag. Primary and alt fire modes share ammo and various state
     /// </summary>
     public bool LinkedModes => (Raw & (1u << 3)) != 0;
 
     /// <summary>
-    /// I think this is related to having to click for every shot, need to compare with BurstMode.M2
+    /// When set each burst requires pressing the fire button
     /// </summary>
-    public bool BoltAction => (Raw & (1u << 4)) != 0; // I think this is related to having to click for every shot
+    public bool BoltAction => (Raw & (1u << 4)) != 0;
 
     /// <summary>
     /// Set on some primaries, couple of cases where its set on the alt-fire but not the main-fire "alt-fire availability". "Alternate fire can be selected while primary is firing / not in chargeup state"
@@ -43,19 +57,6 @@ public readonly record struct WeaponFlags(uint Raw)
     /// </summary>
     public bool Unk6 => (Raw & (1u << 6)) != 0;
 
-    /// <summary>
-    /// Bio Rifle has this.
-    /// </summary>
-    public bool Unk7ExtraParam => (Raw & (1u << 7)) != 0;
-
-    /// <summary>
-    /// Bio Rifle has this
-    /// </summary>
-    public bool Unk8TargetList => (Raw & (1u << 8)) != 0;
-
-    /// <summary>
-    /// "per burst sustained fire branch"
-    /// </summary>
     public bool Beam => (Raw & (1u << 9)) != 0;
 
     /// <summary>
@@ -64,9 +65,9 @@ public readonly record struct WeaponFlags(uint Raw)
     public bool LaserMG => (Raw & (1u << 10)) != 0;
 
     /// <summary>
-    /// PlasmaCannon?
+    /// The weapon does not start a reload
     /// </summary>
-    public bool PlasmaCannon => (Raw & (1u << 11)) != 0;
+    public bool NoReload => (Raw & (1u << 11)) != 0;
 
     /// <summary>
     /// "gates the chargeup spin-wait at fire time"
@@ -74,9 +75,9 @@ public readonly record struct WeaponFlags(uint Raw)
     public bool MaybeChargeupHold => (Raw & (1u << 12)) != 0;
 
     /// <summary>
-    /// FUN_007bda90, looks like it has some interaction with weapons that shoot multiple rounds per burst ("ammo rate-limited continious fire).
+    /// Rounds and ammo per burst scale with the chargeup, from the min per burst values up to the full ones (FUN_007bda90)
     /// </summary>
-    public bool Unk13 => (Raw & (1u << 13)) != 0;
+    public bool ChargeScaledAmmo => (Raw & (1u << 13)) != 0;
 
     /// <summary>
     /// Changes something in FireWeapon "special alt mode"
@@ -98,19 +99,18 @@ public readonly record struct WeaponFlags(uint Raw)
     public override string ToString()
     {
         var parts = new List<string>();
-        parts.Add(Mode.ToString());
+        parts.Add(Chargeup.ToString());
 
         CheckAndAdd(parts, "LinkedModes", LinkedModes);
         CheckAndAdd(parts, "BoltAction", BoltAction);
         CheckAndAdd(parts, "AltFireAvailable", AltFireAvailable);
         CheckAndAdd(parts, "Unk6", Unk6);
-        CheckAndAdd(parts, "Unk7ExtraParam", Unk7ExtraParam);
-        CheckAndAdd(parts, "Unk8TargetList", Unk8TargetList);
+        CheckAndAdd(parts, TargetSource.ToString(), TargetSource != BurstTargetSource.None);
         CheckAndAdd(parts, "Beam", Beam);
         CheckAndAdd(parts, "LaserMG", LaserMG);
-        CheckAndAdd(parts, "PlasmaCannon", PlasmaCannon);
+        CheckAndAdd(parts, "NoReload", NoReload);
         CheckAndAdd(parts, "MaybeChargeupHold", MaybeChargeupHold);
-        CheckAndAdd(parts, "Unk13", Unk13);
+        CheckAndAdd(parts, "ChargeScaledAmmo", ChargeScaledAmmo);
         CheckAndAdd(parts, "HealBeam", HealBeam);
         CheckAndAdd(parts, "SpecialStop", SpecialStop);
         CheckAndAdd(parts, "Unk16", Unk16);

@@ -64,7 +64,7 @@ public enum AptitudeStat : ushort
     TurnSpeed = 50,
     Unknown_54 = 54, // VIP Related
     Unknown_55 = 55, // No modifiers 1962?
-    Unknown_56 = 56, // Jet Energy Consumption? Damage Resistance? Heavy Armor // AirResMult?
+    HkmChargeRate = 56, // HKM Enhancer item "+25% HKM Ability Charge Up Speed" (effect 12757); Supercharge 15293 x0 while active; server-only
     Unknown_57 = 57,
 
     // FIXME: These are on the combat controller and we use fake ids until we've mapped them to the correct indexes above so that we can reference them by name instead.

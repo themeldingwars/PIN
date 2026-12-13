@@ -371,6 +371,14 @@ public class EntityManager
         return carryableEntity;
     }
 
+    public void RemoveTinyObjects(CharacterEntity container)
+    {
+        foreach (var tiny in _shard.Entities.Values.OfType<TinyObjectEntity>().Where(tiny => tiny.Container == container).ToList())
+        {
+            Remove(tiny.EntityId);
+        }
+    }
+
     public TinyObjectEntity SpawnTinyObject(uint type, Vector3 position, CharacterEntity container, Context parent = null)
     {
         var containerIndex = container.GetFreeTinyIndex();
@@ -385,32 +393,22 @@ public class EntityManager
             }
         }
 
-        var tinyObjectInfo = SDBInterface.GetTinyObject(type);
-        var hostility = container.HostilityInfo;
-        var tinyObjectEntity = new TinyObjectEntity(_shard, _shard.GetNextGuid(), tinyObjectInfo, position, hostility, container, containerIndex);
-        if (tinyObjectEntity.Collision != null)
+        return PlaceTinyObject(SDBInterface.GetTinyObject(type), position, container, containerIndex, parent);
+    }
+
+    public TinyObjectEntity ReplaceTinyObject(TinyObjectEntity tinyObject, uint type, Context parent)
+    {
+        if (tinyObject.Container is not CharacterEntity container || SDBInterface.GetTinyObject(type) is not { } info)
         {
-            _shard.Physics.CreateKineticEntity(tinyObjectEntity);
-            _shard.Physics.UpdateEntity(tinyObjectEntity);
+            _logger.Warning("Can't replace {Tiny} with tiny object {Type}", tinyObject, type);
+            return null;
         }
 
-        Add(tinyObjectEntity.EntityId, tinyObjectEntity);
-        container.SetTinyObject(containerIndex, tinyObjectEntity.Data);
-
-        if (tinyObjectEntity.SpawnEffectId != 0)
-        {
-            _shard.Abilities.DoApplyEffect(tinyObjectEntity.SpawnEffectId, tinyObjectEntity, new Context(_shard, tinyObjectEntity)
-            {
-                InitTime = _shard.CurrentTime,
-                Initiator = container,
-                DamagePoints = parent?.DamagePoints ?? 0,
-                DamageType = parent?.DamageType ?? 0,
-                ScaleMultiplier = parent?.ScaleMultiplier ?? 0f,
-                SourceAbilityId = parent?.SourceAbilityId ?? 0,
-            });
-        }
-
-        return tinyObjectEntity;
+        Remove(tinyObject.EntityId);
+        var replacement = PlaceTinyObject(info, tinyObject.Position, container, tinyObject.ContainerIndex, parent);
+        replacement.LimitGroup = tinyObject.LimitGroup;
+        replacement.SpawnTime = tinyObject.SpawnTime;
+        return replacement;
     }
 
     // TODO: Remove these in favor of using the files
@@ -764,6 +762,11 @@ public class EntityManager
             if (entity is DeployableEntity deployable)
             {
                 DetachNpcGunner(deployable);
+                EjectTurretPlayer(deployable.Turret);
+            }
+            else if (entity is TurretEntity turret)
+            {
+                EjectTurretPlayer(turret);
             }
 
             if (entity is TinyObjectEntity { Container: CharacterEntity { Character_TinyObjectView: { } tinyView } } tinyObject)
@@ -805,6 +808,26 @@ public class EntityManager
 
         _shard.Abilities.DoRemoveEffect(gunner, TurretEntity.TurretControlEffectId, _shard.CurrentTime);
         Remove(gunner.EntityId);
+    }
+
+    public void EjectTurretPlayer(TurretEntity turret)
+    {
+        if (turret?.ControllingPlayer is not { CharacterEntity: { } gunner } player)
+        {
+            return;
+        }
+
+        turret.SetControllingPlayer(null);
+        if (gunner.TurretControlledBy == turret)
+        {
+            gunner.TurretControlledBy = null;
+        }
+
+        if (gunner.AttachedToEntity == turret)
+        {
+            gunner.ClearAttachedTo();
+            player.NetChannels[ChannelType.ReliableGss].SendMessage(new ExitingAttachment { ExitPosition = new Vector3(-0.5f, -0.5f, -0.47f) }, gunner.EntityId);
+        }
     }
 
     public void KeyframeRequest(INetworkClient client, IPlayer player, ulong entityId, byte typecode, uint clientChecksum)
@@ -2250,6 +2273,36 @@ public class EntityManager
         }
 
         _contentDeployables[deployable.Id] = entity;
+    }
+
+    private TinyObjectEntity PlaceTinyObject(StaticDB.Records.dbcharacter.TinyObject tinyObjectInfo, Vector3 position, CharacterEntity container, uint containerIndex, Context parent)
+    {
+        var hostility = container.HostilityInfo;
+        var tinyObjectEntity = new TinyObjectEntity(_shard, _shard.GetNextGuid(), tinyObjectInfo, position, hostility, container, containerIndex);
+        tinyObjectEntity.PersonalFactionStance = container.PersonalFactionStance;
+        if (tinyObjectEntity.Collision != null)
+        {
+            _shard.Physics.CreateKineticEntity(tinyObjectEntity);
+            _shard.Physics.UpdateEntity(tinyObjectEntity);
+        }
+
+        Add(tinyObjectEntity.EntityId, tinyObjectEntity);
+        container.SetTinyObject(containerIndex, tinyObjectEntity.Data);
+
+        if (tinyObjectEntity.SpawnEffectId != 0)
+        {
+            _shard.Abilities.DoApplyEffect(tinyObjectEntity.SpawnEffectId, tinyObjectEntity, new Context(_shard, tinyObjectEntity)
+            {
+                InitTime = _shard.CurrentTime,
+                Initiator = parent?.Initiator ?? container,
+                DamagePoints = parent?.DamagePoints ?? 0,
+                DamageType = parent?.DamageType ?? 0,
+                ScaleMultiplier = parent?.ScaleMultiplier ?? 0f,
+                SourceAbilityId = parent?.SourceAbilityId ?? 0,
+            });
+        }
+
+        return tinyObjectEntity;
     }
 
     private bool ShouldBeScoped(INetworkPlayer player, IEntity entity)

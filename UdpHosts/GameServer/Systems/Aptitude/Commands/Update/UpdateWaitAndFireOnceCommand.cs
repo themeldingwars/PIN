@@ -14,9 +14,9 @@ public class UpdateWaitAndFireOnceCommand : Command, ICommand
 
     public override void Execute(Context context, ref CommandResult result)
     {
-        var delay = AbilitySystem.RegistryOp(context.Register, Params.Duration, (Enums.Operand)Params.Regop);
+        var delay = (uint)AbilitySystem.RegistryOp(context.Register, Params.Duration, (Enums.Operand)Params.Regop);
 
-        if (delay <= 0 || Params.Chain == 0)
+        if (delay == 0 || Params.Chain == 0)
         {
             result.SetPass();
             return;
@@ -29,9 +29,9 @@ public class UpdateWaitAndFireOnceCommand : Command, ICommand
             return;
         }
 
-        var fireAt = (uint)(timeInitiated + delay);
+        var fireAt = unchecked(timeInitiated + delay);
 
-        if (context.CurrentTime <= fireAt)
+        if (unchecked((int)(context.CurrentTime - fireAt)) < 0)
         {
             result.SetPass();
             return;
@@ -47,7 +47,6 @@ public class UpdateWaitAndFireOnceCommand : Command, ICommand
 
         var chain = context.Abilities.Factory.LoadChain(Params.Chain);
 
-        var previousTime = context.CurrentTime;
         var previousHint = context.ExecutionHint;
 
         // The update chain only runs every UpdateFrequency ms, so run the sub chain at the time it was meant to fire at.
@@ -58,7 +57,6 @@ public class UpdateWaitAndFireOnceCommand : Command, ICommand
         var chainResult = new CommandResult { Success = true };
         chain.Execute(context, ref chainResult);
 
-        context.CurrentTime = previousTime;
         context.ExecutionHint = previousHint;
 
         result.SetPass();

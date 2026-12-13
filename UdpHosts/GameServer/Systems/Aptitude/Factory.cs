@@ -8,6 +8,7 @@ using GameServer.Systems.Aptitude.Commands.Damage;
 using GameServer.Systems.Aptitude.Commands.Deployable;
 using GameServer.Systems.Aptitude.Commands.Duration;
 using GameServer.Systems.Aptitude.Commands.Encounter;
+using GameServer.Systems.Aptitude.Commands.Hostility;
 using GameServer.Systems.Aptitude.Commands.Impact;
 using GameServer.Systems.Aptitude.Commands.Initiate;
 using GameServer.Systems.Aptitude.Commands.Interaction;
@@ -82,8 +83,8 @@ public class Factory
                 return new TargetPBAECommand(SDBInterface.GetTargetPBAECommandDef(commandId));
             case CommandType.TargetSelf:
                 return new TargetSelfCommand(SDBInterface.GetTargetSelfCommandDef(commandId));
-            // case CommandType.TargetSingle:
-            //     return new TargetSingleCommand(SDBInterface.GetTargetSingleCommandDef(commandId));
+            case CommandType.TargetSingle:
+                return new TargetSingleCommand(SDBInterface.GetTargetSingleCommandDef(commandId));
             case CommandType.TimeCooldown:
                 return new TimeCooldownCommand(SDBInterface.GetTimeCooldownCommandDef(commandId));
             // case CommandType.ImpactAura:
@@ -188,8 +189,8 @@ public class Factory
                 return new TinyObjectCreateCommand(CustomDBInterface.GetTinyObjectCreateCommandDef(commandId));
             case CommandType.TinyObjectDestroy:
                 return new TinyObjectDestroyCommand(CustomDBInterface.GetTinyObjectDestroyCommandDef(commandId));
-            // case CommandType.TinyObjectUpdate:
-            //     return new TinyObjectUpdateCommand(CustomDBInterface.GetTinyObjectUpdateCommandDef(commandId));
+            case CommandType.TinyObjectUpdate:
+                return new TinyObjectUpdateCommand(CustomDBInterface.GetTinyObjectUpdateCommandDef(commandId));
             // case CommandType.TargetTinyObject:
             //     return new TargetTinyObjectCommand(CustomDBInterface.GetTargetTinyObjectCommandDef(commandId));
             // case CommandType.RequireGrappleAttached:
@@ -272,8 +273,8 @@ public class Factory
             //     return new NPCBehaviorChangeCommand(CustomDBInterface.GetNPCBehaviorChangeCommandDef(commandId));
             // case CommandType.RequireAimMode:
             //     return new RequireAimModeCommand(SDBInterface.GetRequireAimModeCommandDef(commandId));
-            // case CommandType.SlotAmmo:
-            //     return new SlotAmmoCommand(SDBInterface.GetSlotAmmoCommandDef(commandId));
+            case CommandType.SlotAmmo:
+                return new SlotAmmoCommand(SDBInterface.GetSlotAmmoCommandDef(commandId));
             // case CommandType.AddPhysics:
             //     return new AddPhysicsCommand(SDBInterface.GetAddPhysicsCommandDef(commandId));
             case CommandType.RequireReload:
@@ -332,8 +333,8 @@ public class Factory
             //     return new LoadRegisterFromBonusCommand(SDBInterface.GetLoadRegisterFromBonusCommandDef(commandId));
             // case CommandType.BonusGreaterThan:
             //     SDB has zero instances of this command
-            // case CommandType.TargetByNPC:
-            //     return new TargetByNPCCommand(CustomDBInterface.GetTargetByNPCCommandDef(commandId));
+            case CommandType.TargetByNPC:
+                return new TargetByNPCCommand(CustomDBInterface.GetTargetByNPCCommandDef(commandId));
             case CommandType.ImpactToggleEffect:
                 return new ImpactToggleEffectCommand(SDBInterface.GetImpactToggleEffectCommandDef(commandId));
             case CommandType.DeployableCalldown:
@@ -360,8 +361,8 @@ public class Factory
                 return new RequireBackstabCommand(SDBInterface.GetRequireBackstabCommandDef(commandId));
             case CommandType.CalldownVehicle:
                 return new CalldownVehicleCommand(CustomDBInterface.GetCalldownVehicleCommandDef(commandId));
-            // case CommandType.SetProjectileTarget:
-            //     return new SetProjectileTargetCommand(SDBInterface.GetSetProjectileTargetCommandDef(commandId));
+            case CommandType.SetProjectileTarget:
+                return new SetProjectileTargetCommand(SDBInterface.GetSetProjectileTargetCommandDef(commandId));
             // case CommandType.SetScopeBubble:
             //     return new SetScopeBubbleCommand(CustomDBInterface.GetSetScopeBubbleCommandDef(commandId));
             // case CommandType.MeldingBubble:
@@ -485,8 +486,8 @@ public class Factory
                 return new TargetByNPCTypeCommand(CustomDBInterface.GetTargetByNPCTypeCommandDef(commandId));
             case CommandType.LoadRegisterFromItemStat:
                 return new LoadRegisterFromItemStatCommand(SDBInterface.GetLoadRegisterFromItemStatCommandDef(commandId));
-            // case CommandType.HostilityHack:
-            //     return new HostilityHackCommand(CustomDBInterface.GetHostilityHackCommandDef(commandId));
+            case CommandType.HostilityHack:
+                return new HostilityHackCommand(CustomDBInterface.GetHostilityHackCommandDef(commandId));
             case CommandType.DetonateProjectiles:
                 return new DetonateProjectilesCommand(SDBInterface.GetDetonateProjectilesCommandDef(commandId));
             // case CommandType.RequireBulletHit:
@@ -497,8 +498,8 @@ public class Factory
                 return new TargetSwapCommand(SDBInterface.GetTargetSwapCommandDef(commandId));
             // case CommandType.ApplyPermanentEffect:
             //     return new ApplyPermanentEffectCommand(CustomDBInterface.GetApplyPermanentEffectCommandDef(commandId));
-            // case CommandType.ModifyHostility:
-            //     return new ModifyHostilityCommand(CustomDBInterface.GetModifyHostilityCommandDef(commandId));
+            case CommandType.ModifyHostility:
+                return new ModifyHostilityCommand(CustomDBInterface.GetModifyHostilityCommandDef(commandId));
             case CommandType.RegisterAbilityTrigger:
                 return new RegisterAbilityTriggerCommand(CustomDBInterface.GetRegisterAbilityTriggerCommandDef(commandId));
             case CommandType.SetWeaponDamageType:
@@ -689,8 +690,8 @@ public class Factory
                 return new TargetFilterBySinAcquiredCommand(SDBInterface.GetTargetFilterBySinAcquiredCommandDef(commandId));
             case CommandType.RequireMovementFlags:
                 return new RequireMovementFlagsCommand(SDBInterface.GetRequireMovementFlagsCommandDef(commandId));
-            // case CommandType.ItemAttributeModifier:
-            //     return new ItemAttributeModifierCommand(CustomDBInterface.GetItemAttributeModifierCommandDef(commandId));
+            case CommandType.ItemAttributeModifier:
+                return new ItemAttributeModifierCommand(CustomDBInterface.GetItemAttributeModifierCommandDef(commandId));
             // case CommandType.MovementTether:
             //     return new MovementTetherCommand(SDBInterface.GetMovementTetherCommandDef(commandId));
             // case CommandType.DamageItemSlot:

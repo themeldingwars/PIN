@@ -412,17 +412,21 @@ public class TagfileLoader
             }
 
             uint[] indices;
+            uint indexBytes;
             if (storage.Indices16.Length > 0)
             {
                 indices = storage.Indices16;
+                indexBytes = 2;
             }
             else if (storage.Indices32.Length > 0)
             {
                 indices = storage.Indices32;
+                indexBytes = 4;
             }
             else if (storage.Indices8.Length > 0)
             {
                 indices = storage.Indices8;
+                indexBytes = 1;
             }
             else
             {
@@ -430,7 +434,7 @@ public class TagfileLoader
                 continue;
             }
 
-            var stride = tripart.IndexStriding > 0 ? tripart.IndexStriding : 4;
+            var stride = tripart.IndexStriding >= indexBytes * 3 ? tripart.IndexStriding / indexBytes : 4;
             var numTriangles = indices.Length / stride;
             var triangles = new TriangleContent[numTriangles];
 
