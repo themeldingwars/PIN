@@ -46,9 +46,9 @@ public static class IniLoader
                 var value = line[(separatorIndex + 1)..].Trim();
 
                 // Remove surrounding quotes if present
-                if (value.StartsWith('\"') && value.EndsWith('\"') && value.Length >= 2)
+                if (value.StartsWith('\"') && value.IndexOf('\"', 1) is var closing and > 0)
                 {
-                    value = value[1..^1];
+                    value = value[1..closing];
                 }
 
                 if (!iniData.Sections.ContainsKey(currentSection))
