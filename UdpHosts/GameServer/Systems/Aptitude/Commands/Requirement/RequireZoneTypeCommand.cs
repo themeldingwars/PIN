@@ -1,5 +1,4 @@
 ﻿using GameServer.Data;
-using GameServer.Entities.Character;
 using GameServer.StaticDB.Records.aptfs;
 
 namespace GameServer.Systems.Aptitude.Commands.Requirement;
@@ -16,29 +15,18 @@ public class RequireZoneTypeCommand : Command, ICommand
 
     public override void Execute(Context context, ref CommandResult result)
     {
-        // todo aptitude: verify
-        bool cmdResult = false;
+        var zoneId = context.Shard.ZoneId;
 
-        var target = context.Self;
-        if (target is CharacterEntity character)
+        bool typeMatch = Zone.TypeOf(zoneId) switch
         {
-            var currentZoneId = character.Player.CurrentZone.ID;
+            ZoneType.OpenWorld or ZoneType.OpenWorldPvP => Params.OpenWorld == 1,
+            ZoneType.Adventure => Params.Adventure == 1,
+            ZoneType.Holmgang => Params.Holmgang == 1,
+            _ => Params.Other == 1,
+        };
 
-            cmdResult = (Params.SpecificZoneId != 0 && Params.SpecificZoneId == currentZoneId)
-                     || (Params.Holmgang == 1 && Zone.HolmgangZones.Contains(currentZoneId))
-                     || (Params.Adventure == 1 && Zone.AdventureZones.Contains(currentZoneId))
-                     || (Params.OpenWorld == 1 && Zone.OpenWorldZones.Contains(currentZoneId))
-                     || (Params.Other == 1 && Zone.OtherZones.Contains(currentZoneId));
-        }
-        else
-        {
-            Logger.Warning("{Command} {CommandId} fails because target is not a Character. If this is happening, we should investigate why.", nameof(RequireZoneTypeCommand), Params.Id);
-        }
-
-        if (Params.Negate == 1)
-        {
-            cmdResult = !cmdResult;
-        }
+        bool zoneMatch = Params.SpecificZoneId == 0 || Params.SpecificZoneId == zoneId;
+        bool cmdResult = (zoneMatch && typeMatch) != (Params.Negate == 1);
 
         if (cmdResult)
         {
