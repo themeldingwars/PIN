@@ -15,16 +15,12 @@ public class TargetByNPCCommand : Command, ICommand
 
     public override void Execute(Context context, ref CommandResult result)
     {
-        if (Params?.Npc is not { } npc)
-        {
-            return;
-        }
-
+        var negate = Params?.Negate == 1;
         var previousTargets = context.Targets;
         var newTargets = new AptitudeTargets();
         foreach (IAptitudeTarget target in previousTargets)
         {
-            if (target is CharacterEntity { IsNpc: true } == npc)
+            if (target is CharacterEntity { IsNpc: true } != negate)
             {
                 newTargets.Push(target);
             }

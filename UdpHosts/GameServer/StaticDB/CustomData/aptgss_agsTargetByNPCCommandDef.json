@@ -1,1548 +1,1800 @@
 [
   {
     "id": 67295,
-    "comment": ""
+    "comment": "Power-up: not NPCs",
+    "negate": 1
   },
   {
     "id": 67305,
-    "comment": ""
+    "comment": "Power-up: not NPCs",
+    "negate": 1
   },
   {
     "id": 67314,
-    "comment": ""
+    "comment": "Power-up: not NPCs",
+    "negate": 1
   },
   {
     "id": 67323,
-    "comment": ""
+    "comment": "Power-up: not NPCs",
+    "negate": 1
   },
   {
     "id": 67332,
-    "comment": ""
+    "comment": "Power-up: not NPCs",
+    "negate": 1
   },
   {
     "id": 68267,
-    "comment": ""
+    "comment": "Flag and PowerCell pickup: not NPCs",
+    "negate": 1
   },
   {
     "id": 68746,
-    "comment": ""
+    "comment": "Flag and PowerCell pickup: not NPCs",
+    "negate": 1
   },
   {
     "id": 68896,
-    "comment": ""
+    "comment": "Flag and PowerCell pickup: not NPCs",
+    "negate": 1
   },
   {
     "id": 69083,
-    "comment": ""
+    "comment": "Flag and PowerCell pickup: not NPCs",
+    "negate": 1
   },
   {
     "id": 70034,
-    "comment": ""
+    "comment": "Flag and PowerCell pickup: not NPCs",
+    "negate": 1
   },
   {
     "id": 70175,
-    "comment": ""
+    "comment": "uncertain: PowerCell slowdown",
+    "negate": 1
   },
   {
     "id": 77766,
-    "comment": ""
+    "comment": "uncertain: emote spread"
   },
   {
     "id": 79353,
-    "comment": ""
+    "comment": "Power-up: not NPCs",
+    "negate": 1
   },
   {
     "id": 79623,
-    "comment": ""
+    "comment": "Power-up: not NPCs",
+    "negate": 1
   },
   {
     "id": 84943,
-    "comment": ""
+    "comment": "uncertain: shaped charge mine"
   },
   {
     "id": 84950,
-    "comment": ""
+    "comment": "uncertain: shaped charge mine"
   },
   {
     "id": 91427,
-    "comment": ""
+    "comment": "Power-up: not NPCs",
+    "negate": 1
   },
   {
     "id": 92073,
-    "comment": ""
+    "comment": "Power-up: not NPCs",
+    "negate": 1
   },
   {
     "id": 92502,
-    "comment": ""
+    "comment": "Flag and PowerCell pickup: not NPCs",
+    "negate": 1
   },
   {
     "id": 123312,
-    "comment": ""
+    "comment": "uncertain: egg sac explosion"
   },
   {
     "id": 123418,
-    "comment": ""
+    "comment": "Power-up: not NPCs",
+    "negate": 1
   },
   {
     "id": 128765,
-    "comment": ""
+    "comment": "Power-up: not NPCs",
+    "negate": 1
   },
   {
     "id": 137659,
-    "comment": ""
+    "comment": "uncertain: no owner found"
   },
   {
     "id": 142436,
-    "comment": ""
+    "comment": "Power-up: not NPCs",
+    "negate": 1
   },
   {
     "id": 173128,
-    "comment": ""
+    "comment": "Escort bot stops for hostile NPCs: NPCs only"
   },
   {
     "id": 175157,
-    "comment": ""
+    "comment": "Escort bot stops for hostile NPCs: NPCs only"
   },
   {
     "id": 175851,
-    "comment": ""
+    "comment": "Flag and PowerCell pickup: not NPCs",
+    "negate": 1
   },
   {
     "id": 175859,
-    "comment": ""
+    "comment": "Flag and PowerCell pickup: not NPCs",
+    "negate": 1
   },
   {
     "id": 179313,
-    "comment": ""
+    "comment": "Power-up: not NPCs",
+    "negate": 1
   },
   {
     "id": 179368,
-    "comment": ""
+    "comment": "Power-up: not NPCs",
+    "negate": 1
   },
   {
     "id": 179505,
-    "comment": ""
+    "comment": "Power-up: not NPCs",
+    "negate": 1
   },
   {
     "id": 180845,
-    "comment": ""
+    "comment": "Launch pad: not NPCs",
+    "negate": 1
   },
   {
     "id": 204051,
-    "comment": ""
+    "comment": "uncertain: defibrillator target check"
   },
   {
     "id": 204577,
-    "comment": ""
+    "comment": "Spawned NPC: NPCs only"
   },
   {
     "id": 204585,
-    "comment": ""
+    "comment": "Spawned NPC: NPCs only"
   },
   {
     "id": 204593,
-    "comment": ""
+    "comment": "Spawned NPC: NPCs only"
   },
   {
     "id": 208608,
-    "comment": ""
+    "comment": "Sniper hit feedback: not NPCs",
+    "negate": 1
   },
   {
     "id": 210674,
-    "comment": ""
+    "comment": "Power-up: not NPCs",
+    "negate": 1
   },
   {
     "id": 210893,
-    "comment": ""
+    "comment": "Power-up: not NPCs",
+    "negate": 1
   },
   {
     "id": 212054,
-    "comment": ""
+    "comment": "Power-up: not NPCs",
+    "negate": 1
   },
   {
     "id": 222369,
-    "comment": ""
+    "comment": "uncertain: stun after the energy drain"
   },
   {
     "id": 230303,
-    "comment": ""
+    "comment": "uncertain: healing wave damage"
   },
   {
     "id": 233972,
-    "comment": ""
+    "comment": "uncertain: defibrillator target check"
   },
   {
     "id": 239960,
-    "comment": ""
+    "comment": "Power-up: not NPCs",
+    "negate": 1
   },
   {
     "id": 267540,
-    "comment": ""
+    "comment": "Exploding Rounds (PvE): NPCs only"
   },
   {
     "id": 271999,
-    "comment": ""
+    "comment": "Resophone player listener: not NPCs",
+    "negate": 1
   },
   {
     "id": 274706,
-    "comment": ""
+    "comment": "Exploding Rounds (PvE): NPCs only"
   },
   {
     "id": 284548,
-    "comment": ""
+    "comment": "Sniper hit feedback: not NPCs",
+    "negate": 1
   },
   {
     "id": 289584,
-    "comment": ""
+    "comment": "Taunt: NPCs only"
   },
   {
     "id": 289590,
-    "comment": ""
+    "comment": "Taunt: NPCs only"
   },
   {
     "id": 307488,
-    "comment": ""
+    "comment": "uncertain: String of Monsters feedback"
   },
   {
     "id": 317495,
-    "comment": ""
+    "comment": "uncertain: EMP damage after the energy drain"
   },
   {
     "id": 321584,
-    "comment": ""
+    "comment": "Lair spawn trigger: not NPCs",
+    "negate": 1
   },
   {
     "id": 328651,
-    "comment": ""
+    "comment": "Lair spawn trigger: not NPCs",
+    "negate": 1
   },
   {
     "id": 339285,
-    "comment": ""
+    "comment": "Supply pack: not NPCs",
+    "negate": 1
   },
   {
     "id": 339291,
-    "comment": ""
+    "comment": "Supply pack: not NPCs",
+    "negate": 1
   },
   {
     "id": 339296,
-    "comment": ""
+    "comment": "Supply pack: not NPCs",
+    "negate": 1
   },
   {
     "id": 339301,
-    "comment": ""
+    "comment": "Supply pack: not NPCs",
+    "negate": 1
   },
   {
     "id": 340005,
-    "comment": ""
+    "comment": "Taunt: NPCs only"
   },
   {
     "id": 340042,
-    "comment": ""
+    "comment": "Power-up: not NPCs",
+    "negate": 1
   },
   {
     "id": 340748,
-    "comment": ""
+    "comment": "Lair spawn trigger: not NPCs",
+    "negate": 1
   },
   {
     "id": 340752,
-    "comment": ""
+    "comment": "Lair spawn trigger: not NPCs",
+    "negate": 1
   },
   {
     "id": 341666,
-    "comment": ""
+    "comment": "Supply pack: not NPCs",
+    "negate": 1
   },
   {
     "id": 342074,
-    "comment": ""
+    "comment": "Launch pad: not NPCs",
+    "negate": 1
   },
   {
     "id": 342083,
-    "comment": ""
+    "comment": "Launch pad: not NPCs",
+    "negate": 1
   },
   {
     "id": 343344,
-    "comment": ""
+    "comment": "Lair spawn trigger: not NPCs",
+    "negate": 1
   },
   {
     "id": 346052,
-    "comment": ""
+    "comment": "Lair spawn trigger: not NPCs",
+    "negate": 1
   },
   {
     "id": 346821,
-    "comment": ""
+    "comment": "uncertain: no owner found"
   },
   {
     "id": 351505,
-    "comment": ""
+    "comment": "uncertain: H-bomb second damage"
   },
   {
     "id": 352536,
-    "comment": ""
+    "comment": "Sniper hit feedback: not NPCs",
+    "negate": 1
   },
   {
     "id": 353337,
-    "comment": ""
+    "comment": "Lair spawn trigger: not NPCs",
+    "negate": 1
   },
   {
     "id": 353436,
-    "comment": ""
+    "comment": "uncertain: H-bomb second damage"
   },
   {
     "id": 353730,
-    "comment": ""
+    "comment": "SIN Beacon NPC weakness: NPCs only"
   },
   {
     "id": 356587,
-    "comment": ""
+    "comment": "Sniper hit feedback: not NPCs",
+    "negate": 1
   },
   {
     "id": 356779,
-    "comment": ""
+    "comment": "Sniper hit feedback: not NPCs",
+    "negate": 1
   },
   {
     "id": 356885,
-    "comment": ""
+    "comment": "uncertain: healing wave damage"
   },
   {
     "id": 379839,
-    "comment": ""
+    "comment": "Taunt: NPCs only"
   },
   {
     "id": 400160,
-    "comment": ""
+    "comment": "Town deployable: not NPCs",
+    "negate": 1
   },
   {
     "id": 400285,
-    "comment": ""
+    "comment": "Town deployable: not NPCs",
+    "negate": 1
   },
   {
     "id": 400315,
-    "comment": ""
+    "comment": "Taunt: NPCs only"
   },
   {
     "id": 403216,
-    "comment": ""
+    "comment": "Station buff: not NPCs",
+    "negate": 1
   },
   {
     "id": 403511,
-    "comment": ""
+    "comment": "Station buff: not NPCs",
+    "negate": 1
   },
   {
     "id": 405639,
-    "comment": ""
+    "comment": "Lair spawn trigger: not NPCs",
+    "negate": 1
   },
   {
     "id": 406132,
-    "comment": ""
+    "comment": "Event proximity: not NPCs",
+    "negate": 1
   },
   {
     "id": 430243,
-    "comment": ""
+    "comment": "uncertain: stasis second effect"
   },
   {
     "id": 434995,
-    "comment": ""
+    "comment": "Launch pad: not NPCs",
+    "negate": 1
   },
   {
     "id": 435064,
-    "comment": ""
+    "comment": "Launch pad: not NPCs",
+    "negate": 1
   },
   {
     "id": 435082,
-    "comment": ""
+    "comment": "Launch pad: not NPCs",
+    "negate": 1
   },
   {
     "id": 436238,
-    "comment": ""
+    "comment": "Lair spawn trigger: not NPCs",
+    "negate": 1
   },
   {
     "id": 461267,
-    "comment": ""
+    "comment": "Lair spawn trigger: not NPCs",
+    "negate": 1
   },
   {
     "id": 468721,
-    "comment": ""
+    "comment": "Supply pack: not NPCs",
+    "negate": 1
   },
   {
     "id": 468799,
-    "comment": ""
+    "comment": "Supply pack: not NPCs",
+    "negate": 1
   },
   {
     "id": 479675,
-    "comment": ""
+    "comment": "Taunt: NPCs only"
   },
   {
     "id": 482409,
-    "comment": ""
+    "comment": "Supply pack: not NPCs",
+    "negate": 1
   },
   {
     "id": 482470,
-    "comment": ""
+    "comment": "Supply pack: not NPCs",
+    "negate": 1
   },
   {
     "id": 513114,
-    "comment": ""
+    "comment": "Taunt: NPCs only"
   },
   {
     "id": 513990,
-    "comment": ""
+    "comment": "Supply pack: not NPCs",
+    "negate": 1
   },
   {
     "id": 517205,
-    "comment": ""
+    "comment": "Taunt: NPCs only"
   },
   {
     "id": 521248,
-    "comment": ""
+    "comment": "Lair spawn trigger: not NPCs",
+    "negate": 1
   },
   {
     "id": 522269,
-    "comment": ""
+    "comment": "uncertain: effect spreading to nearby allies"
   },
   {
     "id": 543423,
-    "comment": ""
+    "comment": "Gift or consumable: not NPCs",
+    "negate": 1
   },
   {
     "id": 545494,
-    "comment": ""
+    "comment": "Launch pad: not NPCs",
+    "negate": 1
   },
   {
     "id": 553246,
-    "comment": ""
+    "comment": "Launch pad: not NPCs",
+    "negate": 1
   },
   {
     "id": 570613,
-    "comment": ""
+    "comment": "Sniper hit feedback: not NPCs",
+    "negate": 1
   },
   {
     "id": 572729,
-    "comment": ""
+    "comment": "Power-up: not NPCs",
+    "negate": 1
   },
   {
     "id": 572823,
-    "comment": ""
+    "comment": "Power-up: not NPCs",
+    "negate": 1
   },
   {
     "id": 572934,
-    "comment": ""
+    "comment": "Power-up: not NPCs",
+    "negate": 1
   },
   {
     "id": 572976,
-    "comment": ""
+    "comment": "Power-up: not NPCs",
+    "negate": 1
   },
   {
     "id": 572982,
-    "comment": ""
+    "comment": "Power-up: not NPCs",
+    "negate": 1
   },
   {
     "id": 573162,
-    "comment": ""
+    "comment": "Power-up: not NPCs",
+    "negate": 1
   },
   {
     "id": 573240,
-    "comment": ""
+    "comment": "Power-up: not NPCs",
+    "negate": 1
   },
   {
     "id": 573246,
-    "comment": ""
+    "comment": "Power-up: not NPCs",
+    "negate": 1
   },
   {
     "id": 573538,
-    "comment": ""
+    "comment": "Power-up: not NPCs",
+    "negate": 1
   },
   {
     "id": 577259,
-    "comment": ""
+    "comment": "uncertain: second explosion damage"
   },
   {
     "id": 577289,
-    "comment": ""
+    "comment": "uncertain: second explosion damage"
   },
   {
     "id": 577298,
-    "comment": ""
+    "comment": "uncertain: second explosion damage"
   },
   {
     "id": 578335,
-    "comment": ""
+    "comment": "uncertain: second explosion damage"
   },
   {
     "id": 601469,
-    "comment": ""
+    "comment": "Gift or consumable: not NPCs",
+    "negate": 1
   },
   {
     "id": 601490,
-    "comment": ""
+    "comment": "Gift or consumable: not NPCs",
+    "negate": 1
   },
   {
     "id": 614330,
-    "comment": ""
+    "comment": "uncertain: nearby friendly check",
+    "negate": 1
   },
   {
     "id": 625711,
-    "comment": ""
+    "comment": "uncertain: Sonic Detonator push"
   },
   {
     "id": 626557,
-    "comment": ""
+    "comment": "uncertain: second explosion damage"
   },
   {
     "id": 626708,
-    "comment": ""
+    "comment": "Mission 7 throw: not NPCs",
+    "negate": 1
   },
   {
     "id": 631488,
-    "comment": ""
+    "comment": "uncertain: defibrillator target check"
   },
   {
     "id": 638987,
-    "comment": ""
+    "comment": "uncertain: EMP damage after the energy drain"
   },
   {
     "id": 643978,
-    "comment": ""
+    "comment": "Crystite meteorite loot for the initiator: not NPCs",
+    "negate": 1
   },
   {
     "id": 685324,
-    "comment": ""
+    "comment": "Event proximity: not NPCs",
+    "negate": 1
   },
   {
     "id": 685442,
-    "comment": ""
+    "comment": "Event proximity: not NPCs",
+    "negate": 1
   },
   {
     "id": 699515,
-    "comment": ""
+    "comment": "uncertain: emote spread"
   },
   {
     "id": 699845,
-    "comment": ""
+    "comment": "Event proximity: not NPCs",
+    "negate": 1
   },
   {
     "id": 713880,
-    "comment": ""
+    "comment": "uncertain: detonate explosives"
   },
   {
     "id": 723814,
-    "comment": ""
+    "comment": "Chosen Guardian fireball targets (effect 5190): not NPCs",
+    "negate": 1
   },
   {
     "id": 777642,
-    "comment": ""
+    "comment": "uncertain: cone damage and push"
   },
   {
     "id": 783505,
-    "comment": ""
+    "comment": "uncertain: projectile at hostiles"
   },
   {
     "id": 783620,
-    "comment": ""
+    "comment": "uncertain: Magneto Mine shock"
   },
   {
     "id": 786900,
-    "comment": ""
+    "comment": "Launch pad: not NPCs",
+    "negate": 1
   },
   {
     "id": 797962,
-    "comment": ""
+    "comment": "Bandit supplies, applies an NPC behavior change: NPCs only"
   },
   {
     "id": 797970,
-    "comment": ""
+    "comment": "Treasure chest NPC branch, applies an NPC behavior change: NPCs only"
   },
   {
     "id": 797975,
-    "comment": ""
+    "comment": "Treasure chest opening: not NPCs",
+    "negate": 1
   },
   {
     "id": 798214,
-    "comment": ""
+    "comment": "uncertain: second explosion damage"
   },
   {
     "id": 798915,
-    "comment": ""
+    "comment": "uncertain: friendly damage"
   },
   {
     "id": 806805,
-    "comment": ""
+    "comment": "Snare Point hazard: not NPCs",
+    "negate": 1
   },
   {
     "id": 807705,
-    "comment": ""
+    "comment": "Sniper hit feedback: not NPCs",
+    "negate": 1
   },
   {
     "id": 807776,
-    "comment": ""
+    "comment": "Sniper hit feedback: not NPCs",
+    "negate": 1
   },
   {
     "id": 809640,
-    "comment": ""
+    "comment": "Mutant Aranha Nest hazard: not NPCs",
+    "negate": 1
   },
   {
     "id": 809659,
-    "comment": ""
+    "comment": "Hybrid Surface Deposit hazard: not NPCs",
+    "negate": 1
   },
   {
     "id": 810559,
-    "comment": ""
+    "comment": "uncertain: Stopping Power knockback effect"
   },
   {
     "id": 817637,
-    "comment": ""
+    "comment": "Power-up: not NPCs",
+    "negate": 1
   },
   {
     "id": 829215,
-    "comment": ""
+    "comment": "uncertain: Arcfold Transponder hazard",
+    "negate": 1
   },
   {
     "id": 829328,
-    "comment": ""
+    "comment": "uncertain: Arcfold Transponder hazard",
+    "negate": 1
   },
   {
     "id": 829563,
-    "comment": ""
+    "comment": "uncertain: Arcfold Transponder hazard",
+    "negate": 1
   },
   {
     "id": 829575,
-    "comment": ""
+    "comment": "uncertain: Arcfold Transponder hazard",
+    "negate": 1
   },
   {
     "id": 829641,
-    "comment": ""
+    "comment": "uncertain: Arcfold Transponder hazard",
+    "negate": 1
   },
   {
     "id": 831764,
-    "comment": ""
+    "comment": "Sniper hit feedback: not NPCs",
+    "negate": 1
   },
   {
     "id": 833069,
-    "comment": ""
+    "comment": "Impulse and snare on the holder of effect 6617: not NPCs",
+    "negate": 1
   },
   {
     "id": 838057,
-    "comment": ""
+    "comment": "uncertain: buff for nearby friendlies",
+    "negate": 1
   },
   {
     "id": 838069,
-    "comment": ""
+    "comment": "uncertain: buff for nearby friendlies",
+    "negate": 1
   },
   {
     "id": 838103,
-    "comment": ""
+    "comment": "uncertain: buff for nearby friendlies",
+    "negate": 1
   },
   {
     "id": 838119,
-    "comment": ""
+    "comment": "uncertain: buff for nearby friendlies",
+    "negate": 1
   },
   {
     "id": 865810,
-    "comment": ""
+    "comment": "Lair spawn trigger: not NPCs",
+    "negate": 1
   },
   {
     "id": 885155,
-    "comment": ""
+    "comment": "Sniper hit feedback: not NPCs",
+    "negate": 1
   },
   {
     "id": 885163,
-    "comment": ""
+    "comment": "Sniper hit feedback: not NPCs",
+    "negate": 1
   },
   {
     "id": 886292,
-    "comment": "SIN Scrambler 3714 apply: NPCs only",
-    "npc": true
+    "comment": "SIN Scrambler 3714 apply: NPCs only"
   },
   {
     "id": 886306,
-    "comment": "SIN Scrambler 3714 update: NPCs only",
-    "npc": true
+    "comment": "SIN Scrambler 3714 update: NPCs only"
   },
   {
     "id": 900045,
-    "comment": ""
+    "comment": "Power-up: not NPCs",
+    "negate": 1
   },
   {
     "id": 903800,
-    "comment": ""
+    "comment": "Sniper hit feedback: not NPCs",
+    "negate": 1
   },
   {
     "id": 913981,
-    "comment": ""
+    "comment": "Taunt: NPCs only"
   },
   {
     "id": 916920,
-    "comment": ""
+    "comment": "uncertain: purpose unknown"
   },
   {
     "id": 918870,
-    "comment": ""
+    "comment": "Gift or consumable: not NPCs",
+    "negate": 1
   },
   {
     "id": 930998,
-    "comment": ""
+    "comment": "uncertain: purpose unknown"
   },
   {
     "id": 934082,
-    "comment": ""
+    "comment": "Gift or consumable: not NPCs",
+    "negate": 1
   },
   {
     "id": 939400,
-    "comment": ""
+    "comment": "Scorcher Nest check, targets unused: not NPCs",
+    "negate": 1
   },
   {
     "id": 949095,
-    "comment": ""
+    "comment": "Event proximity: not NPCs",
+    "negate": 1
   },
   {
     "id": 958465,
-    "comment": ""
+    "comment": "uncertain: carryable explosion"
   },
   {
     "id": 963964,
-    "comment": ""
+    "comment": "Gift or consumable: not NPCs",
+    "negate": 1
   },
   {
     "id": 975346,
-    "comment": ""
+    "comment": "uncertain: Sleepy Grenades"
   },
   {
     "id": 975495,
-    "comment": ""
+    "comment": "uncertain: Sleepy Grenades"
   },
   {
     "id": 976403,
-    "comment": ""
+    "comment": "Gift or consumable: not NPCs",
+    "negate": 1
   },
   {
     "id": 978863,
-    "comment": ""
+    "comment": "Launch pad: not NPCs",
+    "negate": 1
   },
   {
     "id": 982769,
-    "comment": ""
+    "comment": "Gift or consumable: not NPCs",
+    "negate": 1
   },
   {
     "id": 982785,
-    "comment": ""
+    "comment": "Gift or consumable: not NPCs",
+    "negate": 1
   },
   {
     "id": 982810,
-    "comment": ""
+    "comment": "Gift or consumable: not NPCs",
+    "negate": 1
   },
   {
     "id": 982826,
-    "comment": ""
+    "comment": "Gift or consumable: not NPCs",
+    "negate": 1
   },
   {
     "id": 983033,
-    "comment": ""
+    "comment": "Gift or consumable: not NPCs",
+    "negate": 1
   },
   {
     "id": 983049,
-    "comment": ""
+    "comment": "Gift or consumable: not NPCs",
+    "negate": 1
   },
   {
     "id": 983089,
-    "comment": ""
+    "comment": "Gift or consumable: not NPCs",
+    "negate": 1
   },
   {
     "id": 983105,
-    "comment": ""
+    "comment": "Gift or consumable: not NPCs",
+    "negate": 1
   },
   {
     "id": 983121,
-    "comment": ""
+    "comment": "Gift or consumable: not NPCs",
+    "negate": 1
   },
   {
     "id": 983137,
-    "comment": ""
+    "comment": "Gift or consumable: not NPCs",
+    "negate": 1
   },
   {
     "id": 985639,
-    "comment": ""
+    "comment": "Gift or consumable: not NPCs",
+    "negate": 1
   },
   {
     "id": 985648,
-    "comment": ""
+    "comment": "Gift or consumable: not NPCs",
+    "negate": 1
   },
   {
     "id": 998831,
-    "comment": ""
+    "comment": "uncertain: 80% health damage, pairs with 998836"
   },
   {
     "id": 998836,
-    "comment": ""
+    "comment": "uncertain: 20% health damage, pairs with 998831",
+    "negate": 1
   },
   {
     "id": 1001636,
-    "comment": ""
+    "comment": "Launch pad: not NPCs",
+    "negate": 1
   },
   {
     "id": 1001645,
-    "comment": ""
+    "comment": "Launch pad: not NPCs",
+    "negate": 1
   },
   {
     "id": 1001658,
-    "comment": ""
+    "comment": "Launch pad: not NPCs",
+    "negate": 1
   },
   {
     "id": 1001670,
-    "comment": ""
+    "comment": "Launch pad: not NPCs",
+    "negate": 1
   },
   {
     "id": 1013026,
-    "comment": ""
+    "comment": "Launch pad: not NPCs",
+    "negate": 1
   },
   {
     "id": 1014556,
-    "comment": ""
+    "comment": "XP boost item used on a friendly: not NPCs",
+    "negate": 1
   },
   {
     "id": 1015178,
-    "comment": ""
+    "comment": "Launch pad: not NPCs",
+    "negate": 1
   },
   {
     "id": 1026774,
-    "comment": ""
+    "comment": "Launch pad: not NPCs",
+    "negate": 1
   },
   {
     "id": 1026778,
-    "comment": ""
+    "comment": "Launch pad: not NPCs",
+    "negate": 1
   },
   {
     "id": 1028120,
-    "comment": ""
+    "comment": "NPC artillery impact: not NPCs",
+    "negate": 1
   },
   {
     "id": 1028371,
-    "comment": ""
+    "comment": "Launch pad: not NPCs",
+    "negate": 1
   },
   {
     "id": 1028400,
-    "comment": ""
+    "comment": "Launch pad: not NPCs",
+    "negate": 1
   },
   {
     "id": 1028408,
-    "comment": ""
+    "comment": "Launch pad: not NPCs",
+    "negate": 1
   },
   {
     "id": 1028416,
-    "comment": ""
+    "comment": "Launch pad: not NPCs",
+    "negate": 1
   },
   {
     "id": 1028467,
-    "comment": ""
+    "comment": "Launch pad: not NPCs",
+    "negate": 1
   },
   {
     "id": 1028493,
-    "comment": ""
+    "comment": "Launch pad: not NPCs",
+    "negate": 1
   },
   {
     "id": 1028512,
-    "comment": ""
+    "comment": "Launch pad: not NPCs",
+    "negate": 1
   },
   {
     "id": 1028526,
-    "comment": ""
+    "comment": "Launch pad: not NPCs",
+    "negate": 1
   },
   {
     "id": 1028541,
-    "comment": ""
+    "comment": "Launch pad: not NPCs",
+    "negate": 1
   },
   {
     "id": 1029172,
-    "comment": ""
+    "comment": "uncertain: purpose unknown"
   },
   {
     "id": 1035762,
-    "comment": ""
+    "comment": "uncertain: execute on targets marked with effect 10855"
   },
   {
     "id": 1042981,
-    "comment": ""
+    "comment": "uncertain: second explosion damage"
   },
   {
     "id": 1042999,
-    "comment": ""
+    "comment": "uncertain: second explosion damage"
   },
   {
     "id": 1052133,
-    "comment": ""
+    "comment": "uncertain: damage and push"
   },
   {
     "id": 1052443,
-    "comment": ""
+    "comment": "uncertain: damage and push"
   },
   {
     "id": 1052490,
-    "comment": ""
+    "comment": "uncertain: damage and push"
   },
   {
     "id": 1052858,
-    "comment": ""
+    "comment": "uncertain: damage and push"
   },
   {
     "id": 1053807,
-    "comment": ""
+    "comment": "uncertain: damage and push"
   },
   {
     "id": 1054472,
-    "comment": ""
+    "comment": "uncertain: damage and push"
   },
   {
     "id": 1061099,
-    "comment": ""
+    "comment": "Taunt: NPCs only"
   },
   {
     "id": 1061106,
-    "comment": ""
+    "comment": "Taunt: NPCs only"
   },
   {
     "id": 1061148,
-    "comment": ""
+    "comment": "Taunt: NPCs only"
   },
   {
     "id": 1061154,
-    "comment": ""
+    "comment": "Taunt: NPCs only"
   },
   {
     "id": 1061215,
-    "comment": ""
+    "comment": "Taunt: NPCs only"
   },
   {
     "id": 1063134,
-    "comment": ""
+    "comment": "Orbital debris impact: not NPCs",
+    "negate": 1
   },
   {
     "id": 1067311,
-    "comment": ""
+    "comment": "Crowd control immunity timer: not NPCs",
+    "negate": 1
   },
   {
     "id": 1068595,
-    "comment": ""
+    "comment": "uncertain: Chrysalis owner"
   },
   {
     "id": 1070950,
-    "comment": ""
+    "comment": "uncertain: healing wave damage"
   },
   {
     "id": 1071389,
-    "comment": ""
+    "comment": "Taunt: NPCs only"
   },
   {
     "id": 1071840,
-    "comment": ""
+    "comment": "Orbital debris impact: not NPCs",
+    "negate": 1
   },
   {
     "id": 1073209,
-    "comment": ""
+    "comment": "Orbital debris impact: not NPCs",
+    "negate": 1
   },
   {
     "id": 1073226,
-    "comment": ""
+    "comment": "Orbital debris impact: not NPCs",
+    "negate": 1
   },
   {
     "id": 1076021,
-    "comment": ""
+    "comment": "Launch pad: not NPCs",
+    "negate": 1
   },
   {
     "id": 1076067,
-    "comment": ""
+    "comment": "Launch pad: not NPCs",
+    "negate": 1
   },
   {
     "id": 1082402,
-    "comment": ""
+    "comment": "Crowd control immunity timer: not NPCs",
+    "negate": 1
   },
   {
     "id": 1092337,
-    "comment": ""
+    "comment": "uncertain: carryable explosion"
   },
   {
     "id": 1097894,
-    "comment": ""
+    "comment": "Lair spawn trigger: not NPCs",
+    "negate": 1
   },
   {
     "id": 1099107,
-    "comment": ""
+    "comment": "Proximity mine impulse: not NPCs",
+    "negate": 1
   },
   {
     "id": 1102012,
-    "comment": ""
+    "comment": "Launch pad: not NPCs",
+    "negate": 1
   },
   {
     "id": 1104984,
-    "comment": ""
+    "comment": "Gift or consumable: not NPCs",
+    "negate": 1
   },
   {
     "id": 1107952,
-    "comment": ""
+    "comment": "Orbital debris impact: not NPCs",
+    "negate": 1
   },
   {
     "id": 1108802,
-    "comment": ""
+    "comment": "Gift or consumable: not NPCs",
+    "negate": 1
   },
   {
     "id": 1109488,
-    "comment": ""
+    "comment": "Gift or consumable: not NPCs",
+    "negate": 1
   },
   {
     "id": 1109655,
-    "comment": ""
+    "comment": "Charge attack hit check: not NPCs",
+    "negate": 1
   },
   {
     "id": 1110541,
-    "comment": ""
+    "comment": "Snowball fight: not NPCs",
+    "negate": 1
   },
   {
     "id": 1113197,
-    "comment": ""
+    "comment": "uncertain: Arcfold Transponder hazard",
+    "negate": 1
   },
   {
     "id": 1113208,
-    "comment": ""
+    "comment": "uncertain: Arcfold Transponder hazard",
+    "negate": 1
   },
   {
     "id": 1113270,
-    "comment": ""
+    "comment": "Gift or consumable: not NPCs",
+    "negate": 1
   },
   {
     "id": 1114219,
-    "comment": ""
+    "comment": "uncertain: knockdown"
   },
   {
     "id": 1118480,
-    "comment": ""
+    "comment": "uncertain: Sonic Detonator push"
   },
   {
     "id": 1125994,
-    "comment": ""
+    "comment": "uncertain: purpose unknown"
   },
   {
     "id": 1126003,
-    "comment": ""
+    "comment": "uncertain: purpose unknown"
   },
   {
     "id": 1129415,
-    "comment": ""
+    "comment": "Charge attack hit check: not NPCs",
+    "negate": 1
   },
   {
     "id": 1129423,
-    "comment": ""
+    "comment": "Charge attack hit check: not NPCs",
+    "negate": 1
   },
   {
     "id": 1129440,
-    "comment": ""
+    "comment": "Charge attack hit check: not NPCs",
+    "negate": 1
   },
   {
     "id": 1129448,
-    "comment": ""
+    "comment": "Charge attack hit check: not NPCs",
+    "negate": 1
   },
   {
     "id": 1131537,
-    "comment": ""
+    "comment": "Charge attack hit check: not NPCs",
+    "negate": 1
   },
   {
     "id": 1131545,
-    "comment": ""
+    "comment": "Charge attack hit check: not NPCs",
+    "negate": 1
   },
   {
     "id": 1131671,
-    "comment": ""
+    "comment": "Charge attack hit check: not NPCs",
+    "negate": 1
   },
   {
     "id": 1131679,
-    "comment": ""
+    "comment": "Charge attack hit check: not NPCs",
+    "negate": 1
   },
   {
     "id": 1134406,
-    "comment": ""
+    "comment": "Charge attack hit check: not NPCs",
+    "negate": 1
   },
   {
     "id": 1134414,
-    "comment": ""
+    "comment": "Charge attack hit check: not NPCs",
+    "negate": 1
   },
   {
     "id": 1137318,
-    "comment": ""
+    "comment": "Charge attack hit check: not NPCs",
+    "negate": 1
   },
   {
     "id": 1137330,
-    "comment": ""
+    "comment": "Charge attack hit check: not NPCs",
+    "negate": 1
   },
   {
     "id": 1137337,
-    "comment": ""
+    "comment": "Charge attack hit check: not NPCs",
+    "negate": 1
   },
   {
     "id": 1144610,
-    "comment": ""
+    "comment": "Power Field targets: not NPCs",
+    "negate": 1
   },
   {
     "id": 1144933,
-    "comment": ""
+    "comment": "uncertain: purpose unknown"
   },
   {
     "id": 1146711,
-    "comment": ""
+    "comment": "Charge attack hit check: not NPCs",
+    "negate": 1
   },
   {
     "id": 1146717,
-    "comment": ""
+    "comment": "Charge attack hit check: not NPCs",
+    "negate": 1
   },
   {
     "id": 1154446,
-    "comment": ""
+    "comment": "Charge attack hit check: not NPCs",
+    "negate": 1
   },
   {
     "id": 1154452,
-    "comment": ""
+    "comment": "Charge attack hit check: not NPCs",
+    "negate": 1
   },
   {
     "id": 1154911,
-    "comment": ""
+    "comment": "Launch pad: not NPCs",
+    "negate": 1
   },
   {
     "id": 1162674,
-    "comment": ""
+    "comment": "Charge attack hit check: not NPCs",
+    "negate": 1
   },
   {
     "id": 1162682,
-    "comment": ""
+    "comment": "Charge attack hit check: not NPCs",
+    "negate": 1
   },
   {
     "id": 1163610,
-    "comment": ""
+    "comment": "Upward impulse (effect 11924): not NPCs",
+    "negate": 1
   },
   {
     "id": 1170801,
-    "comment": ""
+    "comment": "Charge attack hit check: not NPCs",
+    "negate": 1
   },
   {
     "id": 1170807,
-    "comment": ""
+    "comment": "Charge attack hit check: not NPCs",
+    "negate": 1
   },
   {
     "id": 1172426,
-    "comment": ""
+    "comment": "Sniper hit feedback: not NPCs",
+    "negate": 1
   },
   {
     "id": 1176852,
-    "comment": ""
+    "comment": "Launch pad: not NPCs",
+    "negate": 1
   },
   {
     "id": 1178533,
-    "comment": ""
+    "comment": "Razorwind Assassin proximity explosion: not NPCs",
+    "negate": 1
   },
   {
     "id": 1188535,
-    "comment": ""
+    "comment": "Launch pad: not NPCs",
+    "negate": 1
   },
   {
     "id": 1196206,
-    "comment": "SIN Scrambler 2489 apply: NPCs only",
-    "npc": true
+    "comment": "SIN Scrambler 2489 apply: NPCs only"
   },
   {
     "id": 1196220,
-    "comment": "SIN Scrambler 2489 update: NPCs only",
-    "npc": true
+    "comment": "SIN Scrambler 2489 update: NPCs only"
   },
   {
     "id": 1205029,
-    "comment": ""
+    "comment": "Launch pad: not NPCs",
+    "negate": 1
   },
   {
     "id": 1230912,
-    "comment": ""
+    "comment": "Proximity test, also takes projectiles and vehicles: not NPCs",
+    "negate": 1
   },
   {
     "id": 1238862,
-    "comment": ""
+    "comment": "Sniper hit feedback: not NPCs",
+    "negate": 1
   },
   {
     "id": 1244765,
-    "comment": ""
+    "comment": "Taunt: NPCs only"
   },
   {
     "id": 1249498,
-    "comment": ""
+    "comment": "Charge attack hit check: not NPCs",
+    "negate": 1
   },
   {
     "id": 1249504,
-    "comment": ""
+    "comment": "Charge attack hit check: not NPCs",
+    "negate": 1
   },
   {
     "id": 1259512,
-    "comment": ""
+    "comment": "uncertain: cryo root after the damage",
+    "negate": 1
   },
   {
     "id": 1259518,
-    "comment": ""
+    "comment": "uncertain: cryo root after the damage",
+    "negate": 1
   },
   {
     "id": 1262000,
-    "comment": ""
+    "comment": "Launch pad: not NPCs",
+    "negate": 1
   },
   {
     "id": 1262037,
-    "comment": ""
+    "comment": "Launch pad: not NPCs",
+    "negate": 1
   },
   {
     "id": 1271806,
-    "comment": ""
+    "comment": "Targets hold effect 12785, which reads client input: not NPCs",
+    "negate": 1
   },
   {
     "id": 1288834,
-    "comment": ""
+    "comment": "uncertain: PvP hunter mode",
+    "negate": 1
   },
   {
     "id": 1292062,
-    "comment": ""
+    "comment": "uncertain: item used on a hostile"
   },
   {
     "id": 1300629,
-    "comment": ""
+    "comment": "Charge attack hit check: not NPCs",
+    "negate": 1
   },
   {
     "id": 1300634,
-    "comment": ""
+    "comment": "Charge attack hit check: not NPCs",
+    "negate": 1
   },
   {
     "id": 1308241,
-    "comment": ""
+    "comment": "uncertain: beam to nearby friendlies",
+    "negate": 1
   },
   {
     "id": 1311794,
-    "comment": ""
+    "comment": "Power Field targets: not NPCs",
+    "negate": 1
   },
   {
     "id": 1314083,
-    "comment": ""
+    "comment": "Charge attack hit check: not NPCs",
+    "negate": 1
   },
   {
     "id": 1319888,
-    "comment": ""
+    "comment": "Launch pad: not NPCs",
+    "negate": 1
   },
   {
     "id": 1321608,
-    "comment": ""
+    "comment": "Taunt: NPCs only"
   },
   {
     "id": 1324524,
-    "comment": ""
+    "comment": "Present XP boost: not NPCs",
+    "negate": 1
   },
   {
     "id": 1329598,
-    "comment": ""
+    "comment": "Taunt: NPCs only"
   },
   {
     "id": 1329604,
-    "comment": ""
+    "comment": "Taunt: NPCs only"
   },
   {
     "id": 1331641,
-    "comment": ""
+    "comment": "Taunt: NPCs only"
   },
   {
     "id": 1331648,
-    "comment": ""
+    "comment": "Taunt: NPCs only"
   },
   {
     "id": 1332826,
-    "comment": ""
+    "comment": "Launch pad: not NPCs",
+    "negate": 1
   },
   {
     "id": 1337835,
-    "comment": ""
+    "comment": "Cryo Pod freeze (effect requires an NPC): NPCs only"
   },
   {
     "id": 1338877,
-    "comment": ""
+    "comment": "Taunt: NPCs only"
   },
   {
     "id": 1338885,
-    "comment": ""
+    "comment": "Taunt: NPCs only"
   },
   {
     "id": 1343935,
-    "comment": ""
+    "comment": "Sniper hit feedback: not NPCs",
+    "negate": 1
   },
   {
     "id": 1345021,
-    "comment": "SIN Scrambler 11833 apply: NPCs only",
-    "npc": true
+    "comment": "SIN Scrambler 11833 apply: NPCs only"
   },
   {
     "id": 1345034,
-    "comment": "SIN Scrambler 11833 update: NPCs only",
-    "npc": true
+    "comment": "SIN Scrambler 11833 update: NPCs only"
   },
   {
     "id": 1361862,
-    "comment": ""
+    "comment": "Launch pad: not NPCs",
+    "negate": 1
   },
   {
     "id": 1364256,
-    "comment": ""
+    "comment": "Sniper hit feedback: not NPCs",
+    "negate": 1
   },
   {
     "id": 1364612,
-    "comment": ""
+    "comment": "Crowd control immunity timer: not NPCs",
+    "negate": 1
   },
   {
     "id": 1371135,
-    "comment": ""
+    "comment": "Taunt: NPCs only"
   },
   {
     "id": 1375537,
-    "comment": ""
+    "comment": "NPC artillery impact: not NPCs",
+    "negate": 1
   },
   {
     "id": 1376638,
-    "comment": ""
+    "comment": "Necronus target pick (effect 6646): not NPCs",
+    "negate": 1
   },
   {
     "id": 1379082,
-    "comment": ""
+    "comment": "uncertain: push after the melding damage"
   },
   {
     "id": 1379093,
-    "comment": ""
+    "comment": "uncertain: push after the melding damage"
   },
   {
     "id": 1379104,
-    "comment": ""
+    "comment": "uncertain: push after the melding damage"
   },
   {
     "id": 1379471,
-    "comment": ""
+    "comment": "Sniper hit feedback: not NPCs",
+    "negate": 1
   },
   {
     "id": 1384827,
-    "comment": ""
+    "comment": "Launch pad: not NPCs",
+    "negate": 1
   },
   {
     "id": 1391958,
-    "comment": ""
+    "comment": "Launch pad: not NPCs",
+    "negate": 1
   },
   {
     "id": 1394954,
-    "comment": ""
+    "comment": "Gift or consumable: not NPCs",
+    "negate": 1
   },
   {
     "id": 1403962,
-    "comment": ""
+    "comment": "Spawned NPC: NPCs only"
   },
   {
     "id": 1403968,
-    "comment": ""
+    "comment": "Spawned NPC: NPCs only"
   },
   {
     "id": 1421129,
-    "comment": ""
+    "comment": "Gift or consumable: not NPCs",
+    "negate": 1
   },
   {
     "id": 1421145,
-    "comment": ""
+    "comment": "Gift or consumable: not NPCs",
+    "negate": 1
   },
   {
     "id": 1421411,
-    "comment": ""
+    "comment": "Gift or consumable: not NPCs",
+    "negate": 1
   },
   {
     "id": 1421634,
-    "comment": ""
+    "comment": "Gift or consumable: not NPCs",
+    "negate": 1
   },
   {
     "id": 1427237,
-    "comment": ""
+    "comment": "uncertain: purpose unknown"
   },
   {
     "id": 1428544,
-    "comment": ""
+    "comment": "uncertain: purpose unknown"
   },
   {
     "id": 1438750,
-    "comment": ""
+    "comment": "PvP hunter mode: not NPCs",
+    "negate": 1
   },
   {
     "id": 1438762,
-    "comment": ""
+    "comment": "PvP hunter mode: not NPCs",
+    "negate": 1
   },
   {
     "id": 1459352,
-    "comment": ""
+    "comment": "PvP hunter mode: not NPCs",
+    "negate": 1
   },
   {
     "id": 1467173,
-    "comment": ""
+    "comment": "Launch pad: not NPCs",
+    "negate": 1
   },
   {
     "id": 1468818,
-    "comment": ""
+    "comment": "Gravity Well tether: not NPCs",
+    "negate": 1
   },
   {
     "id": 1482386,
-    "comment": ""
+    "comment": "Taunt: NPCs only"
   },
   {
     "id": 1483090,
-    "comment": ""
+    "comment": "uncertain: proximity trigger",
+    "negate": 1
   },
   {
     "id": 1486791,
-    "comment": ""
+    "comment": "Station buff: not NPCs",
+    "negate": 1
   },
   {
     "id": 1496279,
-    "comment": ""
+    "comment": "uncertain: Beetle Roll tether"
   },
   {
     "id": 1501878,
-    "comment": ""
+    "comment": "uncertain: cone target pick",
+    "negate": 1
   },
   {
     "id": 1515112,
-    "comment": ""
+    "comment": "Taunt: NPCs only"
   },
   {
     "id": 1515119,
-    "comment": ""
+    "comment": "Taunt: NPCs only"
   },
   {
     "id": 1515424,
-    "comment": ""
+    "comment": "Cryo grenade impact: not NPCs",
+    "negate": 1
   },
   {
     "id": 1515505,
-    "comment": ""
+    "comment": "Crowd control immunity timer: not NPCs",
+    "negate": 1
   },
   {
     "id": 1520937,
-    "comment": ""
+    "comment": "Taunt: NPCs only"
   },
   {
     "id": 1521589,
-    "comment": ""
+    "comment": "uncertain: PvP hunter mode",
+    "negate": 1
   },
   {
     "id": 1522694,
-    "comment": ""
+    "comment": "PvP hunter mode: not NPCs",
+    "negate": 1
   },
   {
     "id": 1525469,
-    "comment": ""
+    "comment": "uncertain: purpose unknown"
   },
   {
     "id": 1529874,
-    "comment": ""
+    "comment": "Launch pad: not NPCs",
+    "negate": 1
   },
   {
     "id": 1533519,
-    "comment": ""
+    "comment": "Launch pad: not NPCs",
+    "negate": 1
   },
   {
     "id": 1534125,
-    "comment": ""
+    "comment": "uncertain: M22 crate death"
   },
   {
     "id": 1537737,
-    "comment": ""
+    "comment": "uncertain: purpose unknown"
   },
   {
     "id": 1544203,
-    "comment": ""
+    "comment": "Taunt: NPCs only"
   },
   {
     "id": 1544846,
-    "comment": ""
+    "comment": "uncertain: cone target pick",
+    "negate": 1
   },
   {
     "id": 1546947,
-    "comment": ""
+    "comment": "uncertain: PvP hunter mode",
+    "negate": 1
   },
   {
     "id": 1549687,
-    "comment": ""
+    "comment": "uncertain: M22 crate death"
   },
   {
     "id": 1549705,
-    "comment": ""
+    "comment": "uncertain: M22 crate death"
   },
   {
     "id": 1551908,
-    "comment": ""
+    "comment": "uncertain: M22 crate death"
   },
   {
     "id": 1555684,
-    "comment": ""
+    "comment": "uncertain: purpose unknown"
   },
   {
     "id": 1557326,
-    "comment": ""
+    "comment": "uncertain: purpose unknown"
   },
   {
     "id": 1558954,
-    "comment": ""
+    "comment": "uncertain: PvP hunter mode",
+    "negate": 1
   },
   {
     "id": 1558983,
-    "comment": ""
+    "comment": "uncertain: PvP hunter mode",
+    "negate": 1
   },
   {
     "id": 1559106,
-    "comment": ""
+    "comment": "uncertain: PvP hunter mode",
+    "negate": 1
   },
   {
     "id": 1560986,
-    "comment": ""
+    "comment": "Gravity Well tether: not NPCs",
+    "negate": 1
   },
   {
     "id": 1563738,
-    "comment": ""
+    "comment": "Launch pad: not NPCs",
+    "negate": 1
   },
   {
     "id": 1563841,
-    "comment": ""
+    "comment": "Launch pad: not NPCs",
+    "negate": 1
   },
   {
     "id": 1569999,
-    "comment": ""
+    "comment": "Launch pad: not NPCs",
+    "negate": 1
   },
   {
     "id": 1588179,
-    "comment": ""
+    "comment": "Absorption Bomb effect 5770 on nearby hostiles: NPCs only"
   },
   {
     "id": 1591001,
-    "comment": ""
+    "comment": "Cryo grenade impact: not NPCs",
+    "negate": 1
   },
   {
     "id": 1616468,
-    "comment": ""
+    "comment": "Initiator is an NPC: NPCs only"
   },
   {
     "id": 1616569,
-    "comment": ""
+    "comment": "Initiator is an NPC: NPCs only"
   },
   {
     "id": 1617708,
-    "comment": ""
+    "comment": "Initiator is an NPC: NPCs only"
   },
   {
     "id": 1629897,
-    "comment": ""
+    "comment": "uncertain: cone target pick",
+    "negate": 1
   },
   {
     "id": 1634029,
-    "comment": ""
+    "comment": "Initiator is an NPC: NPCs only"
   },
   {
     "id": 1635196,
-    "comment": ""
+    "comment": "uncertain: cone damage and push"
   },
   {
     "id": 1635215,
-    "comment": ""
+    "comment": "uncertain: cone damage and push"
   }
 ]
