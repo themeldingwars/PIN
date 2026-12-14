@@ -1,4 +1,5 @@
 using GameServer.Entities.Character;
+using GameServer.Entities.Deployable;
 using GameServer.StaticDB.Records.aptfs;
 using static AeroMessages.GSS.Character.CharacterStateData;
 
@@ -16,53 +17,27 @@ public class RequireCStateCommand : Command, ICommand
 
     public override void Execute(Context context, ref CommandResult result)
     {
-        bool cmdResult = false;
+        var source = Params.FromInitiator == 1 ? context.Initiator : context.Self;
 
-        // NOTE: Investigate target handling
-        var source = context.Self;
-        if (Params.FromInitiator == 1)
+        CharacterStatus? cstate = source switch
         {
-            source = context.Initiator;
-        }
+            CharacterEntity character => character.CharacterState.State,
+            DeployableEntity deployable => deployable.IsDead ? CharacterStatus.Dead : CharacterStatus.Living,
+            null => null,
+            _ => CharacterStatus.Living,
+        };
 
-        if (source is CharacterEntity character)
+        bool cmdResult = cstate switch
         {
-            var cstate = character.CharacterState.State;
-
-            if (Params.Respawning == 1 && (cstate == CharacterStatus.Respawning))
-            {
-                cmdResult = true;
-            }
-            else if (Params.Incapacitated == 1 && (cstate == CharacterStatus.Incapacitated))
-            {
-                cmdResult = true;
-            }
-            else if (Params.Traumatized == 1 && (cstate == CharacterStatus.Traumatized))
-            {
-                cmdResult = true;
-            }
-            else if (Params.Ghost == 1 && (cstate == CharacterStatus.Ghost))
-            {
-                cmdResult = true;
-            }
-            else if (Params.Living == 1 && (cstate == CharacterStatus.Living))
-            {
-                cmdResult = true;
-            }
-            else if (Params.Dead == 1 && (cstate == CharacterStatus.Dead))
-            {
-                cmdResult = true;
-            }
-            else if (Params.Spawning == 1 && (cstate == CharacterStatus.Spawning))
-            {
-                cmdResult = true;
-            }
-        }
-        else
-        {
-            Logger.Warning("{Command} {CommandId} passes because source is not a Character. Source is {sourceType}. If this is happening, we should investigate why.", nameof(RequireCStateCommand), Params.Id, source?.GetType().Name);
-            cmdResult = true;
-        }
+            CharacterStatus.Spawning => Params.Spawning == 1,
+            CharacterStatus.Ghost => Params.Ghost == 1,
+            CharacterStatus.Dead => Params.Dead == 1,
+            CharacterStatus.Respawning => Params.Respawning == 1,
+            CharacterStatus.Incapacitated => Params.Incapacitated == 1,
+            CharacterStatus.Traumatized => Params.Traumatized == 1,
+            CharacterStatus.Living => Params.Living == 1,
+            _ => false,
+        };
 
         if (cmdResult)
         {
