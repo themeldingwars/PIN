@@ -362,6 +362,7 @@ public class NetworkPlayer : NetworkClient, INetworkPlayer
 
     private void LeaveZone()
     {
+        AssignedShard.EncounterMan.OnPlayerLeft(this);
         AssignedShard.EntityMan.OnPlayerLeft(this);
         AssignedShard.EntityMan.Remove(CharacterEntity);
     }

@@ -293,6 +293,8 @@ public class Shard : IShard
     {
         if (Clients.ContainsKey(player.SocketId))
         {
+            EncounterMan.OnPlayerLeft(player);
+
             if (Entities.ContainsKey(player.CharacterId))
             {
                 EntityMan.Remove(player.CharacterId);

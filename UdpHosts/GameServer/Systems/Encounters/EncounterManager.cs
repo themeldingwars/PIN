@@ -50,6 +50,33 @@ public class EncounterManager
         target.NetChannels[ChannelType.ReliableGss].SendMessage(uiQuery, target.CharacterEntity.EntityId);
     }
 
+    public void CancelUiQuery(ulong queryGuid, INetworkPlayer target)
+    {
+        if (!ForgetUiQuery(queryGuid) || target.CharacterEntity == null)
+        {
+            return;
+        }
+
+        target.NetChannels[ChannelType.ReliableGss].SendMessage(new UiQueryCancelled() { QueryGuid = queryGuid }, target.CharacterEntity.EntityId);
+    }
+
+    public bool ForgetUiQuery(ulong queryGuid)
+    {
+        return _uiQueries.Remove(queryGuid);
+    }
+
+    public void OnPlayerLeft(INetworkPlayer player)
+    {
+        var encounters = _shard.Encounters.Values.Where(e => e.Participants.Contains(player)).ToList();
+        foreach (var encounter in encounters)
+        {
+            if (encounter is IParticipantLeftHandler handler)
+            {
+                handler.OnParticipantLeft(player);
+            }
+        }
+    }
+
     public void HandleUiQueryResponse(UiQueryResponse uiQueryResponse, INetworkPlayer player)
     {
         if (_uiQueries.TryGetValue(uiQueryResponse.QueryGuid, out var encounter)
@@ -122,6 +149,11 @@ public class EncounterManager
 
         tracker.ExpireAt = _shard.CurrentTimeLong + timeMs;
         _lifetimeByEncounter[encounter.EntityId] = tracker;
+    }
+
+    public void ClearRemainingLifetime(ICanTimeout encounter)
+    {
+        _lifetimeByEncounter.TryRemove(encounter.EntityId, out _);
     }
 
     public void StartUpdatingEncounter(IEncounter encounter)

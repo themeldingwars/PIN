@@ -20,6 +20,9 @@ public class Factory(Shard shard)
             case KisutonLgvChallengeDef kisutonLgvChallenge:
                 shard.EncounterMan.Add(guid, new KisutonLgvChallenge(shard, guid, initiator.Player, kisutonLgvChallenge));
                 break;
+            case LgvRentalDef lgvRental:
+                shard.EncounterMan.Add(guid, new LgvRental(shard, guid, initiator.Player, lgvRental));
+                break;
         }
     }
 }

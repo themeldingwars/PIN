@@ -18,7 +18,7 @@ using SinCardTimer = AeroMessages.GSS.Timer;
 
 namespace GameServer.Systems.Encounters.Encounters;
 
-public class LgvRace : BaseEncounter, IExitAttachmentHandler, IProximityHandler, ICanTimeout
+public class LgvRace : BaseEncounter, IExitAttachmentHandler, IProximityHandler, ICanTimeout, IParticipantLeftHandler
 {
     private const ushort _terromotoCobra = 48;
     private const uint _crystite = 10;
@@ -150,6 +150,18 @@ public class LgvRace : BaseEncounter, IExitAttachmentHandler, IProximityHandler,
         PlayDialog(dialogs[Rng.Next(dialogs.Length)]);
 
         DismountAndRemoveVehicle(_vehicle);
+
+        OnFailure();
+    }
+
+    public void OnParticipantLeft(INetworkPlayer player)
+    {
+        if (player != SoloParticipant)
+        {
+            return;
+        }
+
+        RemoveVehicleOfLeftParticipant(_vehicle);
 
         OnFailure();
     }
