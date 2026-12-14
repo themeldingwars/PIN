@@ -172,7 +172,15 @@ public sealed class NpcBehaviorSystem
                     reach += _shard.Physics.GetBodyRadius(thumper);
                 }
 
-                var combatDist = (combat.Spacing.CombatDist ?? DefaultCombatDist(combat.Style)) + reach;
+                // A ranged one stays inside its weapon's reach, counted from its body: Centauri Ticks with their 20 m spit stood
+                // 21 to 23 m from the thumper they spat at in a 1.6 replay (RebeccaBlack_replay26, Arcfield's reading)
+                var combatDist = combat.Spacing.CombatDist ?? DefaultCombatDist(combat.Style);
+                if (!IsMelee(combat.Style) && npc.GetActiveWeaponDetails()?.Weapon is { Range: > 0f } weapon)
+                {
+                    combatDist = MathF.Min(combatDist, weapon.Range * 0.9f) + npc.BodySize.Radius;
+                }
+
+                combatDist += reach;
                 var minDist = combat.Spacing.MinDist ?? 0f;
 
                 var engaging = !comp.HasCombat;
@@ -729,7 +737,7 @@ public sealed class NpcBehaviorSystem
         var range = WeaponRange(npc);
 
         // The LOS raycast is done once per tick by the caller and passed in (also consumed by the movement system).
-        var inRange = (range >= _rangedWeaponMinRange || (combat.Style == BehaviorStyle.Ranged && range > 0f)) && dist <= range && los
+        var inRange = (range >= _rangedWeaponMinRange || (combat.Style == BehaviorStyle.Ranged && range > 0f)) && dist - reach <= range && los
             && !npc.HasCombatFlag(CombatFlag.RestrictWeapon);
         var details = npc.GetActiveWeaponDetails();
         if (details?.Weapon is { } weapon && (weapon.MsChargeUp > 0 || (!combat.Cadence.SinglePress && WeaponSim.WeaponSim.IsHeldNpcFireMode(weapon))))
