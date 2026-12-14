@@ -1,3 +1,4 @@
+using System;
 using System.Numerics;
 using AeroMessages.Common;
 using AeroMessages.GSS;
@@ -29,6 +30,7 @@ public sealed class ThumperEntity : BaseAptitudeEntity, IAptitudeTarget
         CompletedAbility = commandDef.CompletedAbility;
         CalldownTimeMs = commandDef.CalldownTimeMs;
         MaxHealth = (uint)commandDef.Health;
+        CurrentHealth = MaxHealth;
         Interaction = new InteractionComponent()
         {
             Type = InteractionType.GenericHold,
@@ -57,7 +59,8 @@ public sealed class ThumperEntity : BaseAptitudeEntity, IAptitudeTarget
     public uint LandedAbility { get; set; }
     public uint CompletedAbility { get; set; }
     public uint CalldownTimeMs { get; set; }
-    public uint MaxHealth { get; set; }
+    public uint MaxHealth { get; private set; }
+    public uint CurrentHealth { get; private set; }
 
     public ushort StatusEffectsChangeTime_0 { get; set; }
     public ushort StatusEffectsChangeTime_1 { get; set; }
@@ -167,6 +170,19 @@ public sealed class ThumperEntity : BaseAptitudeEntity, IAptitudeTarget
         ResourceNode_ObserverView.HostilityInfoProp = HostilityInfo;
     }
 
+    public void SetMaxHealth(uint newValue)
+    {
+        MaxHealth = newValue;
+        ResourceNode_ObserverView.MaxHealthProp = MaxHealth;
+        SetCurrentHealth(CurrentHealth);
+    }
+
+    public void SetCurrentHealth(uint newValue)
+    {
+        CurrentHealth = Math.Min(newValue, MaxHealth);
+        ResourceNode_ObserverView.CurrentHealthPctProp = HealthPercent(CurrentHealth, MaxHealth);
+    }
+
     public void TransitionToState(ThumperState newState)
     {
         StateInfo = new StateInfoStruct()
@@ -217,7 +233,7 @@ public sealed class ThumperEntity : BaseAptitudeEntity, IAptitudeTarget
             PositionProp = Position,
             ThumpingCharacterInfoProp = ThumpingCharacterInfo,
             StateInfoProp = StateInfo,
-            CurrentHealthPctProp = 100,
+            CurrentHealthPctProp = HealthPercent(CurrentHealth, MaxHealth),
             MaxHealthProp = MaxHealth,
             ProgressProp = Progress,
             HostilityInfoProp = HostilityInfo,

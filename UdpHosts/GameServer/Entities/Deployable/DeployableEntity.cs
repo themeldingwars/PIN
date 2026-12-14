@@ -169,6 +169,7 @@ public sealed class DeployableEntity : BaseAptitudeEntity, IAptitudeTarget
     {
         MaxHealth = newValue;
         Deployable_ObserverView.MaxHealthProp = MaxHealth;
+        SetCurrentHealth(CurrentHealth);
     }
 
     public void SetLevel(byte level, byte scalingLevel)
@@ -182,9 +183,7 @@ public sealed class DeployableEntity : BaseAptitudeEntity, IAptitudeTarget
     public void SetCurrentHealth(int newValue)
     {
         CurrentHealth = Math.Min(Math.Max(0, newValue), MaxHealth);
-        byte pct = MaxHealth > 0 ? (byte)(((float)CurrentHealth / MaxHealth) * 100) : (byte)0;
-
-        Deployable_ObserverView.CurrentHealthPctProp = pct;
+        Deployable_ObserverView.CurrentHealthPctProp = HealthPercent(CurrentHealth, MaxHealth);
     }
 
     public void SetGibVisuals(uint gibVisualsId)
@@ -264,7 +263,7 @@ public sealed class DeployableEntity : BaseAptitudeEntity, IAptitudeTarget
             AimPositionProp = AimPosition,
             AimDirectionProp = AimDirection,
             ConstructedTimeProp = ConstructedTime,
-            CurrentHealthPctProp = 100,
+            CurrentHealthPctProp = HealthPercent(CurrentHealth, MaxHealth),
             MaxHealthProp = MaxHealth,
             LevelProp = Level,
             ScalingLevelProp = ScalingLevel,

@@ -4,6 +4,7 @@ using AeroMessages.GSS.Character;
 using GameServer.Entities;
 using GameServer.Entities.Character;
 using GameServer.Entities.Deployable;
+using GameServer.Entities.Thumper;
 using GameServer.Enums;
 using GameServer.StaticDB;
 using GameServer.Systems.Aptitude;
@@ -45,6 +46,10 @@ public class DamageSystem
         {
             ApplyDamageToDeployable(deployable, amount, source, info);
         }
+        else if (target is ThumperEntity thumper)
+        {
+            thumper.SetCurrentHealth(thumper.CurrentHealth - Math.Min((uint)amount, thumper.CurrentHealth));
+        }
         else
         {
             _logger.Warning("ApplyDamage called on non-damageable entity {EntityId}, ignoring", target.EntityId);
@@ -84,6 +89,10 @@ public class DamageSystem
         {
             healed = ApplyHealToDeployable(deployable, amount, source);
         }
+        else if (target is ThumperEntity)
+        {
+            return 0;
+        }
         else
         {
             _logger.Warning("ApplyHeal called on non-damageable entity {EntityId}, ignoring", target.EntityId);
@@ -115,6 +124,7 @@ public class DamageSystem
         {
             CharacterEntity character => character.CharacterState.State != CharacterStateData.CharacterStatus.Dead && character.CurrentHealth > 0,
             DeployableEntity deployable => !deployable.IsDead && deployable.CurrentHealth > 0,
+            ThumperEntity thumper => thumper.CurrentHealth > 0,
             _ => false,
         };
     }

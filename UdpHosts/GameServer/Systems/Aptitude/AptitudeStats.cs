@@ -1,5 +1,7 @@
 using GameServer.Entities.Character;
 using GameServer.Entities.Deployable;
+using GameServer.Entities.Thumper;
+using GameServer.Entities.Vehicle;
 using GameServer.Enums;
 
 namespace GameServer.Systems.Aptitude;
@@ -32,6 +34,8 @@ public static class AptitudeStats
         {
             CharacterEntity character => character.CurrentHealth,
             DeployableEntity deployable => deployable.CurrentHealth,
+            ThumperEntity thumper => thumper.CurrentHealth,
+            VehicleEntity vehicle => vehicle.CurrentHealth,
             _ => null,
         };
     }
@@ -42,6 +46,8 @@ public static class AptitudeStats
         {
             CharacterEntity character => character.MaxHealth.Value,
             DeployableEntity deployable => deployable.MaxHealth,
+            ThumperEntity thumper => thumper.MaxHealth,
+            VehicleEntity vehicle => vehicle.MaxHealth,
             _ => null,
         };
     }

@@ -2924,11 +2924,10 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     {
         var previous = CurrentHealth;
         CurrentHealth = Math.Min(Math.Max(0, newValue), MaxHealth.Value);
-        byte pct = MaxHealth.Value > 0 ? (byte)(((float)CurrentHealth / MaxHealth.Value) * 100) : (byte)0;
 
         if (Character_ObserverView != null)
         {
-            Character_ObserverView.CurrentHealthPctProp = pct;
+            Character_ObserverView.CurrentHealthPctProp = HealthPercent(CurrentHealth, MaxHealth.Value);
         }
 
         if (Character_BaseController != null)
@@ -3947,7 +3946,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
             CharacterStateProp = CharacterState,
             HostilityInfoProp = HostilityInfo,
             PersonalFactionStanceProp = PersonalFactionStance?.Data,
-            CurrentHealthPctProp = 100,
+            CurrentHealthPctProp = HealthPercent(CurrentHealth, MaxHealth.Value),
             MaxHealthProp = MaxHealth,
             EmoteIDProp = Emote,
             AttachedToProp = null,

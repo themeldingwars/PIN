@@ -1,4 +1,5 @@
-﻿using System.Numerics;
+﻿using System;
+using System.Numerics;
 using AeroMessages.Common;
 using AeroMessages.GSS;
 using GameServer.Systems.Combat;
@@ -61,5 +62,10 @@ public class BaseEntity : IEntity
     public float GetScopeRange()
     {
         return (Scoping != null) ? Scoping.Range : 100f;
+    }
+
+    protected static byte HealthPercent(long current, long max)
+    {
+        return max > 0 ? (byte)Math.Ceiling(current * 100.0 / max) : (byte)0;
     }
 }
