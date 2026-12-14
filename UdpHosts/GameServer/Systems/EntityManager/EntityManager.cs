@@ -351,6 +351,7 @@ public class EntityManager
             carryableEntity.AllowHostilePickup = info.AllowHostilePickup;
             carryableEntity.CarryableObject_ObserverView.AllowFriendlyPickupProp = info.AllowFriendlyPickup;
             carryableEntity.CarryableObject_ObserverView.AllowHostilePickupProp = info.AllowHostilePickup;
+
             // The 1962 capture offers carryables as GenericHold, never as Grab
             if (info.PickupByInteraction != 0)
             {
