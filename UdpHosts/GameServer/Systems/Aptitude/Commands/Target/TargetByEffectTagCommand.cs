@@ -1,4 +1,5 @@
-﻿using GameServer.StaticDB;
+﻿using System.Linq;
+using GameServer.StaticDB;
 using GameServer.StaticDB.Records.aptfs;
 
 namespace GameServer.Systems.Aptitude.Commands.Target;
@@ -15,25 +16,16 @@ public class TargetByEffectTagCommand : Command, ICommand
 
     public override void Execute(Context context, ref CommandResult result)
     {
-        var cmdResult = false;
         var previousTargets = context.Targets;
         var newTargets = new AptitudeTargets();
         var effectTagEffectIds = SDBInterface.GetStatusEffectTag(Params.TagId);
 
         foreach (IAptitudeTarget target in previousTargets)
         {
-            foreach (EffectState active in target.GetActiveEffects())
+            var count = target.GetActiveEffects().Count(active => active != null && effectTagEffectIds.Contains(active.Effect.Id));
+            if ((count >= Params.StackCount) != (Params.Negate == 1))
             {
-                if (active == null)
-                {
-                    continue;
-                }
-
-                if (effectTagEffectIds.Contains(active.Effect.Id) && target.CountEffect(active.Effect.Id) >= Params.StackCount)
-                {
-                    newTargets.Push(target);
-                    break;
-                }
+                newTargets.Push(target);
             }
         }
 
@@ -42,28 +34,12 @@ public class TargetByEffectTagCommand : Command, ICommand
 
         if (Params.FailNoTargets == 1 && context.Targets.Count == 0)
         {
-            cmdResult = false;
+            result.SetFail();
         }
         else
-        {
-            cmdResult = true;
-        }
-
-        if (Params.Negate == 1)
-        {
-            cmdResult = !cmdResult;
-        }
-
-        if (cmdResult)
         {
             result.SetPass();
         }
-        else
-        {
-            result.SetFail();
-        }
-
-        return;
     }
 
     public override void Reset(Context context)
