@@ -81,6 +81,9 @@ public sealed class NpcMovementComponent
     public float RepathTimer { get; private set; }
     public bool Grounded { get; private set; } = true;
     public Vector3 GroundNormal { get; private set; }
+
+    /// <summary>How long the body has been still without ground under its probe.</summary>
+    public float SupportedSeconds { get; set; }
     public float BrakeTimer { get; private set; }
 
     // Follow mode: the NPC continuously trails a target entity, closing the gap until it is within

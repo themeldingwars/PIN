@@ -47,12 +47,17 @@ public sealed class NpcMovementSystem
     private const float _brakeAccelerationMultiplier = 1.5f;
     private const float _groundProbeRange = 0.5f;
     private const float _hoverProbeSlack = 1f;
-    private const float _groundProbeRangePerBodyRadius = 0.4f;
+    // A level body rests on its uphill edge, its center sits radius * tan(slope) above the ground, 0.7 covers up to 35°.
+    private const float _groundProbeRangePerBodyRadius = 0.7f;
     private const float _climberProbeRangePerBodyRadius = 3f;
     private const float _climberLedgeProbeDistance = 0.4f;
     private const float _climberLedgeProbeUp = 2.5f;
     private const float _climberMaxLedge = 2.3f;
     private const float _minStepLift = 0.1f;
+
+    // How still a body without ground under its probe has to be, and for how long, to count as standing on something
+    private const float _supportedMaxFallSpeed = 0.1f;
+    private const float _supportedDelay = 0.3f;
 
     // Biped traverse assist: small ledges are climbed; gaps are left to the navmesh, which routes around them.
     // Do not add a Z-velocity "hop" for stalled bipeds: when the ahead-ground probe misses, the hop re-fires as its
@@ -551,7 +556,8 @@ public sealed class NpcMovementSystem
 
         var toDest = new Vector3(comp.ArrivalGoal.X - npc.Position.X, comp.ArrivalGoal.Y - npc.Position.Y, 0f);
         var distance = toDest.Length();
-        if (distance <= _arrivalRadius)
+        // The crowd slows a big body down so much near its goal, that friction stops it on a slope a meter short
+        if (distance <= MathF.Max(_arrivalRadius, npc.BodySize.Radius * 0.5f))
         {
             return true;
         }
@@ -598,6 +604,18 @@ public sealed class NpcMovementSystem
         }
 
         return true;
+    }
+
+    // Counts a body that doesn't fall as grounded, even when the probe misses what holds it up, e.g. a rock's edge or another
+    // NPC. Otherwise it steers at air control without a stuck check and stays perched there.
+    private bool ProbeGround(CharacterEntity npc, NpcMovementComponent comp, float dt)
+    {
+        var grounded = ProbeGround(npc, comp, out var groundNormal);
+        comp.SupportedSeconds = !grounded && MathF.Abs(_shard.Physics.GetNpcVelocity(npc).Z) < _supportedMaxFallSpeed ? comp.SupportedSeconds + dt : 0f;
+        grounded |= comp.SupportedSeconds >= _supportedDelay;
+        comp.UpdateGrounded(grounded, groundNormal);
+        _shard.Physics.SetNpcGround(npc, grounded, groundNormal);
+        return grounded;
     }
 
     private static float GroundProbeRange(CharacterEntity npc) => npc.HoverHeight > 0f
@@ -1064,9 +1082,7 @@ public sealed class NpcMovementSystem
         }
 
         // 2. Probe for ground. This drives air control.
-        var grounded = ProbeGround(npc, comp, out var groundNormal);
-        comp.UpdateGrounded(grounded, groundNormal);
-        physics.SetNpcGround(npc, grounded, groundNormal);
+        var grounded = ProbeGround(npc, comp, dt);
 
         // 3. Arrival check. The crowd path judges arrival against the live stored destination; the path strategy
         //    keeps judging it against the destination it was last given, exactly as before.
@@ -1559,9 +1575,7 @@ public sealed class NpcMovementSystem
         // Always recompute the movement state so it keeps tracking the live condition once the brake expires (fixes the state
         // getting "stuck", e.g. in Falling, after arriving). Use the ground probe for Falling and the real (decaying) horizontal
         // velocity for the Running -> Walking -> Standing coast-out. No steering input here, so the Movement flag is off.
-        var grounded = ProbeGround(npc, comp, out var groundNormal);
-        comp.UpdateGrounded(grounded, groundNormal);
-        _shard.Physics.SetNpcGround(npc, grounded, groundNormal);
+        var grounded = ProbeGround(npc, comp, dt);
         var bodyVel = _shard.Physics.GetNpcVelocity(npc);
         var horizontalSpeed = new Vector3(bodyVel.X, bodyVel.Y, 0f).Length();
         npc.MovementState = BuildMovementState(comp, grounded, horizontalSpeed, isSteering: false);
