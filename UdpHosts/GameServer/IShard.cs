@@ -19,6 +19,7 @@ using GameServer.Systems.Loot;
 using GameServer.Systems.MovementRelay;
 using GameServer.Systems.PlayerRespawn;
 using GameServer.Systems.Population;
+using GameServer.Systems.Thumping;
 using GameServer.Systems.Progression;
 using GameServer.Systems.ProjectileSim;
 using GameServer.Systems.SystemEvents;
@@ -55,6 +56,9 @@ public interface IShard : IPacketSender
     EntityManager EntityMan { get; }
     EncounterManager EncounterMan { get; }
     PopulationDirector Population { get; }
+
+    /// <summary>The zone's resource veins, laid out the first time they're needed.</summary>
+    ResourceAreas ResourceAreas { get; }
     AbilitySystem Abilities { get; }
     ProjectileSim ProjectileSim { get; }
     TurretSystem TurretSim { get; }

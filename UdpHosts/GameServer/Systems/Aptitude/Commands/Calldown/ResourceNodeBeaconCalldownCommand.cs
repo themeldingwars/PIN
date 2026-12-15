@@ -81,8 +81,7 @@ public class ResourceNodeBeaconCalldownCommand : Command, ICommand
             return;
         }
 
-        // TODO: Figure out how to use and determine these
-        uint nodeType = 20;
+        var nodeType = context.Shard.ResourceAreas.Deposit(position, context.Shard.CurrentTimeLong).NodeType;
         context.Shard.EncounterMan.CreateThumper(nodeType, position, caller, Params);
         result.SetPass();
     }
