@@ -25,6 +25,10 @@ public sealed class PopulationDirector
     private const float _memberGap = 1f;
     private const int _placementAttempts = 10;
 
+    // How far above and below a navmesh point the ground is looked for, and how far off the navmesh it may be
+    private const float _groundCheckReach = 1.5f;
+    private const float _groundCheckTolerance = 0.5f;
+
     // How far below and above a polygon's points the navmesh search reaches, hills inside the polygon included
     private const float _polygonNavMeshSearch = 50f;
 
@@ -230,7 +234,7 @@ public sealed class PopulationDirector
             for (var count = member.Count.Pick(_random); count > 0; count--)
             {
                 var level = table.Level is { } levels ? (byte)levels.Pick(_random) : CharacterEntity.DefaultLevel;
-                var position = PlaceMember(spot, rules.Spread, BodySize.ForMonster(member.Monster).Radius, placed);
+                var position = PlaceMember(spot, rules.Spread, BodySize.ForMonster(member.Monster), placed);
                 var npc = _shard.EntityMan.SpawnCharacter(member.Monster, position, level: level);
 
                 // A behavior that wanders on its own keeps this center, the AI only sets one when there's none yet
@@ -283,25 +287,57 @@ public sealed class PopulationDirector
     }
 
     // Takes the candidate with the most room to the members placed so far, if none leaves the gap
-    private Vector3 PlaceMember(Vector3 spot, float spread, float radius, List<(Vector3 Position, float Radius)> placed)
+    private Vector3 PlaceMember(Vector3 spot, float spread, BodySize body, List<(Vector3 Position, float Radius)> placed)
     {
         var best = spot;
-        var bestOnNavMesh = false;
+        var bestGrounded = (Vector3?)null;
         var bestGap = float.MinValue;
         for (var attempt = 0; attempt < _placementAttempts && bestGap < _memberGap; attempt++)
         {
             var candidate = PointNear(spot, spread, out var onNavMesh);
-            var gap = placed.Count == 0 ? float.MaxValue : placed.Min(other => Vector3.Distance(other.Position, candidate) - other.Radius - radius);
+            Vector3? grounded = null;
+            if (onNavMesh)
+            {
+                if (!TryGroundNavMeshPoint(candidate, body.Height, out var surface))
+                {
+                    continue;
+                }
+
+                grounded = surface;
+            }
+
+            var gap = placed.Count == 0 ? float.MaxValue : placed.Min(other => Vector3.Distance(other.Position, candidate) - other.Radius - body.Radius);
             if (gap > bestGap)
             {
                 best = candidate;
-                bestOnNavMesh = onNavMesh;
+                bestGrounded = grounded;
                 bestGap = gap;
             }
         }
 
-        placed.Add((best, radius));
-        return Ground(best, bestOnNavMesh);
+        placed.Add((best, body.Radius));
+        return bestGrounded ?? Ground(best, false);
+    }
+
+    // The navmesh has walkable tops the physics world doesn't, and floors under slabs too low for the body. An NPC put on
+    // such a top drops through the rock and stays wedged under it.
+    private bool TryGroundNavMeshPoint(Vector3 point, float height, out Vector3 grounded)
+    {
+        grounded = point;
+        var down = _shard.Physics.SegmentRayCast(point + (Vector3.UnitZ * _groundCheckReach), point - (Vector3.UnitZ * _groundCheckReach), 0, ignoreNpcs: true);
+        if (!down.Hit || down.Normal.Z < 0.5f || MathF.Abs(down.HitPosition.Z - point.Z) > _groundCheckTolerance)
+        {
+            return false;
+        }
+
+        var foot = down.HitPosition + (Vector3.UnitZ * 0.1f);
+        if (_shard.Physics.SegmentRayCast(foot, foot + (Vector3.UnitZ * height), 0, ignoreNpcs: true).Hit)
+        {
+            return false;
+        }
+
+        grounded = down.HitPosition + (Vector3.UnitZ * 0.5f);
+        return true;
     }
 
     private Vector3 PointIn(RegionShape shape)
