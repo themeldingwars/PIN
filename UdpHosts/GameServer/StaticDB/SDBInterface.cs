@@ -97,6 +97,7 @@ public class SDBInterface
     private static Dictionary<uint, WeaponUnderbarrel> _weaponUnderbarrel;
     private static Dictionary<uint, Ammo> _ammo;
     private static Dictionary<uint, LevelBand> _levelBand;
+    private static Dictionary<uint, List<ResourceNodeTypeResource>> _resourceNodeTypeResource;
     private static Dictionary<uint, LootTable> _lootTable;
     private static Dictionary<uint, List<LootTableItemDist>> _lootTableItemDist;
     private static Dictionary<uint, List<LootTableSubTableDist>> _lootTableSubTableDist;
@@ -399,6 +400,7 @@ public class SDBInterface
         _weaponUnderbarrel = loader.LoadWeaponUnderbarrel();
         _ammo = loader.LoadAmmo();
         _levelBand = loader.LoadLevelBand();
+        _resourceNodeTypeResource = loader.LoadResourceNodeTypeResource();
         _lootTable = loader.LoadLootTable();
         _lootTableItemDist = loader.LoadLootTableItemDist();
         _lootTableSubTableDist = loader.LoadLootTableSubTableDist();
@@ -722,6 +724,7 @@ public class SDBInterface
     public static WeaponUnderbarrel GetWeaponUnderbarrel(uint id) => _weaponUnderbarrel.GetValueOrDefault(id);
     public static Ammo GetAmmo(uint id) => _ammo.GetValueOrDefault(id);
     public static LevelBand GetLevelBand(uint id) => _levelBand.GetValueOrDefault(id);
+    public static IReadOnlyList<ResourceNodeTypeResource> GetResourceNodeTypeResources(uint nodeTypeId) => _resourceNodeTypeResource.GetValueOrDefault(nodeTypeId) ?? [];
     public static LootTable GetLootTable(uint id) => _lootTable.GetValueOrDefault(id);
     public static List<LootTableItemDist> GetLootTableItemDists(uint lootTableId) => _lootTableItemDist.GetValueOrDefault(lootTableId) ?? [];
     public static List<LootTableSubTableDist> GetLootTableSubTableDists(uint lootTableId) => _lootTableSubTableDist.GetValueOrDefault(lootTableId) ?? [];

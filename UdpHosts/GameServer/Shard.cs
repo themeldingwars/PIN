@@ -28,6 +28,7 @@ using GameServer.Systems.MovementRelay;
 using GameServer.Systems.NpcDeath;
 using GameServer.Systems.PlayerRespawn;
 using GameServer.Systems.Population;
+using GameServer.Systems.Thumping;
 using GameServer.Systems.Progression;
 using GameServer.Systems.ProjectileSim;
 using GameServer.Systems.SystemEvents;
@@ -48,6 +49,7 @@ public class Shard : IShard
     private readonly AutoResetEvent _wake = new(false);
     private readonly TimeSpan _gameTickRate;
     private readonly ContentStore _content;
+    private ResourceAreas _resourceAreas;
     private readonly ConcurrentQueue<(ulong DueTime, Action Action)> _postedActions = new();
     private readonly List<(ulong DueTime, Action Action)> _waitingActions = new();
 
@@ -139,6 +141,8 @@ public class Shard : IShard
     public EntityManager EntityMan { get; }
     public EncounterManager EncounterMan { get; }
     public PopulationDirector Population { get; }
+
+    public ResourceAreas ResourceAreas => _resourceAreas ??= ResourceAreas.For(ZoneId, Content.Outposts);
     public AbilitySystem Abilities { get; }
     public ProjectileSim ProjectileSim { get; }
     public WeaponSim WeaponSim { get; }

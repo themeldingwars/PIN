@@ -18,6 +18,16 @@ public static class ThumperRules
 
     public static bool IsSquad(uint beaconId) => _squadBeacons.Contains(beaconId);
 
+    /// <summary>
+    ///     How much a full thumper brings up: 250 (personal) or 300 (squad), 25 more each tier above the Stock one. Every
+    ///     thumper item's description in the SDB says so, Personal III 325, Squad III 375.
+    /// </summary>
+    public static uint Capacity(uint beaconId)
+    {
+        var tier = SDBInterface.GetResourceNodeBeacon(beaconId)?.Tier ?? 1;
+        return (IsSquad(beaconId) ? 300u : 250u) + (25u * (uint)Math.Max(0, tier - 1));
+    }
+
     /// <summary>The level band of the nearest outpost, null in a zone without outposts.</summary>
     public static (byte Min, byte Max)? AreaLevels(IEnumerable<ZoneOutpost> outposts, Vector3 position)
     {
