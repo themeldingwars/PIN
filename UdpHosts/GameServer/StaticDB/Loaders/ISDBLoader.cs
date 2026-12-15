@@ -86,6 +86,7 @@ public interface ISDBLoader
     Dictionary<uint, WeaponUnderbarrel> LoadWeaponUnderbarrel();
     Dictionary<uint, Ammo> LoadAmmo();
     Dictionary<uint, LevelBand> LoadLevelBand();
+    Dictionary<uint, List<ResourceNodeTypeResource>> LoadResourceNodeTypeResource();
     Dictionary<uint, LootTable> LoadLootTable();
     Dictionary<uint, List<LootTableItemDist>> LoadLootTableItemDist();
     Dictionary<uint, List<LootTableSubTableDist>> LoadLootTableSubTableDist();

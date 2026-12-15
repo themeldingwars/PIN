@@ -1619,6 +1619,13 @@ public class StaticDBLoader : ISDBLoader
             .ToDictionary(row => row.Id);
     }
 
+    public Dictionary<uint, List<ResourceNodeTypeResource>> LoadResourceNodeTypeResource()
+    {
+        return LoadStaticDB<ResourceNodeTypeResource>("dbzonemetadata::ResourceNodeTypeResource")
+            .GroupBy(row => row.NodeTypeId)
+            .ToDictionary(group => group.Key, group => group.ToList());
+    }
+
     public Dictionary<uint, LootTable> LoadLootTable()
     {
         return LoadStaticDB<LootTable>("dbitems::LootTable")
