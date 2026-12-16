@@ -15,6 +15,8 @@ public sealed record NavMeshBuildParams
     /// <summary>
     ///     Brontodons and other big creatures. Eroded by 2 m, so their paths keep clear of walls and gaps a body this wide
     ///     doesn't fit through. The cells are twice the size, a large agent doesn't need the detail and the bake is 4x cheaper.
+    ///     Slopes stop at 30°, a body this heavy stalls on anything steeper with the physics' friction of 0.5 (a guess
+    ///     between the 27° it can stand on and the 45° a biped walks).
     /// </summary>
     public static readonly NavMeshBuildParams Large = new()
     {
@@ -22,6 +24,7 @@ public sealed record NavMeshBuildParams
         CellSize = 0.5f,
         AgentHeight = 4f,
         AgentRadius = 2f,
+        WalkableSlopeAngle = 30f,
     };
 
     /// <summary>Every agent size that gets baked, the default first.</summary>
