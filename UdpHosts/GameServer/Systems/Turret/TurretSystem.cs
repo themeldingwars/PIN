@@ -103,10 +103,10 @@ public sealed class TurretSystem
         }
 
         var rounds = (byte)Math.Max(1, (int)profile.Weapon.RoundsPerBurst);
-        FireRounds(turret, gunner, profile, MuzzlePosition(turret, profile), aim, rounds, time);
+        FireRounds(turret, gunner, profile, MuzzlePosition(turret, profile, aim), aim, rounds, time);
     }
 
-    private static Vector3 MuzzlePosition(TurretEntity turret, TurretWeaponProfile profile)
+    private static Vector3 MuzzlePosition(TurretEntity turret, TurretWeaponProfile profile, Vector3 aim)
     {
         var offset = new Vector3(profile.MuzzleX, profile.MuzzleY, profile.MuzzleZ);
 
@@ -115,7 +115,15 @@ public sealed class TurretSystem
             return turret.Position + new Vector3(0, 0, _defaultMuzzleHeight);
         }
 
-        return turret.Position + Vector3.Transform(offset, turret.Orientation);
+        if (new Vector2(aim.X, aim.Y).LengthSquared() <= 1e-6f)
+        {
+            return turret.Position + Vector3.Transform(offset, turret.Orientation);
+        }
+
+        var forward = Vector3.Normalize(aim);
+        var right = Vector3.Normalize(Vector3.Cross(forward, Vector3.UnitZ));
+        var up = Vector3.Cross(right, forward);
+        return turret.Position + (right * offset.X) + (forward * offset.Y) + (up * offset.Z);
     }
 
     private static Vector3 TargetCenter(CharacterEntity target)
@@ -242,7 +250,7 @@ public sealed class TurretSystem
 
         var state = GetState(turret, profile);
 
-        var muzzle = MuzzlePosition(turret, profile);
+        var muzzle = MuzzlePosition(turret, profile, PoseAim(state.Yaw, state.Pitch, EntityFacing(turret.Orientation)));
         var target = FindTarget(turret, muzzle, profile.Weapon.Range);
         if (target == null)
         {
