@@ -19,6 +19,9 @@
           },
           {
             "$ref": "#/$defs/melding_repulsor"
+          },
+          {
+            "$ref": "#/$defs/crash_down"
           }
         ]
       }
@@ -197,6 +200,72 @@
         "terminal",
         "melding_position"
       ],
+      "additionalProperties": false
+    },
+    "crash_down": {
+      "type": "object",
+      "description": "The Crash Down story mission: where its objects stand and its tunable numbers, the flow is in the server's CrashDown encounter",
+      "properties": {
+        "type": { "const": "crash-down" },
+        "id": { "$ref": "common.schema.json#/$defs/id" },
+        "flight_in": { "type": "array", "description": "Slingshot's flight in, evenly spaced in time, ending over the landing", "items": { "$ref": "#/$defs/named_pose" } },
+        "landing": { "$ref": "common.schema.json#/$defs/pose", "description": "Where Slingshot's dropship sets the players down and waits" },
+        "flight_out": { "type": "array", "description": "Slingshot's flight away from the landing, evenly spaced in time", "items": { "$ref": "#/$defs/named_pose" } },
+        "wreck": { "$ref": "#/$defs/placed_object", "description": "The wreck, type is its SDB deployable" },
+        "explosives": { "$ref": "common.schema.json#/$defs/pose", "description": "The interaction point of the explosives cache" },
+        "explosives_prop": { "$ref": "common.schema.json#/$defs/pose", "description": "The explosive lying on the cache" },
+        "door": { "$ref": "common.schema.json#/$defs/pose", "description": "The interaction point on the wreck's door" },
+        "charge": { "$ref": "common.schema.json#/$defs/pose", "description": "The charge once it's planted on the door" },
+        "ship": { "$ref": "common.schema.json#/$defs/pose", "description": "Oilspill's dropship as a vehicle, where the wreck lay once the door is blown" },
+        "takeoff": { "$ref": "common.schema.json#/$defs/pose", "description": "Oilspill's repaired dropship taking off with the players" },
+        "exit": { "$ref": "common.schema.json#/$defs/pose", "description": "Where the repaired dropship flies to" },
+        "oilspill": { "$ref": "common.schema.json#/$defs/pose" },
+        "rivers": { "$ref": "common.schema.json#/$defs/pose" },
+        "boss": { "$ref": "common.schema.json#/$defs/pose", "description": "Where the Ultra Culex shows up" },
+        "wave_gates": { "type": "array", "description": "Where the creatures come from while the charge arms", "items": { "$ref": "#/$defs/named_pose" } },
+        "part_groups": {
+          "type": "array",
+          "description": "The parts, a group at a time, and the Chosen that come for each group",
+          "items": {
+            "type": "object",
+            "properties": {
+              "parts": { "type": "array", "description": "Carryable parts", "items": { "$ref": "#/$defs/named_pose" } },
+              "chosen": { "type": "array", "description": "One Chosen at each spot", "items": { "$ref": "#/$defs/named_pose" } }
+            },
+            "additionalProperties": false
+          }
+        },
+        "boss_wave": { "type": "array", "description": "The Chosen that come with the Ultra Culex", "items": { "$ref": "#/$defs/named_pose" } },
+        "settings": {
+          "type": "object",
+          "properties": {
+            "defend_seconds": { "$ref": "common.schema.json#/$defs/uint32" },
+            "darkslip_seconds": { "$ref": "common.schema.json#/$defs/uint32" },
+            "leave_seconds": { "$ref": "common.schema.json#/$defs/uint32" },
+            "wave_seconds": { "$ref": "common.schema.json#/$defs/uint32" },
+            "wave_size": { "$ref": "common.schema.json#/$defs/uint32" },
+            "max_alive": { "$ref": "common.schema.json#/$defs/uint32" },
+            "extra_alive_per_player": { "$ref": "common.schema.json#/$defs/uint32" },
+            "health_per_extra_player": { "type": "number", "minimum": 0 }
+          },
+          "additionalProperties": false
+        },
+        "source": { "$ref": "common.schema.json#/$defs/source" },
+        "edited": { "$ref": "common.schema.json#/$defs/edited" },
+        "notes": { "$ref": "common.schema.json#/$defs/notes" }
+      },
+      "required": ["type", "id"],
+      "additionalProperties": false
+    },
+    "named_pose": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "position": { "$ref": "common.schema.json#/$defs/vector3" },
+        "orientation": { "$ref": "common.schema.json#/$defs/quaternion" },
+        "monster": { "$ref": "common.schema.json#/$defs/uint32", "description": "The SDB monster spawned here, 0 for the default of the list" }
+      },
+      "required": ["name", "position"],
       "additionalProperties": false
     },
     "placed_object": {
