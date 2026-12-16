@@ -996,6 +996,11 @@ public class ProjectileSim
                 continue;
             }
 
+            if (entity is CharacterEntity && !_shard.Hostility.CanDamage(source, entity))
+            {
+                continue;
+            }
+
             proj.HitCount++;
             if (proj.Ammo.MaxHits != 0 && proj.HitCount >= proj.Ammo.MaxHits)
             {
