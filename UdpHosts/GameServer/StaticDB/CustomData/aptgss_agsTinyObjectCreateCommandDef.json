@@ -1298,15 +1298,18 @@
   },
   {
     "id": 1202980,
-    "comment": ""
+    "comment": "Grenade, Toxic impact",
+    "type": 119
   },
   {
     "id": 1203045,
-    "comment": ""
+    "comment": "[Auxiliary] Grenade, Tesla impact",
+    "type": 335
   },
   {
     "id": 1204969,
-    "comment": ""
+    "comment": "[Auxiliary] Grenade, Chemical impact",
+    "type": 331
   },
   {
     "id": 1205792,
@@ -2197,7 +2200,8 @@
   },
   {
     "id": 1591034,
-    "comment": ""
+    "comment": "[Auxiliary] Grenade, Freeze impact",
+    "type": 344
   },
   {
     "id": 1607347,
