@@ -25,6 +25,9 @@ public sealed class PopulationDirector
     private const float _memberGap = 1f;
     private const int _placementAttempts = 10;
 
+    // How far a wave's spot may move to land on the navmesh
+    private const float _spotSearch = 7f;
+
     // How far below and above a polygon's points the navmesh search reaches, hills inside the polygon included
     private const float _polygonNavMeshSearch = 50f;
 
@@ -203,6 +206,44 @@ public sealed class PopulationDirector
 
         _logger.Debug("{Caster} called {Count} NPCs of {TableId}", caster, spawned.Count, table.Id);
         return spawned;
+    }
+
+    /// <summary>
+    ///     Spawns a group around a spot, e.g. a thumper's wave. The group shares aggro and is leashed to
+    ///     <paramref name="home" />. Each NPC gets a level out of <paramref name="levels" />.
+    ///     <paramref name="countScale" /> scales the first member's count, the group's batch, and
+    ///     <paramref name="extraScale" /> the others', a fraction rounds up by chance.
+    /// </summary>
+    public IReadOnlyList<CharacterEntity> SpawnAt(SpawnGroup picked, Vector3 spot, Vector3 home, NumberRange levels, float countScale = 1f, float extraScale = 1f)
+    {
+        // A wave comes to fight, a herd's rules would have it only fight back
+        var rules = picked.AttacksOnSight == null ? GroupRules.For(picked) with { AttacksOnSight = true } : GroupRules.For(picked);
+        var center = PointNear(spot, _spotSearch, out _);
+        var group = new NpcGroup(home, rules);
+        var placed = new List<(Vector3 Position, float Radius)>();
+        foreach (var member in picked.Members)
+        {
+            var scaled = member.Count.Pick(_random) * (ReferenceEquals(member, picked.Members[0]) ? countScale : extraScale);
+            var count = (int)scaled + (_random.NextSingle() < scaled - (int)scaled ? 1 : 0);
+            for (; count > 0; count--)
+            {
+                var level = (byte)levels.Pick(_random);
+                var position = PlaceMember(center, rules.Spread, BodySize.ForMonster(member.Monster).Radius, placed);
+                var npc = _shard.EntityMan.SpawnCharacter(member.Monster, position, level: level);
+
+                // Without a wander center one that gave up a chase stands where it stopped, and only walking home clears it
+                _shard.AI.Wander(npc, home, rules.Spread);
+                if (npc.NpcMovement is { } movement)
+                {
+                    movement.Group = group;
+                }
+
+                group.Add(npc, home);
+            }
+        }
+
+        _logger.Debug("Spawned {Count} NPCs at {Spot}", group.Members.Count, center);
+        return group.Members;
     }
 
     private void Add(SpawnRegion region)

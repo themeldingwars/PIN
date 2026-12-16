@@ -1,0 +1,34 @@
+{
+  "$schema": "../schemas/creature-pools.schema.json",
+  "creature_pools": [
+    {
+      "id": "aranha",
+      "roles": {
+        "basic": [
+          {
+            "monster": 2345,
+            "count": [4, 6]
+          }
+        ],
+        "extra": [
+          {
+            "monster": 2344,
+            "weight": 3
+          },
+          {
+            "monster": 2343,
+            "count": [1, 2],
+            "weight": 2
+          }
+        ],
+        "heavy": [
+          {
+            "monster": 2346
+          }
+        ]
+      },
+      "distance": [20, 35],
+      "notes": "A guess for New Eden, no recording has a thumper there. The 1.0 wiki has Aranhas at New Eden thumpers, the roles copy the Sertao ones with Aranha Workers in place of the Ticks and a Giant Aranha as the heavy one. They crawl out 20 to 35 m from the thumper, closer than the 65 to 95 m of every wave in the replays, so they are seen coming out of the ground. No boss role, like in Sertao"
+    }
+  ]
+}

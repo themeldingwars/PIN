@@ -421,6 +421,48 @@ public static class Character_BaseController
         FriendsList.Update((INetworkPlayer)client, request);
     }
 
+    /// <summary>
+    ///     The scan hammer's plot asks for the veins around the character and only draws once it has an answer (Arcfield's
+    ///     reading of the client). Those within 300 m go out, how far the live server looked isn't recorded.
+    /// </summary>
+    [MessageID(GssCharacterCommand.FindNearbyResourceAreas)]
+    public static void FindNearbyResourceAreas(NetworkClient client, IShard shard, IPlayer player, ulong entityId, GamePacket packet)
+    {
+        var position = player.CharacterEntity.Position;
+        var found = new FoundResourceAreas
+        {
+            Data = [.. shard.ResourceAreas.Near(position, 300).Select(a => new ResourceArea { X = a.Center.X, Y = a.Center.Y, Radius = a.Radius, Seed = a.Seed, NodeTypeId = a.NodeType })],
+        };
+
+        client.NetChannels[ChannelType.ReliableGss].SendMessage(found, player.CharacterEntity.EntityId);
+    }
+
+    /// <summary>
+    ///     The scan hammer's report on the character's spot: its Crystite, or empty. The client's own check comes along,
+    ///     a spot it refused is empty too. A composition of only "salvage" items, such as the Useless Dirt outside every
+    ///     vein, sends the client's ResourceScans.lua into an endless loop (an Arcfield client test), so only Crystite goes
+    ///     out.
+    /// </summary>
+    [MessageID(GssCharacterCommand.GeographicalReportRequest)]
+    public static void GeographicalReportRequest(NetworkClient client, IShard shard, IPlayer player, ulong entityId, GamePacket packet)
+    {
+        var request = packet.Unpack<GeographicalReportRequest>();
+        var position = player.CharacterEntity.Position;
+        var shares = request.Feedback == AeroMessages.GSS.Character.Command.GeographicalReportRequest.ClientGeographicalReportRequestFeedback.OK
+            ? shard.ResourceAreas.Deposit(position, shard.CurrentTimeLong).Shares
+            : [];
+        var valid = shares.Count > 0;
+        var response = new GeographicalReportResponse
+        {
+            ScanId = valid ? shard.ResourceAreas.AddScan(player.CharacterEntity.EntityId, position) : 0,
+            Position = position,
+            Valid = valid ? (byte)1 : (byte)0,
+            Composition = [.. shares.Select(s => new ResourceCompositionData { ItemTypeId = s.ItemId, ResourceQuality = s.Quality, Percent = s.Percent })],
+        };
+
+        client.NetChannels[ChannelType.ReliableGss].SendMessage(response, player.CharacterEntity.EntityId);
+    }
+
     [MessageID(GssCharacterCommand.MapOpened)]
     public static void MapOpened(NetworkClient client, IShard shard, IPlayer player, ulong entityId, GamePacket packet)
     {

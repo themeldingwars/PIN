@@ -1,0 +1,4 @@
+{
+  "$schema": "../../schemas/zone.schema.json",
+  "creatures": "aranha"
+}

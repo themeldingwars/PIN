@@ -20,6 +20,8 @@ public static class BehaviorInstanceMap
     private const string _rangedHeavy = "Arch_MedRangedHumanoid_Base(triggerPullTime=2000,fireRestDuration=1500,combatDist=25)";
     private const string _sniper = "Arch_Sniper_Base(triggerPullTime=2500,fireRestDuration=3000,combatDist=40)";
     private const string _rangedCreature = "Arch_MedRanged_Base(triggerPullTime=1500,fireRestDuration=1000,combatDist=15)";
+    // Spaced by their weapon's reach, the combat distance only caps it
+    private const string _centauri = "Arch_MedRanged_Base(triggerPullTime=1500,fireRestDuration=1000,combatDist=25)";
     private const string _meleeCreature = "Arch_FullbodyMelee_Base(combatDist=3)";
     private const string _meleeHumanoid = "Arch_AdditiveMelee_Base(combatDist=1)";
     private const string _idle = "Stand";
@@ -67,12 +69,14 @@ public static class BehaviorInstanceMap
 
         // Ranged creatures / spitters (creature medium, giant spider, mosquito, aranha spit, hovering).
         [119] = _rangedCreature,
-        [334] = _rangedCreature,
-        [335] = _rangedCreature,
+        // Centauri Ticks, Spitters, Tick Spinners and Shield Crawlers
+        [334] = _centauri,
+        [335] = _centauri,
+        [337] = _centauri,
+        [338] = _centauri,
         [141] = _rangedCreature,
         [128] = _rangedCreature,
         [317] = _rangedCreature,
-        [318] = _rangedCreature,
         [377] = _rangedCreature,
 
         // Crash Down's Melding Carcass, Melding Culex, Melding Ultra Culex and Swamp Hisser, by their weapon types
@@ -88,6 +92,16 @@ public static class BehaviorInstanceMap
         [196] = _meleeCreature,
         [118] = _meleeCreature,
         [404] = _meleeCreature,
+
+        // Aranha Workers and Soldiers bite with a 2.6 m melee weapon, the Giant Aranha spits at 20 m.
+        [386] = "Arch_FullbodyMelee_Base(combatDist=2)",
+        [319] = "Arch_FullbodyMelee_Base(combatDist=2)",
+        [321] = _rangedCreature,
+
+        // The Spitting Aranha's weapon fires every 100 ms while the trigger is held, so the ranged creature's 1.5 s pull
+        // sprayed about 15 spits. It spits once and waits the 2.6 s of its weapon template (11952, one round a burst)
+        // instead, a guess from the template, no recording shows a Spitting Aranha fire.
+        [318] = "Arch_MedRanged_Base(singlePress=true,fireRestDuration=2600,combatDist=15)",
 
         // Melee humanoids (Chosen melee).
         [472] = _meleeHumanoid,

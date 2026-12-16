@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Creature pools, the creatures that attack in an area by role",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "creature_pools": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/$defs/id"
+          },
+          "roles": {
+            "type": "object",
+            "minProperties": 1,
+            "description": "What a wave plan's roles pick from, e.g. basic, extra and heavy. A role left out skips the groups that need it",
+            "propertyNames": {
+              "$ref": "common.schema.json#/$defs/id"
+            },
+            "additionalProperties": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "monster": {
+                    "$ref": "common.schema.json#/$defs/uint32",
+                    "description": "SDB monster id"
+                  },
+                  "count": {
+                    "$ref": "common.schema.json#/$defs/range",
+                    "description": "How many come when the role picks this one, 1 when left out"
+                  },
+                  "weight": {
+                    "$ref": "common.schema.json#/$defs/uint32",
+                    "minimum": 1,
+                    "description": "How often the role picks this one compared to the others, 1 when left out"
+                  }
+                },
+                "required": [
+                  "monster"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "distance": {
+            "$ref": "common.schema.json#/$defs/range",
+            "description": "How far from their target they come out in meters, the wave plan's distance when left out"
+          },
+          "source": {
+            "$ref": "common.schema.json#/$defs/source"
+          },
+          "edited": {
+            "$ref": "common.schema.json#/$defs/edited"
+          },
+          "notes": {
+            "$ref": "common.schema.json#/$defs/notes"
+          }
+        },
+        "required": [
+          "id",
+          "roles"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "creature_pools"
+  ],
+  "additionalProperties": false
+}

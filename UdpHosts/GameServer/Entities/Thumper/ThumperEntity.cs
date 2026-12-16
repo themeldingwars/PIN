@@ -18,7 +18,9 @@ public sealed class ThumperEntity : BaseAptitudeEntity, IAptitudeTarget
         uint nodeType,
         Vector3 position,
         CharacterEntity owner,
-        ResourceNodeBeaconCalldownCommandDef commandDef)
+        ResourceNodeBeaconCalldownCommandDef commandDef,
+        byte level,
+        uint maxHealth)
         : base(shard, eid, owner)
     {
         AeroEntityId = new EntityId() { Backing = EntityId, ControllerId = Controller.ResourceNode };
@@ -28,12 +30,17 @@ public sealed class ThumperEntity : BaseAptitudeEntity, IAptitudeTarget
         Position = position;
         LandedAbility = commandDef.LandedAbility;
         CompletedAbility = commandDef.CompletedAbility;
-        CalldownTimeMs = commandDef.CalldownTimeMs;
-        MaxHealth = (uint)commandDef.Health;
+        DeathAbility = commandDef.DeathAbility;
+        TouchdownMs = commandDef.CalldownTimeMs > 0 ? commandDef.CalldownTimeMs : 12_000;
+        Level = level;
+        MaxHealth = maxHealth;
         CurrentHealth = MaxHealth;
+        // With no duration the client completes the hold the moment E is pressed. 2 s is a guess, neither the SDB nor
+        // a recording has the duration.
         Interaction = new InteractionComponent()
         {
             Type = InteractionType.GenericHold,
+            DurationMs = 2000,
         };
         InitFields();
         InitViews();
@@ -58,9 +65,23 @@ public sealed class ThumperEntity : BaseAptitudeEntity, IAptitudeTarget
 
     public uint LandedAbility { get; set; }
     public uint CompletedAbility { get; set; }
-    public uint CalldownTimeMs { get; set; }
+    public uint DeathAbility { get; }
+
+    /// <summary>
+    ///     When it hits the ground after the calldown, inside LANDING: the row's calldown_time_ms, 12 s for every player
+    ///     thumper. That the recorded landed effects match it is Arcfield's reading, not checked here.
+    /// </summary>
+    public uint TouchdownMs { get; }
+    public byte Level { get; }
     public uint MaxHealth { get; private set; }
     public uint CurrentHealth { get; private set; }
+
+    /// <summary>Whether it touched down, it falls for the first 12 s of LANDING.</summary>
+    public bool OnGround { get; set; }
+
+    // Hit from touchdown until it starts to leave, nothing records one hit while it falls
+    public bool CanTakeDamage => CurrentHealth > 0 && OnGround
+                                 && StateInfo.State is >= (byte)ThumperState.LANDING and <= (byte)ThumperState.COMPLETED;
 
     public ushort StatusEffectsChangeTime_0 { get; set; }
     public ushort StatusEffectsChangeTime_1 { get; set; }
@@ -199,28 +220,31 @@ public sealed class ThumperEntity : BaseAptitudeEntity, IAptitudeTarget
         return StateInfo.State is (byte)ThumperState.THUMPING or (byte)ThumperState.COMPLETED;
     }
 
+    // Its owner while it thumps, anyone once it's full (patch 0.7.1725, nothing in 1962 says otherwise)
     public override bool CanBeInteractedBy(IEntity other)
     {
         return IsInteractable()
-               && other is CharacterEntity character
-               && Encounter.Instance.Participants.Contains(character.Player);
+               && other is CharacterEntity { IsPlayerControlled: true } character
+               && (StateInfo.State == (byte)ThumperState.COMPLETED || Encounter.Instance.Participants.Contains(character.Player));
     }
 
     private void InitFields()
     {
         HostilityInfo = new HostilityInfoData { Flags = 0 | HostilityInfoData.HostilityFlags.Faction, FactionId = 1 };
+        // OwnerId2 was 0 in the 1962 replay's keyframe of a fresh thumper
         ThumpingCharacterInfo = new ThumpingCharacterInfoStruct
         {
             OwnerId1 = Owner.AeroEntityId,
-            OwnerId2 = Owner.AeroEntityId,
+            OwnerId2 = new EntityId(),
             Owner = Owner.ToString(),
-            Unk = 0f,
+            Unk = 1f,
         };
+        // A calldown starts in AWAITING_CLEARANCE with its countdown 1 ms before its time, as in the 1962 replay
         StateInfo = new StateInfoStruct
         {
-            State = (byte)ThumperState.LANDING,
+            State = (byte)ThumperState.AWAITING_CLEARANCE,
             Time = Shard.CurrentTime,
-            CountdownTime = Shard.CurrentTime + CalldownTimeMs
+            CountdownTime = Shard.CurrentTime - 1
         };
     }
 

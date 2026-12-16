@@ -1918,7 +1918,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     ///     is attacking (the original server writes this for NPCs in combat). Pass null to clear when it leaves combat.
     /// </summary>
     /// <param name="target">The targeted character, or null for none</param>
-    public void SetNpcTarget(CharacterEntity target)
+    public void SetNpcTarget(IAptitudeTarget target)
     {
         Character_CombatView.NPCTargetObjIdProp = target?.AeroEntityId;
     }

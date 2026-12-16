@@ -1,0 +1,50 @@
+{
+  "$schema": "../schemas/wave-plans.schema.json",
+  "wave_plans": [
+    {
+      "id": "thumper",
+      "first_seconds": 6,
+      "interval_seconds": 30,
+      "distance": [70, 100],
+      "stages": [
+        {
+          "from_seconds": 0,
+          "every": 1,
+          "groups": [
+            {
+              "weight": 14,
+              "roles": ["basic"]
+            },
+            {
+              "weight": 33,
+              "roles": ["basic", "extra"]
+            },
+            {
+              "weight": 10,
+              "roles": ["basic", "extra", "extra"]
+            }
+          ]
+        },
+        {
+          "from_seconds": 60,
+          "every": 3,
+          "groups": [
+            {
+              "weight": 14,
+              "roles": ["basic", "extra", "heavy"]
+            },
+            {
+              "weight": 6,
+              "roles": ["basic", "extra", "extra", "heavy"]
+            }
+          ]
+        }
+      ],
+      "boss": {
+        "at_seconds": [180, 225],
+        "roles": ["basic", "extra", "boss"]
+      },
+      "notes": "From the Sertao thumps of the 1.6 replays: the first group 6 s into the thumping, then one about every 30 s, 70 to 100 m away. A group is a batch of the basic creature with no, one or two extras, weighted by how often each came, and from 60 s on every third group brings a heavy one. The 1.7 thumps in Diamond Head had their heavy groups from 120 s on, the plan keeps the Sertao timing everywhere. The boss group at 60 to 75 % full is from the 1.0 wiki and the 2014 guides for Devil's Tusk, no recording shows which group it was, so it takes the pool's boss role, and pools without one get none"
+    }
+  ]
+}
