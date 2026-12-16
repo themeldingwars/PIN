@@ -1788,7 +1788,8 @@
   },
   {
     "id": 1604732,
-    "comment": ""
+    "comment": "Confidence low. Lock-on warning 14116, kept alive by each Chosen Dropship volley; duration is a guess above the volley interval.",
+    "duration_ms": 1000
   },
   {
     "id": 1604885,

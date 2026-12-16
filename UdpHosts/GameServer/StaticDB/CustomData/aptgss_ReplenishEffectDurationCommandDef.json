@@ -2340,7 +2340,8 @@
   },
   {
     "id": 1620509,
-    "comment": ""
+    "effect_id": 14116,
+    "comment": "Confidence high. Chosen Dropship missile volley: the command before it applies 14116, the lock-on warning."
   },
   {
     "id": 1620535,
