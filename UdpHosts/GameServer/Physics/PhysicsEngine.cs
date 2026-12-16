@@ -668,7 +668,31 @@ public partial class PhysicsEngine
         _pendingPhysicsCommands.Enqueue(new PhysicsCommand(PhysicsOp.Remove, entity));
     }
 
-    public bool TryReportedPoseHit(Vector3 from, Vector3 to, ulong ignoreEntityId, uint time, uint reportedMaterial, float castRadius, float maxT, out SegmentRaycastHit hit, uint shotTime = 0, List<ulong>? exclude = null, uint? shooterPoseTime = null)
+    public bool TryCatchAllSpan(ulong entityId, Vector3 from, Vector3 to, uint time, out float enter, out float exit)
+    {
+        enter = 0f;
+        exit = 0f;
+        var length = Vector3.Distance(from, to);
+        if (length < 0.01f || !_movement.TryGetCharacter(entityId, out var character) || character.Collision == null || CatchAllCylinder(character) is not { } cylinder)
+        {
+            return false;
+        }
+
+        character.TryGetInterpolatedPose(CharacterEntity.ClientTickAt(time), null, out var position, out _, out _, time - CharacterEntity.ClientPoseArrivalMs);
+        var scale = character.Collision.Scale > 0f ? character.Collision.Scale : 1f;
+        var center = position + (cylinder.Origin * scale);
+        var direction = (to - from) / length;
+        if (!RayVerticalCylinderSpan(from, direction, center, (cylinder.Radius * scale) + _catchAllMarkerMargin, (cylinder.HalfHeight * scale) + _catchAllMarkerMargin, out enter, out exit))
+        {
+            return false;
+        }
+
+        enter = MathF.Max(enter, 0f);
+        exit = MathF.Min(exit, length);
+        return exit >= enter;
+    }
+
+    public bool TryReportedPoseHit(Vector3 from, Vector3 to, ulong ignoreEntityId, uint time, uint reportedMaterial, float castRadius, float maxT, out SegmentRaycastHit hit, uint shotTime = 0, List<ulong>? exclude = null, uint? shooterPoseTime = null, Vector3? reportedPoint = null)
     {
         AssertSimulationThread();
         hit = default;
@@ -680,7 +704,8 @@ public partial class PhysicsEngine
         }
 
         var direction = (to - from) / length;
-        var bestT = MathF.Min(maxT, length);
+        var limitT = MathF.Min(maxT, length);
+        var bestKey = float.MaxValue;
         foreach (var (entityId, handle) in _entityIdToBody)
         {
             var isShooter = entityId == ignoreEntityId;
@@ -707,7 +732,13 @@ public partial class PhysicsEngine
 
             var scale = character.Collision.Scale > 0f ? character.Collision.Scale : 1f;
             var center = position + (cylinder.Origin * scale);
-            if (!RayVerticalCylinder(from, direction, center, (cylinder.Radius * scale) + castRadius, (cylinder.HalfHeight * scale) + castRadius, out var t) || t >= bestT || (isShooter && t <= 0f))
+            if (!RayVerticalCylinder(from, direction, center, (cylinder.Radius * scale) + castRadius, (cylinder.HalfHeight * scale) + castRadius, out var t) || t >= limitT || (isShooter && t <= 0f))
+            {
+                continue;
+            }
+
+            var key = reportedPoint is { } point ? Vector3.Distance(point, center) : t;
+            if (key >= bestKey)
             {
                 continue;
             }
@@ -719,12 +750,13 @@ public partial class PhysicsEngine
                 continue;
             }
 
-            bestT = t;
+            bestKey = key;
+            var hitT = reportedPoint is { } reportedAt ? Math.Clamp(Vector3.Dot(reportedAt - from, direction), t, limitT) : t;
             hit = new SegmentRaycastHit
             {
                 Hit = true,
-                T = t,
-                HitPosition = from + (direction * t),
+                T = hitT,
+                HitPosition = from + (direction * hitT),
                 Normal = -direction,
                 HitEntityId = entityId,
                 ChildIndex = childIndex,
@@ -1288,12 +1320,23 @@ public partial class PhysicsEngine
     private static bool RayVerticalCylinder(Vector3 origin, Vector3 direction, Vector3 center, float radius, float halfHeight, out float t)
     {
         t = 0f;
+        if (!RayVerticalCylinderSpan(origin, direction, center, radius, halfHeight, out var enter, out _))
+        {
+            return false;
+        }
+
+        t = MathF.Max(enter, 0f);
+        return true;
+    }
+
+    private static bool RayVerticalCylinderSpan(Vector3 origin, Vector3 direction, Vector3 center, float radius, float halfHeight, out float enter, out float exit)
+    {
         var o = origin - center;
         var a = (direction.X * direction.X) + (direction.Y * direction.Y);
         var b = 2f * ((o.X * direction.X) + (o.Y * direction.Y));
         var c = (o.X * o.X) + (o.Y * o.Y) - (radius * radius);
-        var enter = float.NegativeInfinity;
-        var exit = float.PositiveInfinity;
+        enter = float.NegativeInfinity;
+        exit = float.PositiveInfinity;
         if (a > 1e-8f)
         {
             var disc = (b * b) - (4f * a * c);
@@ -1323,13 +1366,7 @@ public partial class PhysicsEngine
             return false;
         }
 
-        if (exit < enter || exit < 0f)
-        {
-            return false;
-        }
-
-        t = MathF.Max(enter, 0f);
-        return true;
+        return exit >= enter && exit >= 0f;
     }
 
     private static float DistanceToSegment(Vector3 point, Vector3 from, Vector3 to)
@@ -1701,9 +1738,34 @@ public partial class PhysicsEngine
         {
             cylinder = (catchAll.Origin, catchAll.Radius, catchAll.Height / 2f);
         }
+        else if (poseDef?.Shapes.TryGetValue("CatchAll", out var hkxDef) == true && hkxDef is PoseLoader.PoseData.HKXShapeDef hkx)
+        {
+            cylinder = HkxCatchAllCylinder(hkx);
+        }
 
         _catchAllCylinders[collisionId] = cylinder;
         return cylinder;
+    }
+
+    private (Vector3 Origin, float Radius, float HalfHeight)? HkxCatchAllCylinder(PoseLoader.PoseData.HKXShapeDef hkx)
+    {
+        var statics = LoadRigidBody(hkx.Filename);
+        if (statics.Length == 0)
+        {
+            return null;
+        }
+
+        var min = new Vector3(float.MaxValue);
+        var max = new Vector3(float.MinValue);
+        foreach (var stat in statics)
+        {
+            Simulation.Shapes.UpdateBounds(stat.Pose, stat.Shape, out var bounds);
+            min = Vector3.Min(min, bounds.Min);
+            max = Vector3.Max(max, bounds.Max);
+        }
+
+        var half = (max - min) / 2f;
+        return (hkx.Origin + ((min + max) / 2f), MathF.Max(half.X, half.Y), half.Z);
     }
 
     private bool TryPickReportedChild(TypedIndex shape, uint reportedMaterial, out int childIndex)

@@ -316,7 +316,7 @@ public class ProjectileSim
             {
                 var reported = TryPeekReport(projectile, out var reportedMaterial, out var reportedStep);
                 var reportedPoseTime = reportedStep - playerShooter.ProcessDelay.DelayMs;
-                if (reported && _shard.Physics.TryReportedPoseHit(projectile.PreviousPosition, projectile.CurrentPosition, projectile.EntityId, reportedPoseTime, reportedMaterial, projectile.Ammo.RagdollCastRadius, hit.Hit ? hit.T : float.MaxValue, out var reportedHit, reportedStep, projectile.PassedEntityIds, shooterPoseTime: reportedStep))
+                if (reported && _shard.Physics.TryReportedPoseHit(projectile.PreviousPosition, projectile.CurrentPosition, projectile.EntityId, reportedPoseTime, reportedMaterial, projectile.Ammo.RagdollCastRadius, hit.Hit ? hit.T : float.MaxValue, out var reportedHit, reportedStep, projectile.PassedEntityIds, shooterPoseTime: reportedStep, reportedPoint: ReportedPoint(projectile)))
                 {
                     hit = reportedHit;
                 }
@@ -658,7 +658,7 @@ public class ProjectileSim
         projectile.MissedSegments = null;
         foreach (var (from, to, time) in segments)
         {
-            if (_shard.Physics.TryReportedPoseHit(from, to, projectile.EntityId, poseTime, reported, projectile.Ammo.RagdollCastRadius, float.MaxValue, out hit, time, shooterPoseTime: ClientStepStart(projectile, time)))
+            if (_shard.Physics.TryReportedPoseHit(from, to, projectile.EntityId, poseTime, reported, projectile.Ammo.RagdollCastRadius, float.MaxValue, out hit, time, shooterPoseTime: ClientStepStart(projectile, time), reportedPoint: ReportedPoint(projectile)))
             {
                 _logger.Debug("Projectile trace={Trace} late reported hit on {Entity} at {Position}, segment from {Age}ms", projectile.TraceId, hit.HitEntityId, hit.HitPosition, unchecked(time - projectile.StartTime));
                 return true;
@@ -701,6 +701,11 @@ public class ProjectileSim
         step = projectile.FireTime + offset;
         hitAfterFireMs = offset + report.HitOffsetMs;
         return material != 0;
+    }
+
+    private Vector3? ReportedPoint(ActiveProjectile projectile)
+    {
+        return TryPeekReport(projectile, out _, out _, out var hitAfterFireMs) ? PathPositionAt(projectile, projectile.FireTime + (uint)MathF.Max(0f, hitAfterFireMs)) : null;
     }
 
     private uint TakeReportedMaterial(ActiveProjectile projectile)
@@ -748,7 +753,18 @@ public class ProjectileSim
 
         var crossing = CrossingAfterFireMs(projectile, hit, segmentTime, currentTime, out var msPerMeter);
         var tolerance = MathF.Max(_reportTimeToleranceMs, _catchAllCrossingMeters * msPerMeter);
-        return MathF.Abs(reportedAfterFireMs - crossing) <= tolerance;
+        if (MathF.Abs(reportedAfterFireMs - crossing) <= tolerance)
+        {
+            return true;
+        }
+
+        if (!_shard.Physics.TryCatchAllSpan(hit.HitEntityId, projectile.PreviousPosition, projectile.CurrentPosition, segmentTime, out var enter, out var exit))
+        {
+            return false;
+        }
+
+        var segmentStart = crossing - (hit.T * msPerMeter);
+        return reportedAfterFireMs >= segmentStart + (enter * msPerMeter) - tolerance && reportedAfterFireMs <= segmentStart + (exit * msPerMeter) + tolerance;
     }
 
     private bool ReportMayBeInFlight(ActiveProjectile projectile, SegmentRaycastHit hit, uint segmentTime, uint currentTime)
