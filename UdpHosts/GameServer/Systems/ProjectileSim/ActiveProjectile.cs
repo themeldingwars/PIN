@@ -25,13 +25,19 @@ public struct ActiveProjectile
     public Vector3 PreviousPosition;
     public Vector3 DrunkOffset;
 
+    public Vector3 SegmentPosition;
+    public Vector3 SegmentEnd;
+    public Vector3 SegmentVelocity;
+    public Vector3 Down;
+    public uint SegmentTime;
+
     public uint StartTime;
     public uint StepTime;
     public uint FireTime;
     public uint LifetimeMs;
 
     public float Range;
-    public byte BouncesRemaining;
+    public uint BounceCount;
     public byte HitsRemaining;
     public bool IsAlive;
     public bool HasHit;

@@ -385,6 +385,21 @@ public class SDBUtils
             alt = GetDetailedWeaponTemplateInfo(mainUnderbarrel.WeaponTypeId, main.UnderbarrelId, true);
         }
 
+        if (alt != null)
+        {
+            alt.AmmoId = main.ModuleAmmoId ?? alt.AmmoId;
+            alt.ModuleRangeMult = main.ModuleRangeMult;
+            alt.ModuleBaseClipSizeMult = main.ModuleBaseClipSizeMult;
+            alt.ModuleRoundsPerBurstMult = main.ModuleRoundsPerBurstMult;
+            alt.ModuleClipRegenMsMult = main.ModuleClipRegenMsMult;
+            alt.ModuleReloadTimeMult = main.ModuleReloadTimeMult;
+            alt.ModuleMsPerBurstMult = main.ModuleMsPerBurstMult;
+            alt.ModuleMinDamageMult = main.ModuleMinDamageMult;
+            alt.ModuleDamagePerRoundMult = main.ModuleDamagePerRoundMult;
+            alt.ModuleHeadshotMultMult = main.ModuleHeadshotMultMult;
+            alt.ModuleMaxSpreadMult = main.ModuleMaxSpreadMult;
+        }
+
         return new WeaponInfoResult() { Main = main, Alt = alt, ScopeStatusFx = scopeStatusFx };
     }
 
@@ -564,6 +579,17 @@ public class SDBUtils
                             result.MsAgilityReturn = WeaponTemplateModifier(result.MsAgilityReturn, moduleModifiers.MsAgilityReturn);
                             result.MsAgilityReturnDelay = WeaponTemplateModifier(result.MsAgilityReturnDelay, moduleModifiers.MsAgilityReturnDelay);
                             result.MsReturn = WeaponTemplateModifier(result.MsReturn, moduleModifiers.MsReturn);
+                            result.ModuleAmmoId = moduleModifiers.DefaultAmmoId ?? result.ModuleAmmoId;
+                            result.ModuleRangeMult = ModuleMultiplier(result.ModuleRangeMult, moduleModifiers.RangeMult);
+                            result.ModuleBaseClipSizeMult = ModuleMultiplier(result.ModuleBaseClipSizeMult, moduleModifiers.BaseClipSizeMult);
+                            result.ModuleRoundsPerBurstMult = ModuleMultiplier(result.ModuleRoundsPerBurstMult, moduleModifiers.RoundsPerBurstMult);
+                            result.ModuleClipRegenMsMult = ModuleMultiplier(result.ModuleClipRegenMsMult, moduleModifiers.ClipRegenMsMult);
+                            result.ModuleReloadTimeMult = ModuleMultiplier(result.ModuleReloadTimeMult, moduleModifiers.ReloadTimeMult);
+                            result.ModuleMsPerBurstMult = ModuleMultiplier(result.ModuleMsPerBurstMult, moduleModifiers.MsPerBurstMult);
+                            result.ModuleMinDamageMult = ModuleMultiplier(result.ModuleMinDamageMult, moduleModifiers.MinDamageMult);
+                            result.ModuleDamagePerRoundMult = ModuleMultiplier(result.ModuleDamagePerRoundMult, moduleModifiers.DamagePerRoundMult);
+                            result.ModuleHeadshotMultMult = ModuleMultiplier(result.ModuleHeadshotMultMult, moduleModifiers.HeadshotMultMult);
+                            result.ModuleMaxSpreadMult = ModuleMultiplier(result.ModuleMaxSpreadMult, moduleModifiers.MaxSpreadMult);
                         }
                     }
                 }
@@ -635,6 +661,8 @@ public class SDBUtils
         return (ushort)((baseValue * (multiplierValue ?? 1)) + (modifierValue ?? 0));
     }
 
+    private static float ModuleMultiplier(float current, float multiplier) => multiplier > 0f ? current * multiplier : current;
+
     private static float WeaponTemplateModifier(float baseValue, float? modifierValue, float? multiplierValue = 1)
     {
         return (float)((baseValue * (multiplierValue ?? 1)) + (modifierValue ?? 0));
@@ -657,6 +685,18 @@ public class WeaponTemplateResult
 
     // Debug
     public string DebugName;
+
+    public ushort? ModuleAmmoId;
+    public float ModuleRangeMult = 1f;
+    public float ModuleBaseClipSizeMult = 1f;
+    public float ModuleRoundsPerBurstMult = 1f;
+    public float ModuleClipRegenMsMult = 1f;
+    public float ModuleReloadTimeMult = 1f;
+    public float ModuleMsPerBurstMult = 1f;
+    public float ModuleMinDamageMult = 1f;
+    public float ModuleDamagePerRoundMult = 1f;
+    public float ModuleHeadshotMultMult = 1f;
+    public float ModuleMaxSpreadMult = 1f;
 
     // Components
     public uint ScopeId;

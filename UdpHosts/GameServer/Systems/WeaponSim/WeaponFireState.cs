@@ -112,6 +112,12 @@ public class WeaponFireState
     // Client time of the FireBurst that set TriggerHeld; used to (re)start firing with client timing.
     public uint TriggerHeldTime;
 
+    public uint HeatMs;
+
+    public uint HeatTime;
+
+    public uint OverheatUntil;
+
     public void Reset(bool keepRounds = false)
     {
         State = WeaponFireStateEnum.Idle;

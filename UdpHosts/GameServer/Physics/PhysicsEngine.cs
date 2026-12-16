@@ -71,6 +71,7 @@ public partial class PhysicsEngine
     private readonly ConcurrentQueue<PhysicsCommand> _pendingPhysicsCommands = new();
 
     private readonly Dictionary<uint, (Vector3 Origin, float Radius, float HalfHeight)?> _catchAllCylinders = [];
+    private readonly Dictionary<uint, List<(Vector3 Origin, float Radius, float HalfHeight)>> _poseCylinders = [];
 
     private readonly TypedIndex _fallbackShape;
     private int _simThreadId;
@@ -642,7 +643,7 @@ public partial class PhysicsEngine
         _pendingPhysicsCommands.Enqueue(new PhysicsCommand(PhysicsOp.Remove, entity));
     }
 
-    public bool TryReportedPoseHit(Vector3 from, Vector3 to, ulong ignoreEntityId, uint time, uint reportedMaterial, float castRadius, float maxT, out SegmentRaycastHit hit, uint shotTime = 0, List<ulong>? exclude = null)
+    public bool TryReportedPoseHit(Vector3 from, Vector3 to, ulong ignoreEntityId, uint time, uint reportedMaterial, float castRadius, float maxT, out SegmentRaycastHit hit, uint shotTime = 0, List<ulong>? exclude = null, uint? shooterPoseTime = null)
     {
         AssertSimulationThread();
         hit = default;
@@ -657,7 +658,8 @@ public partial class PhysicsEngine
         var bestT = MathF.Min(maxT, length);
         foreach (var (entityId, handle) in _entityIdToBody)
         {
-            if (entityId == ignoreEntityId || (exclude != null && exclude.Contains(entityId)) || !_movement.TryGetCharacter(entityId, out var character) || !(character.IsHittable || BecameUnhittableAfter(entityId, shotTime)) || character.Collision == null)
+            var isShooter = entityId == ignoreEntityId;
+            if ((isShooter && shooterPoseTime == null) || (exclude != null && exclude.Contains(entityId)) || !_movement.TryGetCharacter(entityId, out var character) || !(character.IsHittable || BecameUnhittableAfter(entityId, shotTime)) || character.Collision == null)
             {
                 continue;
             }
@@ -667,10 +669,20 @@ public partial class PhysicsEngine
                 continue;
             }
 
-            character.TryGetSampledPose(time, out var position, out var orientation);
+            Vector3 position;
+            Quaternion orientation;
+            if (isShooter)
+            {
+                character.TryGetInterpolatedPose(shooterPoseTime.GetValueOrDefault(), null, out position, out orientation, out _);
+            }
+            else
+            {
+                character.TryGetInterpolatedPose(CharacterEntity.ClientTickAt(time), null, out position, out orientation, out _, time - CharacterEntity.ClientPoseArrivalMs);
+            }
+
             var scale = character.Collision.Scale > 0f ? character.Collision.Scale : 1f;
             var center = position + (cylinder.Origin * scale);
-            if (!RayVerticalCylinder(from, direction, center, (cylinder.Radius * scale) + castRadius, (cylinder.HalfHeight * scale) + castRadius, out var t) || t >= bestT)
+            if (!RayVerticalCylinder(from, direction, center, (cylinder.Radius * scale) + castRadius, (cylinder.HalfHeight * scale) + castRadius, out var t) || t >= bestT || (isShooter && t <= 0f))
             {
                 continue;
             }
@@ -720,7 +732,7 @@ public partial class PhysicsEngine
                 continue;
             }
 
-            if (!character.TryGetSampledPose(time, out var position, out var orientation))
+            if (!character.TryGetInterpolatedPose(CharacterEntity.ClientTickAt(time), null, out var position, out var orientation, out _, time - CharacterEntity.ClientPoseArrivalMs))
             {
                 continue;
             }
@@ -998,6 +1010,98 @@ public partial class PhysicsEngine
 
         var critical = poseShapeData.ShapeFlags.Headshot || SDBInterface.GetPhysicsMaterial((uint)poseShapeData.Material)?.IsCritHit == 1;
         return ((uint)poseShapeData.Material, critical);
+    }
+
+    public bool TryCatchAllNormalAt(ulong entityId, Vector3 from, Vector3 to, uint poseTime, out Vector3 normal, bool ownPose = false)
+    {
+        AssertSimulationThread();
+
+        normal = default;
+        var path = to - from;
+        var length = path.Length();
+        if (length < 1e-4f
+            || !_movement.TryGetCharacter(entityId, out var character)
+            || character.Collision == null
+            || !_entityIdToBody.TryGetValue(entityId, out var handle))
+        {
+            return false;
+        }
+
+        Vector3 position;
+        if (ownPose)
+        {
+            character.TryGetInterpolatedPose(poseTime, null, out position, out _, out _);
+        }
+        else if (!character.TryGetInterpolatedPose(CharacterEntity.ClientTickAt(poseTime), null, out position, out _, out _, poseTime - CharacterEntity.ClientPoseArrivalMs))
+        {
+            position = Simulation.Bodies[handle].Pose.Position;
+        }
+
+        var scale = character.Collision.Scale > 0f ? character.Collision.Scale : 1f;
+        var direction = path / length;
+        var first = float.MaxValue;
+        foreach (var cylinder in PoseCylinders(character))
+        {
+            var center = position + (cylinder.Origin * scale);
+            var radius = (cylinder.Radius * scale) + _catchAllMarkerMargin;
+            if (cylinder.HalfHeight < 0f)
+            {
+                var offset = from - center;
+                var along = Vector3.Dot(offset, direction);
+                var inside = (along * along) - offset.LengthSquared() + (radius * radius);
+                var entry = inside < 0f ? -1f : -along - MathF.Sqrt(inside);
+                if (entry <= 0f || entry > length || entry >= first)
+                {
+                    continue;
+                }
+
+                first = entry;
+                normal = Vector3.Normalize(from + (direction * entry) - center);
+                continue;
+            }
+
+            var halfHeight = (cylinder.HalfHeight * scale) + _catchAllMarkerMargin;
+            if (!RayVerticalCylinder(from, direction, center, radius, halfHeight, out var t) || t <= 0f || t > length || t >= first)
+            {
+                continue;
+            }
+
+            first = t;
+            var local = from + (direction * t) - center;
+            normal = MathF.Abs(local.Z) >= halfHeight - 0.001f
+                ? new Vector3(0f, 0f, MathF.Sign(local.Z))
+                : Vector3.Normalize(new Vector3(local.X, local.Y, 0f));
+        }
+
+        return first < float.MaxValue;
+    }
+
+    public Vector3 CatchAllNormal(SegmentRaycastHit hit, Vector3 from, Vector3 to)
+    {
+        AssertSimulationThread();
+
+        var path = to - from;
+        if (path.LengthSquared() < 1e-8f || (hit.Collidable.Mobility != CollidableMobility.Kinematic && hit.Collidable.Mobility != CollidableMobility.Dynamic))
+        {
+            return hit.Normal;
+        }
+
+        var posePosition = hit.HasTestedBodyPose ? hit.TestedBodyPose.Position : Simulation.Bodies[hit.Collidable.BodyHandle].Pose.Position;
+        hit.RayOrigin = from;
+        hit.RayDirection = Vector3.Normalize(path);
+        return CatchAllEntry(hit, posePosition).Normal;
+    }
+
+    public bool BouncesBullets(SegmentRaycastHit hit)
+    {
+        AssertSimulationThread();
+
+        if (hit.HitEntityId == 0 || (hit.Collidable.Mobility != CollidableMobility.Kinematic && hit.Collidable.Mobility != CollidableMobility.Dynamic))
+        {
+            return false;
+        }
+
+        return TryGetActivePoseShapeData(hit.Collidable, hit.ChildIndex, out var poseShapeData) && poseShapeData.ShapeFlags.BounceBullets;
     }
 
     public bool IsCriticalHit(SegmentRaycastHit hit)
@@ -1465,6 +1569,39 @@ public partial class PhysicsEngine
             ? new Vector3(0f, 0f, MathF.Sign(local.Z))
             : Vector3.Normalize(new Vector3(local.X, local.Y, 0f));
         return (position, normal);
+    }
+
+    private List<(Vector3 Origin, float Radius, float HalfHeight)> PoseCylinders(CharacterEntity character)
+    {
+        var collisionId = GetCharacterPoseAsset(character).AssetId;
+        if (_poseCylinders.TryGetValue(collisionId, out var cached))
+        {
+            return cached;
+        }
+
+        var cylinders = new List<(Vector3, float, float)>();
+        if (PoseLoader.TryLoad(collisionId.ToString("D8"), out var poseDef) && poseDef != null)
+        {
+            foreach (var shape in poseDef.Shapes.Values)
+            {
+                if (shape.Flags.NpcWarning || shape.Flags.NpcQueryOnly || shape.Flags.IgnoreProjectiles)
+                {
+                    continue;
+                }
+
+                if (shape is PoseLoader.PoseData.CylinderShapeDef cylinder)
+                {
+                    cylinders.Add((cylinder.Origin, cylinder.Radius, cylinder.Height / 2f));
+                }
+                else if (shape is PoseLoader.PoseData.SphereShapeDef sphere)
+                {
+                    cylinders.Add((sphere.Origin, sphere.Radius, -1f));
+                }
+            }
+        }
+
+        _poseCylinders[collisionId] = cylinders;
+        return cylinders;
     }
 
     private (Vector3 Origin, float Radius, float HalfHeight)? CatchAllCylinder(CharacterEntity character)

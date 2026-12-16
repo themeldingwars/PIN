@@ -57,7 +57,9 @@ public record struct WeaponProfile
     {
         var mainProfile = FromTemplate(weaponId, main);
         var altProfile = alt != null ? FromTemplate(weaponId, alt) : mainProfile;
+        RemoveModuleMultipliers(ref mainProfile, main, attributes);
         ApplyAttributes(ref mainProfile, ref altProfile, attributes);
+        ApplyModuleMultipliers(ref mainProfile, ref altProfile, main, attributes);
         return (mainProfile, alt != null ? altProfile : null);
     }
 
@@ -230,6 +232,128 @@ public record struct WeaponProfile
         {
             main.MaxAmmo = ScaleUShort(main.MaxAmmo, ammoBonus);
             alt.MaxAmmo = ScaleUShort(alt.MaxAmmo, ammoBonus);
+        }
+    }
+
+    private static void RemoveModuleMultipliers(ref WeaponProfile main, WeaponTemplateResult template, Dictionary<ushort, float> attributes)
+    {
+        if (TryGetAttribute(attributes, ItemAttributeId.RateOfFire, out var rateOfFire) && RoundHalfAway(rateOfFire) != 0)
+        {
+            main.MsPerBurst = (uint)RoundHalfAway(main.MsPerBurst / template.ModuleMsPerBurstMult);
+            main.MsBurstDuration = (uint)RoundHalfAway(main.MsBurstDuration / template.ModuleMsPerBurstMult);
+        }
+
+        if (TryGetAttribute(attributes, ItemAttributeId.WeaponReloadSpeed, out _))
+        {
+            main.ReloadTime = (uint)RoundHalfAway(main.ReloadTime / template.ModuleReloadTimeMult);
+        }
+
+        if (TryGetAttribute(attributes, ItemAttributeId.WeaponSpread, out _))
+        {
+            main.BaseSpreadPct /= template.ModuleMaxSpreadMult;
+            main.OtherSpreadPct /= template.ModuleMaxSpreadMult;
+        }
+
+        if (TryGetAttribute(attributes, ItemAttributeId.HeadshotDamage, out _))
+        {
+            main.HeadshotMult /= template.ModuleHeadshotMultMult;
+        }
+
+        if (TryGetAttribute(attributes, ItemAttributeId.WeaponRange, out _))
+        {
+            main.Range /= template.ModuleRangeMult;
+        }
+
+        if (TryGetAttribute(attributes, ItemAttributeId.WeaponDamage, out _))
+        {
+            main.DamagePerRound = RoundHalfAway(main.DamagePerRound / template.ModuleDamagePerRoundMult);
+        }
+
+        if (TryGetAttribute(attributes, ItemAttributeId.WeaponMinimumDamage, out _))
+        {
+            main.MinDamage = RoundHalfAway(main.MinDamage / template.ModuleMinDamageMult);
+        }
+
+        if (TryGetAttribute(attributes, ItemAttributeId.RoundsPerBurst, out var roundsPerBurst) && RoundHalfAway(roundsPerBurst) != 0)
+        {
+            main.RoundsPerBurst = (byte)Math.Clamp(RoundHalfAway(main.RoundsPerBurst / template.ModuleRoundsPerBurstMult), 0, byte.MaxValue);
+        }
+
+        if (TryGetAttribute(attributes, ItemAttributeId.WeaponMagazineSize, out _))
+        {
+            main.BaseClipSize = (ushort)Math.Clamp(RoundHalfAway(main.BaseClipSize / template.ModuleBaseClipSizeMult), 0, ushort.MaxValue);
+        }
+
+        if (TryGetAttribute(attributes, ItemAttributeId.AmmoRegeneration, out _))
+        {
+            main.ClipRegenMs = (uint)RoundHalfAway(main.ClipRegenMs / template.ModuleClipRegenMsMult);
+        }
+    }
+
+    private static void ApplyModuleMultipliers(ref WeaponProfile main, ref WeaponProfile alt, WeaponTemplateResult template, Dictionary<ushort, float> attributes)
+    {
+        if (TryGetAttribute(attributes, ItemAttributeId.RateOfFire, out var rateOfFire) && RoundHalfAway(rateOfFire) != 0)
+        {
+            main.MsPerBurst = ScaleMs(main.MsPerBurst, template.ModuleMsPerBurstMult);
+            alt.MsPerBurst = ScaleMs(alt.MsPerBurst, template.ModuleMsPerBurstMult);
+            main.MsBurstDuration = ScaleMs(main.MsBurstDuration, template.ModuleMsPerBurstMult);
+            alt.MsBurstDuration = ScaleMs(alt.MsBurstDuration, template.ModuleMsPerBurstMult);
+        }
+
+        if (TryGetAttribute(attributes, ItemAttributeId.WeaponReloadSpeed, out _))
+        {
+            main.ReloadTime = ScaleMs(main.ReloadTime, template.ModuleReloadTimeMult);
+            alt.ReloadTime = ScaleMs(alt.ReloadTime, template.ModuleReloadTimeMult);
+        }
+
+        if (TryGetAttribute(attributes, ItemAttributeId.WeaponSpread, out _))
+        {
+            main.BaseSpreadPct *= template.ModuleMaxSpreadMult;
+            main.OtherSpreadPct *= template.ModuleMaxSpreadMult;
+            alt.BaseSpreadPct *= template.ModuleMaxSpreadMult;
+            alt.OtherSpreadPct *= template.ModuleMaxSpreadMult;
+        }
+
+        if (TryGetAttribute(attributes, ItemAttributeId.HeadshotDamage, out _))
+        {
+            main.HeadshotMult *= template.ModuleHeadshotMultMult;
+            alt.HeadshotMult *= template.ModuleHeadshotMultMult;
+        }
+
+        if (TryGetAttribute(attributes, ItemAttributeId.WeaponRange, out _))
+        {
+            main.Range *= template.ModuleRangeMult;
+            alt.Range *= template.ModuleRangeMult;
+        }
+
+        if (TryGetAttribute(attributes, ItemAttributeId.WeaponDamage, out _))
+        {
+            main.DamagePerRound = RoundHalfAway(main.DamagePerRound * template.ModuleDamagePerRoundMult);
+            alt.DamagePerRound = RoundHalfAway(alt.DamagePerRound * template.ModuleDamagePerRoundMult);
+        }
+
+        if (TryGetAttribute(attributes, ItemAttributeId.WeaponMinimumDamage, out _))
+        {
+            main.MinDamage = RoundHalfAway(main.MinDamage * template.ModuleMinDamageMult);
+            alt.MinDamage = RoundHalfAway(alt.MinDamage * template.ModuleMinDamageMult);
+        }
+
+        if (TryGetAttribute(attributes, ItemAttributeId.RoundsPerBurst, out var roundsPerBurst) && RoundHalfAway(roundsPerBurst) != 0)
+        {
+            main.RoundsPerBurst = (byte)Math.Clamp(RoundHalfAway(main.RoundsPerBurst * template.ModuleRoundsPerBurstMult), 0, byte.MaxValue);
+            alt.RoundsPerBurst = (byte)Math.Clamp(RoundHalfAway(alt.RoundsPerBurst * template.ModuleRoundsPerBurstMult), 0, byte.MaxValue);
+        }
+
+        if (TryGetAttribute(attributes, ItemAttributeId.WeaponMagazineSize, out _))
+        {
+            main.BaseClipSize = ScaleUShort(main.BaseClipSize, template.ModuleBaseClipSizeMult);
+            alt.BaseClipSize = ScaleUShort(alt.BaseClipSize, template.ModuleBaseClipSizeMult);
+        }
+
+        if (TryGetAttribute(attributes, ItemAttributeId.AmmoRegeneration, out _))
+        {
+            main.ClipRegenMs = ScaleMs(main.ClipRegenMs, template.ModuleClipRegenMsMult);
+            alt.ClipRegenMs = ScaleMs(alt.ClipRegenMs, template.ModuleClipRegenMsMult);
         }
     }
 

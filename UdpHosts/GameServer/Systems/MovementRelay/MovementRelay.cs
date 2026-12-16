@@ -56,7 +56,7 @@ public class MovementRelay
 
         if (input.InterpolationDelay > 0 && character.InterpolationDelayMs != input.InterpolationDelay * 5u)
         {
-            _logger.Information("{Character} interpolation delay {Old} -> {New} ms", character, character.InterpolationDelayMs, input.InterpolationDelay * 5u);
+            _logger.Verbose("{Character} interpolation delay {Old} -> {New} ms", character, character.InterpolationDelayMs, input.InterpolationDelay * 5u);
             character.InterpolationDelayMs = input.InterpolationDelay * 5u;
         }
 
@@ -75,6 +75,7 @@ public class MovementRelay
             Position = poseData.PosRotState.Pos,
             Orientation = poseData.PosRotState.Rot,
             Velocity = poseData.Velocity,
+            Aim = character.AimDirection,
             MovementState = posRotState.MovementState,
             HorizontalInput = input.HorizontalInput,
             VerticalInput = input.VerticalInput,
@@ -119,7 +120,7 @@ public class MovementRelay
                 TimeSinceLastJump = poseData.TimeSinceLastJump,
                 HaveDebugData = 0
             },
-            NextShortTime = unchecked((ushort)(input.ShortTime + 90)) // This value has to be in the future, nobody cares why.
+            NextShortTime = _shard.CurrentShortTime
         };
         client.NetChannels[ChannelType.UnreliableGss].SendMessage(confirmedPose, character.EntityId);
 

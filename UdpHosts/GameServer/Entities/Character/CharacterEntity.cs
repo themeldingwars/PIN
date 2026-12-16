@@ -49,9 +49,13 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     public const uint TeleportLeadMs = 400;
     public const byte VendorTerminalType = 7;
     public const uint CrystiteSdbId = 10;
+    public const uint ClientPoseArrivalMs = 5;
     private const ulong ReopenTerminalDelayMs = 100;
     private const int _maxMovementSamples = 32; // ~1.6s at 20 samples/s
     private const int _maxAimSamples = 8; // aim samples only arrive while firing, so a short history is enough
+    private const uint _clientPoseGridMs = 50;
+    private const int _maxExtrapolationAccelSpanMs = 100;
+    private const uint _clientPoseGridPhaseMs = 28;
     private const int _maxExtrapolationMs = 100; // How far to predict beyond the newest sample
     private const float _fallbackRunSpeed = 4.5f; // TODO: Derive from SDB/character stats
     private const float _fallbackSprintSpeed = 7.0f; // TODO: Derive from SDB/character stats
@@ -386,6 +390,8 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     internal MovementStateContainer MovementStateContainer { get; set; } = new();
 
     private float MuzzleHeight => IsNpc ? AimHeights.Muzzle : AimHeights.Biped.Muzzle;
+
+    public static uint ClientTickAt(uint timeMs) => timeMs - ((timeMs + _clientPoseGridMs - _clientPoseGridPhaseMs) % _clientPoseGridMs);
 
     public override string ToString()
     {
@@ -2496,9 +2502,14 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     /// <returns>The world space projectile origin</returns>
     public Vector3 GetProjectileOrigin(uint clientTimeMs, Vector3 aimDirection, Vector3? shooterVelocity = null)
     {
-        TryGetInterpolatedPose(clientTimeMs, shooterVelocity, out var position, out var orientation, out var movementState);
+        TryGetInterpolatedPose(clientTimeMs, shooterVelocity, out var position, out var orientation, out var movementState, out var poseAim);
         var crouching = new MovementStateContainer { MovementStateValue = (ushort)movementState }.Crouch;
-        return CalculateProjectileOrigin(position, orientation, crouching, aimDirection, MuzzleHeight);
+        if (!IsPlayerControlled)
+        {
+            return CalculateProjectileOrigin(position, orientation, crouching, aimDirection, MuzzleHeight);
+        }
+
+        return ClientMuzzleOrigin(position, orientation, crouching, poseAim.LengthSquared() > 1e-8f ? poseAim : aimDirection);
     }
 
     /// <summary>
@@ -2747,35 +2758,61 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         return states;
     }
 
-    public bool TryGetInterpolatedPose(uint clientTimeMs, Vector3? shooterVelocity, out Vector3 position, out Quaternion orientation, out short movementState)
+    public bool TryGetInterpolatedPose(uint clientTimeMs, Vector3? shooterVelocity, out Vector3 position, out Quaternion orientation, out short movementState, uint? knownBy = null)
+    {
+        return TryGetInterpolatedPose(clientTimeMs, shooterVelocity, out position, out orientation, out movementState, out _, knownBy);
+    }
+
+    public bool TryGetInterpolatedPose(uint clientTimeMs, Vector3? shooterVelocity, out Vector3 position, out Quaternion orientation, out short movementState, out Vector3 poseAim, uint? knownBy = null)
     {
         position = Position;
         orientation = Orientation;
         movementState = MovementState;
+        poseAim = AimDirection;
 
-        if (_movementSampleCount == 0)
+        var first = 0;
+        if (knownBy is { } known)
+        {
+            while (first < _movementSampleCount && MovementSample.MsSince(SampleAt(first).ShortTime, (ushort)known) > 0x8000)
+            {
+                first++;
+            }
+        }
+
+        var count = _movementSampleCount - first;
+        if (count <= 0)
         {
             return false;
         }
 
         var target = (ushort)clientTimeMs;
-        var newest = _movementSamples[_movementSampleNewest];
+        var newest = SampleAt(first);
         var ageSinceNewest = MovementSample.MsSince(newest.ShortTime, target);
 
         if (ageSinceNewest > 0x8000)
         {
             var later = newest;
-            for (var age = 1; age < _movementSampleCount; age++)
+            for (var age = 1; age < count; age++)
             {
-                var earlier = _movementSamples[(_movementSampleNewest - age + _maxMovementSamples) % _maxMovementSamples];
+                var earlier = SampleAt(first + age);
                 var ageSinceEarlier = MovementSample.MsSince(earlier.ShortTime, target);
                 if (ageSinceEarlier <= 0x8000)
                 {
                     var span = MovementSample.MsSince(earlier.ShortTime, later.ShortTime);
-                    var alpha = span > 0 ? ageSinceEarlier / (float)span : 1f;
-                    position = Vector3.Lerp(earlier.Position, later.Position, alpha);
-                    QuaternionEx.Slerp(earlier.Orientation, later.Orientation, alpha, out orientation);
                     movementState = ageSinceEarlier * 2 < span ? earlier.MovementState : later.MovementState;
+                    if (ageSinceEarlier == 0 || span == 0)
+                    {
+                        position = earlier.Position;
+                        orientation = earlier.Orientation;
+                        poseAim = earlier.Aim == Vector3.Zero ? poseAim : earlier.Aim;
+                        return true;
+                    }
+
+                    var alpha = ageSinceEarlier / (float)span;
+                    var keep = 1f - alpha;
+                    position = new Vector3((earlier.Position.X * keep) + (later.Position.X * alpha), (earlier.Position.Y * keep) + (later.Position.Y * alpha), (earlier.Position.Z * keep) + (later.Position.Z * alpha));
+                    orientation = BlendOrientation(earlier.Orientation, later.Orientation, alpha, keep);
+                    poseAim = BlendAim(earlier.Aim, later.Aim, alpha, keep);
                     return true;
                 }
 
@@ -2785,6 +2822,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
             position = later.Position;
             orientation = later.Orientation;
             movementState = later.MovementState;
+            poseAim = later.Aim == Vector3.Zero ? poseAim : later.Aim;
             return true;
         }
 
@@ -2802,7 +2840,25 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
                 }
             }
 
-            position = newest.Position + (velocity * (elapsedMs / 1000f));
+            var seconds = elapsedMs / 1000f;
+            position = newest.Position + (velocity * seconds);
+            if (count > 1)
+            {
+                var previous = SampleAt(first + 1);
+                var span = MovementSample.MsSince(previous.ShortTime, newest.ShortTime);
+                var earlierSpan = span;
+                if (count > 2)
+                {
+                    var beforePrevious = SampleAt(first + 2);
+                    earlierSpan = MovementSample.MsSince(beforePrevious.ShortTime, previous.ShortTime);
+                }
+
+                if (span > 0 && span <= _maxExtrapolationAccelSpanMs && earlierSpan > 0 && earlierSpan <= _maxExtrapolationAccelSpanMs && previous.Velocity.Z != 0f && newest.Velocity.Z != 0f)
+                {
+                    var accelerationZ = (newest.Velocity.Z - previous.Velocity.Z) / ((span + earlierSpan) / 2000f);
+                    position.Z = newest.Position.Z + (newest.Velocity.Z * seconds) + (accelerationZ * seconds * ((span / 2000f) + (seconds / 2f)));
+                }
+            }
         }
         else
         {
@@ -2811,31 +2867,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
 
         orientation = newest.Orientation;
         movementState = newest.MovementState;
-        return true;
-    }
-
-    public bool TryGetSampledPose(uint timeMs, out Vector3 position, out Quaternion orientation)
-    {
-        position = Position;
-        orientation = Orientation;
-        if (_movementSampleCount == 0)
-        {
-            return false;
-        }
-
-        var target = (ushort)timeMs;
-        var sample = _movementSamples[_movementSampleNewest];
-        for (var age = 0; age < _movementSampleCount; age++)
-        {
-            sample = _movementSamples[(_movementSampleNewest - age + _maxMovementSamples) % _maxMovementSamples];
-            if (MovementSample.MsSince(sample.ShortTime, target) <= 0x8000)
-            {
-                break;
-            }
-        }
-
-        position = sample.Position;
-        orientation = sample.Orientation;
+        poseAim = newest.Aim == Vector3.Zero ? poseAim : newest.Aim;
         return true;
     }
 
@@ -3125,6 +3157,68 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         => options.GroupBy(o => (MonsterVisualOptionType)o.Type)
                     .ToDictionary(g => g.Key, g => g.Select(o => o.Value).ToList());
 
+    private static Vector3 ClientMuzzleOrigin(Vector3 position, Quaternion orientation, bool crouching, Vector3 aim)
+    {
+        const float two = 2f;
+        var z2 = orientation.Z * two;
+        var y2 = orientation.Y * two;
+        var x2 = orientation.X * two;
+        var xz = orientation.X * z2;
+        var zz = orientation.Z * z2;
+        var xx = orientation.X * x2;
+        var yz = orientation.Y * z2;
+        var yy = orientation.Y * y2;
+        var wx = orientation.W * x2;
+        var wz = orientation.W * z2;
+        var xy = orientation.X * y2;
+        var wy = orientation.W * y2;
+        var bodyRight = new Vector3(1f - (zz + yy), xy - wz, wy + xz);
+        var bodyUp = new Vector3(xz - wy, wx + yz, 1f - (yy + xx));
+
+        var hintX = (bodyRight.Y * aim.Z) - (bodyRight.Z * aim.Y);
+        var hintY = (bodyRight.Z * aim.X) - (bodyRight.X * aim.Z);
+        var hintZ = (bodyRight.X * aim.Y) - (bodyRight.Y * aim.X);
+        var hintLengthSquared = (hintY * hintY) + (hintX * hintX) + (hintZ * hintZ);
+        if (hintLengthSquared > 0.001f)
+        {
+            var hintLength = MathF.Sqrt(hintLengthSquared);
+            if (hintLength != 0f && hintLength != 1f)
+            {
+                var hintScale = 1f / hintLength;
+                hintX *= hintScale;
+                hintY *= hintScale;
+                hintZ *= hintScale;
+            }
+        }
+        else
+        {
+            hintX = bodyUp.X;
+            hintY = bodyUp.Y;
+            hintZ = bodyUp.Z;
+        }
+
+        var rightX = (hintZ * aim.Y) - (hintY * aim.Z);
+        var rightZ = (aim.X * hintY) - (hintX * aim.Y);
+        var rightY = (hintX * aim.Z) - (aim.X * hintZ);
+        var rightLength = MathF.Sqrt((rightY * rightY) + (rightX * rightX) + (rightZ * rightZ));
+        if (rightLength != 0f && rightLength != 1f)
+        {
+            var rightScale = 1f / rightLength;
+            rightX *= rightScale;
+            rightY *= rightScale;
+            rightZ *= rightScale;
+        }
+
+        const float rightOffset = 0.2f;
+        const float aimOffset = 0.1f;
+        const float characterHeight = 1.8f;
+        var height = (crouching ? 0.6f : 0.9f) * characterHeight;
+        var x = position.X + ((aim.X * aimOffset) + (rightX * rightOffset));
+        var y = position.Y + ((rightY * rightOffset) + (aim.Y * aimOffset));
+        var z = position.Z + ((rightZ * rightOffset) + (aim.Z * aimOffset));
+        return new Vector3(x + (bodyUp.X * height), (bodyUp.Y * height) + y, (bodyUp.Z * height) + z);
+    }
+
     private static Vector3 CalculateProjectileOrigin(Vector3 position, Quaternion orientation, bool crouching, Vector3 aimDirection, float muzzleHeight)
     {
         var muzzleBase = new Vector3(0.2f, 0.0f, muzzleHeight);
@@ -3145,6 +3239,64 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     /// </summary>
     /// <param name="sample">The movement sample whose input axes and modifiers drive the estimate.</param>
     /// <returns>The estimated initial movement velocity, or <see cref="Vector3.Zero" /> for negligible input.</returns>
+    private static Quaternion BlendOrientation(Quaternion earlier, Quaternion later, float alpha, float keep)
+    {
+        if ((earlier.X * later.X) + (earlier.Y * later.Y) + (earlier.Z * later.Z) + (earlier.W * later.W) < 0f)
+        {
+            later = new Quaternion(-later.X, -later.Y, -later.Z, -later.W);
+        }
+
+        var x = (earlier.X * keep) + (later.X * alpha);
+        var y = (earlier.Y * keep) + (later.Y * alpha);
+        var z = (earlier.Z * keep) + (later.Z * alpha);
+        var w = (earlier.W * keep) + (later.W * alpha);
+        var lengthSquared = (y * y) + (x * x) + (z * z) + (w * w);
+        if (lengthSquared <= 1e-6f)
+        {
+            return Quaternion.Identity;
+        }
+
+        var length = MathF.Sqrt(lengthSquared);
+        if (length != 0f && length != 1f)
+        {
+            var scale = 1f / length;
+            x *= scale;
+            y *= scale;
+            z *= scale;
+            w *= scale;
+        }
+
+        return new Quaternion(x, y, z, w);
+    }
+
+    private static Vector3 BlendAim(Vector3 earlier, Vector3 later, float alpha, float keep)
+    {
+        if (earlier == Vector3.Zero || later == Vector3.Zero)
+        {
+            return later == Vector3.Zero ? earlier : later;
+        }
+
+        var x = (earlier.X * keep) + (later.X * alpha);
+        var y = (earlier.Y * keep) + (later.Y * alpha);
+        var z = (earlier.Z * keep) + (later.Z * alpha);
+        var lengthSquared = (x * x) + (y * y) + (z * z);
+        if (lengthSquared <= 1e-6f)
+        {
+            return Vector3.UnitZ;
+        }
+
+        var length = MathF.Sqrt(lengthSquared);
+        if (length != 0f && length != 1f)
+        {
+            var scale = 1f / length;
+            x *= scale;
+            y *= scale;
+            z *= scale;
+        }
+
+        return new Vector3(x, y, z);
+    }
+
     private static Vector3 EstimateInputVelocity(MovementSample sample)
     {
         var magnitude = MathF.Sqrt((sample.HorizontalInput * sample.HorizontalInput) + (sample.VerticalInput * sample.VerticalInput));
@@ -3279,6 +3431,8 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
             result[range.AttributeId] = result.GetValueOrDefault(range.AttributeId) + range.Base;
         }
     }
+
+    private MovementSample SampleAt(int age) => _movementSamples[(_movementSampleNewest - age + _maxMovementSamples) % _maxMovementSamples];
 
     private void RemoveAbilityDeployables(IEnumerable<uint> abilityIds, string reason)
     {

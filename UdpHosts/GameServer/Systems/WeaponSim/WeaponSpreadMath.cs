@@ -1,4 +1,6 @@
 using System;
+using GameServer.Entities.Character;
+using GameServer.StaticDB;
 
 namespace GameServer.Systems.WeaponSim;
 
@@ -6,10 +8,10 @@ public static class WeaponSpreadMath
 {
     private const float _epsilon = 1.1920929e-7f;
 
-    private const float _accuracyCrouch = 0.15f;
-    private const float _accuracyMove = 1.25f;
-    private const float _accuracyFall = 2.0f;
-    private const float _accuracyJetpack = 2.0f;
+    private static float AccuracyCrouch => SDBInterface.GetConsoleVariableFloat("accuracy.crouch", 0.65f);
+    private static float AccuracyMove => SDBInterface.GetConsoleVariableFloat("accuracy.move", 1.25f);
+    private static float AccuracyFall => SDBInterface.GetConsoleVariableFloat("accuracy.fall", 2f);
+    private static float AccuracyJetpack => SDBInterface.GetConsoleVariableFloat("accuracy.jetpack", 2f);
 
     public static uint ScaleMs(uint ms, float fraction)
     {
@@ -66,12 +68,10 @@ public static class WeaponSpreadMath
 
     public static byte GetSpreadState(ushort movementStateValue)
     {
-        int high = movementStateValue & 0xf000;
-
-        return high switch
+        return new MovementStateContainer { MovementStateValue = movementStateValue }.Movestate switch
         {
-            0x2000 => 0,
-            0x3000 or 0x6000 or 0xc000 => 1,
+            Movestate.Running => 0,
+            Movestate.Falling or Movestate.Jetpack or Movestate.JetpackSprint => 1,
             _ => 2
         };
     }
@@ -85,7 +85,7 @@ public static class WeaponSpreadMath
 
         state.AgilityCurrent = agilityCurrent;
         state.AgilityLastTime = time;
-        state.AgilityTarget = GetAgilityTarget(movementStateValue, profile.Agility);
+        state.AgilityTarget = GetAgilityTarget(movementStateValue, state.Movement.Agility);
 
         byte newSpreadState = GetSpreadState(movementStateValue);
         if (newSpreadState != state.SpreadMovementState)
@@ -100,18 +100,19 @@ public static class WeaponSpreadMath
 
     public static float AgilitySpreadCheck(WeaponProfile profile, WeaponModeState state, uint time)
     {
+        profile = state.Movement.AgilityProfile ?? profile;
         uint returnMs = ScaleMs(profile.MsAgilityReturn, profile.ModeFraction);
         uint delayMs = ScaleMs(profile.MsAgilityReturnDelay, profile.ModeFraction);
 
-        float returnAdj = returnMs * profile.Agility;
-        float delayAdj = delayMs * profile.Agility;
+        float returnAdj = returnMs * state.Movement.Agility;
+        float delayAdj = delayMs * state.Movement.Agility;
 
         float target = state.AgilityTarget;
         float current = state.AgilityCurrent;
 
         uint timeSince = time >= state.AgilityLastTime ? time - state.AgilityLastTime : 0;
 
-        if (target <= current)
+        if (target > current)
         {
             return target;
         }
@@ -325,22 +326,15 @@ public static class WeaponSpreadMath
 
     private static float GetAgilityTarget(ushort movementStateValue, float weaponAgility)
     {
-        int high = movementStateValue & 0xf000;
-
-        float target = high switch
+        var movement = new MovementStateContainer { MovementStateValue = movementStateValue };
+        var crouched = movement.Crouch;
+        return movement.Movestate switch
         {
-            0x2000 => ((_accuracyMove - 1f) * weaponAgility) + 1f,
-            0x3000 => ((_accuracyFall - 1f) * weaponAgility) + 1f,
-            0x6000 or 0xc000 => ((_accuracyJetpack - 1f) * weaponAgility) + 1f,
-            _ => 1f
+            Movestate.Running => (((AccuracyMove - 1f) * weaponAgility) + 1f) * (crouched ? AccuracyCrouch : 1f),
+            Movestate.Falling => ((AccuracyFall - 1f) * weaponAgility) + 1f,
+            Movestate.Jetpack or Movestate.JetpackSprint => ((AccuracyJetpack - 1f) * weaponAgility) + 1f,
+            _ => crouched ? AccuracyCrouch : 1f,
         };
-
-        if ((movementStateValue & 0x0001) != 0)
-        {
-            target *= _accuracyCrouch;
-        }
-
-        return target;
     }
 
     private static float SpreadReturnCheck(WeaponProfile profile, WeaponModeState state, uint time, uint returnMs, uint delayMs)

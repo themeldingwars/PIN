@@ -46,7 +46,7 @@ public readonly record struct AmmoFlags(uint Raw)
         (SpeedInterpolationMode)((Raw & 0b110000000000000u) >> 13);
 
     public bool Unk2                  => (Raw & (1u << 2)) != 0;
-    public bool Unk3                  => (Raw & (1u << 3)) != 0;
+    public bool BounceOffEntities     => (Raw & (1u << 3)) != 0;
     public bool Airburst              => (Raw & (1u << 4)) != 0;
     public bool Unk5                  => (Raw & (1u << 5)) != 0;
     public bool Thin                  => (Raw & (1u << 6)) != 0;
@@ -55,7 +55,9 @@ public readonly record struct AmmoFlags(uint Raw)
     public bool Unk9                  => (Raw & (1u << 9)) != 0;
     public bool UnkHit10              => (Raw & (1u << 10)) != 0;
     public bool Unk11                 => (Raw & (1u << 11)) != 0;
-    public bool UnkBounce12           => (Raw & (1u << 12)) != 0;
+    public bool BounceTurnsGravity    => (Raw & (1u << 12)) != 0;
+    public bool Unk13                 => (Raw & (1u << 13)) != 0;
+    public bool Unk14                 => (Raw & (1u << 14)) != 0;
     public bool Unk15                 => (Raw & (1u << 15)) != 0;
     public bool RayCastFlag8          => (Raw & (1u << 16)) != 0;
     public bool RayCastFlag512        => (Raw & (1u << 17)) != 0;
@@ -79,7 +81,7 @@ public readonly record struct AmmoFlags(uint Raw)
         }
 
         CheckAndAdd(parts, "Unk2", Unk2);
-        CheckAndAdd(parts, "Unk3", Unk3);
+        CheckAndAdd(parts, "BounceOffEntities", BounceOffEntities);
         CheckAndAdd(parts, "Airburst", Airburst);
         CheckAndAdd(parts, "Unk5", Unk5);
         CheckAndAdd(parts, "Thin", Thin);
@@ -88,7 +90,9 @@ public readonly record struct AmmoFlags(uint Raw)
         CheckAndAdd(parts, "Unk9", Unk9);
         CheckAndAdd(parts, "UnkHit10", UnkHit10);
         CheckAndAdd(parts, "Unk11", Unk11);
-        CheckAndAdd(parts, "UnkBounce12", UnkBounce12);
+        CheckAndAdd(parts, "BounceTurnsGravity", BounceTurnsGravity);
+        CheckAndAdd(parts, "Unk13", Unk13);
+        CheckAndAdd(parts, "Unk14", Unk14);
         CheckAndAdd(parts, "Unk15", Unk15);
         CheckAndAdd(parts, "RayCastFlag8", RayCastFlag8);
         CheckAndAdd(parts, "RayCastFlag512", RayCastFlag512);

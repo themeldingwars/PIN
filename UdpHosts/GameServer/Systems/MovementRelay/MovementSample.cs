@@ -13,6 +13,7 @@ public struct MovementSample
     public Vector3 Position;
     public Quaternion Orientation;
     public Vector3 Velocity;
+    public Vector3 Aim;
     public short MovementState;
     public sbyte HorizontalInput;
     public sbyte VerticalInput;

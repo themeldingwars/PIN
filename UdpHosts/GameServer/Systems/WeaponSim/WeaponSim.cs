@@ -28,6 +28,7 @@ public class WeaponSim
     private const uint _npcProjectileMessageMs = 500;
     private const int _staleRoundMs = 1000;
     private const uint _reloadFireDelayMs = 50;
+    private const uint _abilityFireLeadMs = 50;
     private const uint _spinRampStartBursts = 5;
 
     private readonly Dictionary<ulong, WeaponPlayerSim> _weaponSimState;
@@ -130,17 +131,18 @@ public class WeaponSim
         float maxRadius = AbilityAmmoStat(entity, ammo.MaxRadiusStat, ammo.MaxRadius);
 
         Vector3 origin;
+        var originTime = entity.IsPlayerControlled ? time - _abilityFireLeadMs : time;
         if (pending.Aim is { } fixedAim)
         {
             localAimDir = fixedAim;
-            origin = pending.Origin ?? entity.GetProjectileOrigin(time, localAimDir, shooterVelocity);
+            origin = pending.Origin ?? entity.GetProjectileOrigin(originTime, localAimDir, shooterVelocity);
         }
         else
         {
             // Parabolic monster ammo needs a ballistic firing solution; a flat muzzle-to-chest aim drops into the ground.
-            var preliminaryOrigin = pending.Origin ?? entity.GetProjectileOrigin(time, localAimDir, shooterVelocity);
+            var preliminaryOrigin = pending.Origin ?? entity.GetProjectileOrigin(originTime, localAimDir, shooterVelocity);
             localAimDir = ResolveBallisticAim(entity, preliminaryOrigin, localAimDir, ammo, projectileSpeed);
-            origin = pending.Origin ?? entity.GetProjectileOrigin(time, localAimDir, shooterVelocity);
+            origin = pending.Origin ?? entity.GetProjectileOrigin(originTime, localAimDir, shooterVelocity);
         }
 
         var activeWeaponDetails = entity.GetActiveWeaponDetails();
@@ -451,11 +453,80 @@ public class WeaponSim
     // An AmmoPerBurst of 0 fires for free, e.g. the Bio Rifle's heal beam (client 0x7AE300)
     private static bool HasRoundsFor(AmmoState ammo, WeaponTemplateResult weapon) => !ammo.HasAmmo || weapon.AmmoPerBurst <= 0 || ammo.Clip > 0;
 
+    private static bool IsTap(WeaponTemplateResult weapon) => ((WeaponFlags)weapon.WeaponFlags).BoltAction && ((WeaponFlags)weapon.WeaponFlags).Chargeup != WeaponFlags.ChargeupMode.ScaledCharge;
+
+    private static bool IsHeat(WeaponTemplateResult weapon) => ((WeaponFlags)weapon.WeaponFlags).Chargeup == WeaponFlags.ChargeupMode.Heat;
+
+    private static uint HeatAt(CharacterEntity entity, WeaponFireState fire, WeaponProfile profile, uint time)
+    {
+        var elapsed = unchecked((int)(time - fire.HeatTime));
+        var delay = WeaponSpreadMath.ScaleMs(profile.MsSpreadReturnDelay, profile.ModeFraction) + WeaponSpreadMath.ScaleMs(profile.MsPerBurst, profile.ModeFraction);
+        if (fire.HeatMs == 0 || elapsed <= (int)delay)
+        {
+            return fire.HeatMs;
+        }
+
+        var cap = WeaponSpreadMath.ScaleMs(profile.MsChargeUpMax != 0 ? profile.MsChargeUpMax : profile.MsChargeUp, profile.ModeFraction);
+        var rate = (uint)(WeaponSpreadMath.ScaleMs(profile.MsSpreadReturn, profile.ModeFraction) / MathF.Max(0.01f, entity.FireRateAt(time)));
+        if (rate == 0)
+        {
+            return fire.HeatMs;
+        }
+
+        var cooled = (ulong)(uint)(elapsed - (int)delay) * cap / rate;
+        return cooled >= fire.HeatMs ? 0 : fire.HeatMs - (uint)cooled;
+    }
+
+    private static void AddHeat(CharacterEntity entity, CharacterEntity.ActiveWeaponDetails details, WeaponFireState fire, uint shotTime)
+    {
+        var profile = details.WeaponProfile;
+        var heat = HeatAt(entity, fire, profile, shotTime) + WeaponSpreadMath.ScaleMs(BurstSpacing(entity, details, shotTime), profile.ModeFraction);
+        if (profile.MsChargeUpMax == 0)
+        {
+            heat = Math.Min(heat, WeaponSpreadMath.ScaleMs(profile.MsChargeUp, profile.ModeFraction));
+        }
+
+        fire.HeatMs = heat;
+        fire.HeatTime = shotTime;
+    }
+
     private static bool IsScaledCharge(WeaponTemplateResult weapon) => ((WeaponFlags)weapon.WeaponFlags).Chargeup == WeaponFlags.ChargeupMode.ScaledCharge;
 
     private static bool IsChargeScaledAmmo(WeaponTemplateResult weapon, WeaponProfile profile) => ((WeaponFlags)weapon.WeaponFlags).ChargeScaledAmmo && profile.MsChargeUp > 0;
 
     private static int RoundAway(float value) => (int)(value < 0f ? value - 0.5f : value + 0.5f);
+
+    private static bool IsStandardFireMode(WeaponTemplateResult weapon) => ((WeaponFlags)weapon.WeaponFlags).Chargeup is WeaponFlags.ChargeupMode.None or WeaponFlags.ChargeupMode.DecayingCharge or WeaponFlags.ChargeupMode.ClipCharge;
+
+    private static bool HasStandardFireModes(CharacterEntity entity)
+    {
+        var main = entity.GetWeaponDetails(0);
+        var alt = entity.GetWeaponDetails(1);
+        return main?.Weapon != null && IsStandardFireMode(main.Weapon) && (alt?.Weapon == null || IsStandardFireMode(alt.Weapon));
+    }
+
+    private static ClientWeaponModel ModelFor(CharacterEntity entity, WeaponPlayerSim sim)
+    {
+        var main = entity.GetWeaponDetails(0);
+        var alt = entity.GetWeaponDetails(1);
+        var slot = entity.WeaponIndex.Index;
+        var model = sim.Models[slot];
+        if (model == null || model.WeaponId != main.WeaponId)
+        {
+            model = new ClientWeaponModel { WeaponId = main.WeaponId };
+            sim.Models[slot] = model;
+        }
+
+        model.HasAlt = alt?.Weapon != null;
+        model.Linked = IsLinked(main.Weapon) || (model.HasAlt && IsLinked(alt.Weapon));
+        model.Configure(0, main.Weapon.ReloadPenalty, main.WeaponProfile.MsBurstDuration, main.WeaponProfile.ReloadTime, IsTap(main.Weapon));
+        if (model.HasAlt)
+        {
+            model.Configure(1, alt.Weapon.ReloadPenalty, alt.WeaponProfile.MsBurstDuration, alt.WeaponProfile.ReloadTime, IsTap(alt.Weapon));
+        }
+
+        return model;
+    }
 
     private static float Accuracy(CharacterEntity entity) => MathF.Max(0f, entity.GetCurrentStatModifierValue(AptitudeStat.AccuracyModifier));
 
@@ -1004,8 +1075,10 @@ public class WeaponSim
         if (weaponChanged)
         {
             player.WeaponId = weaponId;
-            player.Modes[0] = new WeaponModeState { WeaponId = weaponId };
-            player.Modes[1] = new WeaponModeState { WeaponId = weaponId };
+            player.Modes[0] = new WeaponModeState { WeaponId = weaponId, Movement = player.Movement };
+            player.Modes[1] = new WeaponModeState { WeaponId = weaponId, Movement = player.Movement };
+            player.Movement.AgilityProfile = entity.GetWeaponDetails(0)?.WeaponProfile ?? activeWeaponDetails.WeaponProfile;
+            WeaponSpreadMath.UpdateMovementState(activeWeaponDetails.WeaponProfile, player.Modes[activeMode], player.Movement.CurrentMovementFlags, time);
             CaptureChargeupCaps(player, entity, activeWeaponDetails);
             player.Charge = 0;
             player.ChargeTime = time;
@@ -1213,11 +1286,13 @@ public class WeaponSim
             return;
         }
 
+        var model = sim.Models[entity.WeaponIndex.Index];
         foreach (var (time, movementState) in entity.GetMovementStates(sim.MovementAppliedTime, upTo))
         {
             if (movementState != modeState.CurrentMovementFlags)
             {
-                WeaponSpreadMath.UpdateMovementState(profile, modeState, movementState, time);
+                var changeProfile = model != null && model.WeaponId == modeState.WeaponId && entity.GetWeaponDetails(model.ModeAt(time)) is { Weapon: not null } changeDetails ? changeDetails.WeaponProfile : profile;
+                WeaponSpreadMath.UpdateMovementState(changeProfile, modeState, movementState, time);
             }
 
             sim.MovementAppliedTime = time;
@@ -1263,12 +1338,23 @@ public class WeaponSim
             return false;
         }
 
+        if (entity.IsPlayerControlled && HasStandardFireModes(entity))
+        {
+            return ProcessModelPass(entity, activeWeaponDetails);
+        }
+
         var weapon = activeWeaponDetails.Weapon;
         var weaponProfile = activeWeaponDetails.WeaponProfile;
         uint time = _shard.CurrentTime;
         var modeState = GetOrCreateState(entity, activeWeaponDetails, time);
         var sim = _weaponSimState[entity.EntityId];
         var fire = sim.Fire;
+
+        if (sim.ReloadSyncTime != 0 && unchecked((int)(time - sim.ReloadSyncTime)) >= 0)
+        {
+            sim.ReloadSyncTime = 0;
+            SyncAmmoView(entity, sim);
+        }
 
         // Reload completion (before the shot/event loop so a resumed press can fire this tick)
         if (fire.State == WeaponFireStateEnum.Reloading && time >= fire.ReloadCompleteTime)
@@ -1281,7 +1367,7 @@ public class WeaponSim
             }
 
             sim.SetChargeDirection(fire.ReloadCompleteTime, fire.TriggerHeld);
-            SyncAmmoView(entity, sim);
+            sim.ReloadSyncTime = fire.ReloadCompleteTime + _reloadFireDelayMs;
 
             if (fire.TriggerHeld && IsContinuousFireMode(weapon))
             {
@@ -1442,6 +1528,20 @@ public class WeaponSim
             }
 
             var evt = evtDue ? sim.Events[0] : default;
+            if (evtDue
+                && fire.State == WeaponFireStateEnum.Idle
+                && fire.TriggerHeld
+                && (IsContinuousFireMode(weapon) || sim.NpcChargePending)
+                && fire.TriggerHeldTime < fire.NextShotTime
+                && unchecked((int)(fire.NextShotTime - evt.Time)) <= 0
+                && HasRoundsFor(sim.Ammo, weapon))
+            {
+                _logger.Debug("[FireSim] Resuming fire before a later event (server={ServerTime} ready={ReadyTime} event={EventTime})", _shard.CurrentTime, fire.NextShotTime, evt.Time);
+                sim.NpcChargePending = false;
+                StartFiring(entity, sim, weapon, fire.NextShotTime);
+                continue;
+            }
+
             bool eventFirst = evtDue && (!shotDue || EventBeforeShot(evt, fire));
 
             if (eventFirst)
@@ -1456,6 +1556,176 @@ public class WeaponSim
             {
                 OnClipEmpty(entity, sim, weapon, fire.NextShotTime);
                 break;
+            }
+        }
+
+        return false;
+    }
+
+    private bool ProcessModelPass(CharacterEntity entity, CharacterEntity.ActiveWeaponDetails activeWeaponDetails)
+    {
+        uint now = _shard.CurrentTime;
+        var modeState = GetOrCreateState(entity, activeWeaponDetails, now);
+        var sim = _weaponSimState[entity.EntityId];
+        var fire = sim.Fire;
+        var model = ModelFor(entity, sim);
+
+        if (sim.ReloadSyncTime != 0 && unchecked((int)(now - sim.ReloadSyncTime)) >= 0)
+        {
+            sim.ReloadSyncTime = 0;
+            SyncAmmoView(entity, sim);
+        }
+
+        while (true)
+        {
+            var limit = now;
+            var evtDue = sim.Events.Count > 0 && unchecked((int)(sim.Events[0].Time - now)) <= 0;
+            if (evtDue)
+            {
+                limit = sim.Events[0].Time;
+            }
+
+            if (model.TryCompleteReload(limit, out var reloadEnd))
+            {
+                fire.ReloadCompleteTime = reloadEnd;
+                CompleteReload(sim);
+                fire.State = WeaponFireStateEnum.Idle;
+                sim.ReloadSyncTime = reloadEnd + _reloadFireDelayMs;
+                continue;
+            }
+
+            var horizon = evtDue ? limit - 1 : limit;
+            var burstDue = model.TryGetDueBurst(horizon, out var burstMode, out var burstTime);
+            var roundDue = fire.QueuedRounds.Count > 0 && unchecked((int)(fire.QueuedRounds[0].Time - horizon)) <= 0;
+            if (burstDue && roundDue && unchecked((int)(fire.QueuedRounds[0].Time - burstTime)) < 0)
+            {
+                burstDue = false;
+            }
+
+            if (burstDue)
+            {
+                var burstDetails = burstMode == sim.ActiveMode ? activeWeaponDetails : entity.GetWeaponDetails(burstMode);
+                if (burstDetails?.Weapon == null || !HasRoundsFor(sim.Ammo, burstDetails.Weapon))
+                {
+                    model.SkipBurst(burstMode, horizon);
+                    if (burstDetails?.Weapon != null && !sim.Ammo.ClipEmptyTriggered)
+                    {
+                        OnClipEmpty(entity, sim, burstDetails.Weapon, burstTime);
+                    }
+
+                    continue;
+                }
+
+                if (!IsShotReady(entity, sim, burstDetails, burstTime, now))
+                {
+                    TakeAimSamples(entity, sim, burstDetails, now);
+                    if (!IsShotReady(entity, sim, burstDetails, burstTime, now))
+                    {
+                        break;
+                    }
+                }
+
+                var burstState = sim.Modes[burstMode] ?? modeState;
+                if (sim.Ammo.HasAmmo && !IsChargeScaledAmmo(burstDetails.Weapon, burstDetails.WeaponProfile)
+                    && sim.Ammo.Clip < BurstAmmo(burstDetails.Weapon, burstDetails.WeaponProfile, 0f, MathF.Max(0f, entity.GetCurrentStatModifierValue(AptitudeStat.AmmoConsumption))))
+                {
+                    _logger.Debug("[FireSim] Burst needs more ammo than the clip holds (server={ServerTime} client={ClientTime} clip={Clip} weapon={Weapon})", _shard.CurrentTime, burstTime, sim.Ammo.Clip, burstDetails.Weapon.DebugName);
+                    model.MissBurst(burstMode, burstTime, BurstSpacing(entity, burstDetails, burstTime));
+                    continue;
+                }
+
+                if (burstDetails.Weapon.BurstAbility != 0)
+                {
+                    ActivateBurstAbility(entity, burstDetails.Weapon, burstTime);
+                }
+
+                if (!FireShot(entity, sim, burstDetails, burstState, burstTime))
+                {
+                    model.SkipBurst(burstMode, horizon);
+                    continue;
+                }
+
+                model.CommitBurst(burstMode, burstTime, BurstSpacing(entity, burstDetails, burstTime));
+                continue;
+            }
+
+            if (roundDue)
+            {
+                var round = fire.QueuedRounds[0];
+                var roundDetails = round.Mode == sim.ActiveMode ? activeWeaponDetails : entity.GetWeaponDetails(round.Mode);
+                if (roundDetails?.Weapon == null)
+                {
+                    fire.QueuedRounds.RemoveAt(0);
+                    continue;
+                }
+
+                if (!IsShotReady(entity, sim, roundDetails, round.Time, now))
+                {
+                    TakeAimSamples(entity, sim, roundDetails, now);
+                    if (!IsShotReady(entity, sim, roundDetails, round.Time, now))
+                    {
+                        break;
+                    }
+                }
+
+                fire.QueuedRounds.RemoveAt(0);
+                FireQueuedRound(entity, sim, roundDetails, round);
+                SyncAmmoView(entity, sim);
+                continue;
+            }
+
+            if (!evtDue)
+            {
+                break;
+            }
+
+            var evt = sim.Events[0];
+            sim.Events.RemoveAt(0);
+            switch (evt.Type)
+            {
+                case WeaponFireEventType.FireBurst:
+                    fire.TriggerHeld = true;
+                    fire.TriggerHeldTime = evt.Time;
+                    model.Press(evt.Time);
+                    break;
+                case WeaponFireEventType.FireEnd:
+                case WeaponFireEventType.FireCancel:
+                    fire.TriggerHeld = false;
+                    model.Release(evt.Time);
+                    break;
+                case WeaponFireEventType.FireInputIgnored:
+                    if (evt.Value != 0)
+                    {
+                        fire.TriggerHeld = false;
+                        model.Release(evt.Time);
+                    }
+
+                    break;
+                case WeaponFireEventType.ReloadWeapon:
+                    if (sim.Ammo.HasAmmo && sim.Ammo.Reserve > 0 && model.TryStartReload(evt.Time, out var reloadStart, out var reloadDone))
+                    {
+                        fire.State = WeaponFireStateEnum.Reloading;
+                        fire.ReloadCompleteTime = reloadDone;
+                        fire.TriggerHeld = false;
+                        ActivateWeaponAbility(entity, activeWeaponDetails.Weapon.ReloadAbility, reloadStart);
+                    }
+
+                    break;
+                case WeaponFireEventType.CancelReload:
+                    model.CancelReload(evt.Time);
+                    break;
+                case WeaponFireEventType.SelectFireMode:
+                    model.SelectMode(evt.Value, evt.Time);
+                    HandleFireEvent(entity, sim, activeWeaponDetails, evt);
+                    return true;
+                case WeaponFireEventType.SelectWeapon:
+                    model.SelectMode(0, evt.Time);
+                    model.Release(evt.Time);
+                    HandleFireEvent(entity, sim, activeWeaponDetails, evt);
+                    return true;
+                default:
+                    HandleFireEvent(entity, sim, activeWeaponDetails, evt);
+                    break;
             }
         }
 
@@ -1808,6 +2078,11 @@ public class WeaponSim
             }
         }
 
+        if (entity.IsPlayerControlled && IsHeat(details.Weapon) && TryHoldForHeat(entity, details, fire, shotTime))
+        {
+            return true;
+        }
+
         var fired = FireShot(entity, sim, details, modeState, shotTime);
         fire.ChargeRelease = false;
         fire.ChargeWaitsForRelease = false;
@@ -1822,6 +2097,10 @@ public class WeaponSim
         }
 
         fire.ShotIndexInPress++;
+        if (entity.IsPlayerControlled && IsHeat(details.Weapon))
+        {
+            AddHeat(entity, details, fire, shotTime);
+        }
 
         // Advance the schedule before any exit so NextShotTime always ends up holding the
         // weapon's ready time (shot time + spacing) — even after the last shot of a press or
@@ -1847,6 +2126,40 @@ public class WeaponSim
         if (!HasRoundsFor(sim.Ammo, details.Weapon))
         {
             return false; // caller runs OnClipEmpty
+        }
+
+        return true;
+    }
+
+    private bool TryHoldForHeat(CharacterEntity entity, CharacterEntity.ActiveWeaponDetails details, WeaponFireState fire, uint shotTime)
+    {
+        if (unchecked((int)(fire.OverheatUntil - shotTime)) > 0)
+        {
+            fire.NextShotTime = fire.OverheatUntil;
+            return true;
+        }
+
+        var profile = details.WeaponProfile;
+        var cap = ChargeMs(entity, WeaponSpreadMath.ScaleMs(profile.MsChargeUpMax, profile.ModeFraction));
+        var heat = HeatAt(entity, fire, profile, shotTime);
+        if (cap == 0 || heat < cap)
+        {
+            return false;
+        }
+
+        var lockStart = fire.HeatTime;
+        fire.OverheatUntil = lockStart + WeaponSpreadMath.ScaleMs(details.Weapon.MsOverchargeDelay, profile.ModeFraction);
+        if (unchecked((int)(fire.OverheatUntil - fire.NextShotTime)) > 0)
+        {
+            fire.NextShotTime = fire.OverheatUntil;
+        }
+
+        fire.TriggerHeld = false;
+        fire.State = WeaponFireStateEnum.Idle;
+        _logger.Debug("[FireSim] Overheated (server={ServerTime} client={ClientTime} heat={Heat}/{Cap} until={Until})", _shard.CurrentTime, shotTime, heat, cap, fire.OverheatUntil);
+        if (details.Weapon.OverchargeAbility != 0)
+        {
+            ActivateWeaponAbility(entity, details.Weapon.OverchargeAbility, lockStart);
         }
 
         return true;
@@ -1978,10 +2291,15 @@ public class WeaponSim
         }
 
         var profile = GetActiveProfile(entity, weapon);
-        if (sim.Ammo.LastBurstTime != 0)
+        if (sim.Ammo.Shared && sim.ActiveMode == 1 && entity.GetWeaponDetails(0) is { Weapon: not null } main)
         {
-            var fireRate = MathF.Max(0.01f, entity.GetCurrentStatModifierValue(AptitudeStat.FireRateModifier));
-            var burstEnd = sim.Ammo.LastBurstTime + weapon.ReloadPenalty + (uint)MathF.Round((profile?.MsBurstDuration ?? weapon.MsBurstDuration) * fireRate);
+            weapon = main.Weapon;
+            profile = main.WeaponProfile;
+        }
+
+        if (sim.Ammo.LastBurstTime != 0 && sim.Ammo.ReloadPenaltyArmed)
+        {
+            var burstEnd = sim.Ammo.LastBurstTime + weapon.ReloadPenalty + (profile?.MsBurstDuration ?? weapon.MsBurstDuration);
             if (unchecked((int)(burstEnd - time)) > 0)
             {
                 time = burstEnd;
@@ -2159,8 +2477,7 @@ public class WeaponSim
 
         Vector3 origin = entity.GetProjectileOrigin(time, aim, velocity);
 
-        ApplyMovementStates(entity, sim, details.WeaponProfile, modeState, time);
-        WeaponSpreadMath.UpdateMovementState(details.WeaponProfile, modeState, modeState.CurrentMovementFlags, time);
+        ApplyMovementStates(entity, sim, details.WeaponProfile, modeState, time - 1);
         WeaponSpreadMath.RecoilInterpUpdate(details.WeaponProfile, modeState, time, snapshot: true);
         float spreadPct = WeaponSpreadMath.GetCurrentSpreadPct(details.WeaponProfile, modeState, time, Accuracy(entity));
 
@@ -2206,9 +2523,10 @@ public class WeaponSim
             if (rounds.Count > 0)
             {
                 sim.Ammo.LastBurstTime = time;
+                sim.Ammo.ReloadPenaltyArmed |= !sim.Ammo.Shared || sim.ActiveMode == 0;
             }
 
-            if (rounds.Count > 0 && rounds[0].Time == time)
+            if (rounds.Count > 0 && rounds[0].Time == time && sim.Fire.QueuedRounds.Count == 0)
             {
                 var first = rounds[0];
                 rounds.RemoveAt(0);
@@ -2223,6 +2541,7 @@ public class WeaponSim
         else
         {
             sim.Ammo.LastBurstTime = time;
+            sim.Ammo.ReloadPenaltyArmed |= !sim.Ammo.Shared || sim.ActiveMode == 0;
             TakeBurstTargets(entity, sim, weapon);
         }
 
@@ -2288,8 +2607,7 @@ public class WeaponSim
         int baseRounds = Math.Max(1, (int)profile.RoundsPerBurst);
         int rounds = Math.Max(1, ChargeRounds(weapon, profile, burstAmmo, chargeFraction));
         int ammo = burstAmmo;
-        var fireRate = MathF.Max(0.01f, entity.GetCurrentStatModifierValue(AptitudeStat.FireRateModifier));
-        uint duration = (uint)MathF.Round(profile.MsBurstDuration * fireRate);
+        uint duration = profile.MsBurstDuration;
         var targets = TakeBurstTargets(entity, sim, weapon);
 
         if (profile.RoundsPerBurst == 0 && burstAmmo == 0 && targets.Count == 0)
@@ -2352,8 +2670,7 @@ public class WeaponSim
         }
 
         Vector3 origin = entity.GetProjectileOrigin(round.Time, aim, velocity);
-        ApplyMovementStates(entity, sim, profile, modeState, round.Time);
-        WeaponSpreadMath.UpdateMovementState(profile, modeState, modeState.CurrentMovementFlags, round.Time);
+        ApplyMovementStates(entity, sim, profile, modeState, round.Time - 1);
         WeaponSpreadMath.RecoilInterpUpdate(profile, modeState, round.Time, snapshot: true);
         float spreadPct = WeaponSpreadMath.GetCurrentSpreadPct(profile, modeState, round.Time, Accuracy(entity));
         FireWeaponDirect(entity, sim, details, modeState, round.Time, aim, velocity, origin, spreadPct, source, round.Bullets, round.Count, round.TargetId, false);
@@ -2467,6 +2784,7 @@ public class WeaponSim
         public uint LastClipRegenTime;
         public uint LastShotTime;
         public uint LastBurstTime;
+        public bool ReloadPenaltyArmed;
         public uint ReloadTime;
         public uint RegenMs;
     }
@@ -2479,6 +2797,9 @@ public class WeaponSim
         public WeaponModeState[] Modes = new WeaponModeState[2];
         public List<WeaponFireEvent> Events = [];
         public WeaponFireState Fire = new();
+        public ClientWeaponModel[] Models = new ClientWeaponModel[3];
+        public MovementSpreadState Movement = new();
+        public uint ReloadSyncTime;
         public AmmoState[,] AmmoStates = new AmmoState[3, 2];
         public Vector3 LastSpreadDirection;
         public uint LastSpreadTime;

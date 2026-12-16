@@ -30,6 +30,12 @@ public class ProjectileSim
     private const int _reportWaitMs = 200;
     private const float _reportTimeToleranceMs = 3f;
     private const float _catchAllCrossingMeters = 1.5f;
+    private const int _maxRoundsPerTrace = 64;
+    private const byte _hitReportedImpactKind = 1;
+    private const float _minCastLength = 0.01f;
+    private const float _bounceEpsilon = 0.001f;
+    private const float _bounceSurfaceOffset = 0.02f;
+    private const float _bounceRestSpeed = 0.1f;
 
     private const float _pathedHomingScale = 8f;
 
@@ -40,7 +46,7 @@ public class ProjectileSim
     private readonly Shard _shard;
     private readonly Serilog.ILogger _logger;
     private readonly DebugProjectileHitCallbacks? _debugCallbacks;
-    private readonly ConcurrentDictionary<(ulong EntityId, uint TraceId), ActiveProjectile> _activeProjectiles;
+    private readonly ConcurrentDictionary<(ulong EntityId, uint TraceId, int Round), ActiveProjectile> _activeProjectiles;
     private readonly ConcurrentDictionary<(ulong ShooterId, ushort TraceRef), (uint Material, ushort HitShort, float HitOffsetMs, uint ReceivedAt)> _reportedHits = new();
 
     public ProjectileSim(Shard shard, DebugProjectileHitCallbacks? debugCallbacks = null)
@@ -48,7 +54,7 @@ public class ProjectileSim
         _shard = shard;
         _debugCallbacks = debugCallbacks;
         _logger = shard.Logger.ForContext<ProjectileSim>();
-        _activeProjectiles = new ConcurrentDictionary<(ulong EntityId, uint TraceId), ActiveProjectile>();
+        _activeProjectiles = new ConcurrentDictionary<(ulong EntityId, uint TraceId, int Round), ActiveProjectile>();
     }
 
     public void FireProjectile(CharacterEntity entity, uint trace, Vector3 origin, Vector3 direction, Ammo ammo, float range, float projectileSpeed, float impactRadius, float maxRadius, float damage, bool isAbilityProjectile = false, Guid? sourceExecutionId = null, uint? fireTime = null, float headshotMult = 1f, ulong ignoreEntityId = 0, bool carriesRiders = false, uint sourceAbilityId = 0, byte damageTypeOverride = 0, ulong homingTargetId = 0, Vector3? homingPoint = null)
@@ -86,12 +92,16 @@ public class ProjectileSim
             EndPosition = endPosition,
             CurrentPosition = origin,
             PreviousPosition = origin,
+            SegmentPosition = origin,
+            SegmentEnd = endPosition,
+            SegmentVelocity = velocity,
+            Down = -Vector3.UnitZ,
+            SegmentTime = startTime,
             StartTime = startTime,
             StepTime = startTime,
             FireTime = fireTime ?? startTime,
             LifetimeMs = lifetimeMs,
             Range = range,
-            BouncesRemaining = ammo.MaxBounces,
             HitsRemaining = (byte)ammo.MaxHits,
             IsAlive = true,
             HasHit = false,
@@ -117,7 +127,12 @@ public class ProjectileSim
             SourceAbilityId = sourceAbilityId,
         };
 
-        _activeProjectiles.TryAdd((entity.EntityId, trace), projectile);
+        var round = 0;
+        while (!_activeProjectiles.TryAdd((entity.EntityId, trace, round), projectile) && round < _maxRoundsPerTrace)
+        {
+            round++;
+        }
+
         _logger.Debug("Spawned {Type} projectile trace={Trace}, speed={Speed}, range={Range}, lifetime={Lifetime}ms, impactRadius={ImpactRadius}, maxRadius={MaxRadius}, damage={Damage}, catchUp={CatchUp}ms", ammoFlags.Simulation, trace, projectileSpeed, range, lifetimeMs, impactRadius, maxRadius, damage, unchecked((int)(_shard.CurrentTime - startTime)));
         SendDebugSpawn(entity, trace, origin, direction, projectileSpeed, startTime);
     }
@@ -173,10 +188,10 @@ public class ProjectileSim
         _logger.Debug("Reported hit from {Shooter} trace={TraceRef} step={HitShort}+{Offset:0.0}ms material={Material} at {Now}", shooterId, traceRef, hitShort, hitOffsetMs, material, (ushort)_shard.CurrentTime);
     }
 
-    public void Tick(double deltaTime, ulong currentTime, CancellationToken ct)
+    public void Tick(double deltaTime, ulong tickTime, CancellationToken ct)
     {
-        var now = unchecked((uint)currentTime);
-        PruneReportedHits(now);
+        var tickNow = unchecked((uint)tickTime);
+        PruneReportedHits(tickNow);
         var keys = _activeProjectiles.Keys.ToArray();
 
         foreach (var key in keys)
@@ -191,6 +206,8 @@ public class ProjectileSim
                 break;
             }
 
+            var now = ProjectileTime(projectile, tickNow);
+            ulong currentTime = now;
             if (unchecked((int)(now - projectile.StartTime)) < 0)
             {
                 continue;
@@ -261,6 +278,14 @@ public class ProjectileSim
                 continue;
             }
 
+            if (elapsedMs < projectile.LifetimeMs && projectile.DetonateReason == ProjectileHitReason.None && Vector3.DistanceSquared(projectile.PreviousPosition, projectile.CurrentPosition) < _minCastLength * _minCastLength)
+            {
+                projectile.CurrentPosition = projectile.PreviousPosition;
+                projectile.StepTime = now;
+                _activeProjectiles[key] = projectile;
+                continue;
+            }
+
             var segmentTime = projectile.StepTime;
             projectile.StepTime = (uint)currentTime;
             var playerShooter = PlayerShooter(projectile);
@@ -291,7 +316,7 @@ public class ProjectileSim
             {
                 var reported = TryPeekReport(projectile, out var reportedMaterial, out var reportedStep);
                 var reportedPoseTime = reportedStep - playerShooter.ProcessDelay.DelayMs;
-                if (reported && _shard.Physics.TryReportedPoseHit(projectile.PreviousPosition, projectile.CurrentPosition, projectile.EntityId, reportedPoseTime, reportedMaterial, projectile.Ammo.RagdollCastRadius, hit.Hit ? hit.T : float.MaxValue, out var reportedHit, reportedStep, projectile.PassedEntityIds))
+                if (reported && _shard.Physics.TryReportedPoseHit(projectile.PreviousPosition, projectile.CurrentPosition, projectile.EntityId, reportedPoseTime, reportedMaterial, projectile.Ammo.RagdollCastRadius, hit.Hit ? hit.T : float.MaxValue, out var reportedHit, reportedStep, projectile.PassedEntityIds, shooterPoseTime: reportedStep))
                 {
                     hit = reportedHit;
                 }
@@ -312,11 +337,54 @@ public class ProjectileSim
                 projectile.HitPosition = hit.HitPosition;
                 projectile.HitNormal = hit.Normal;
 
-                if (TryBounce(ref projectile, hit))
+                var bounceHit = hit;
+                uint? bounceTime = null;
+                if (hit.HitEntityId != 0 && playerShooter != null && TryPeekReport(projectile, out _, out _, out var bounceAfterFireMs))
                 {
-                    projectile.PreviousPosition = hit.HitPosition;
-                    _logger.Debug("Projectile trace={Trace} bounced off entity={Entity} at {Pos}", projectile.TraceId, hit.HitEntityId, hit.HitPosition);
-                    SendDebugBounce(projectile, hit.HitPosition, hit.Normal);
+                    var reportedTime = projectile.FireTime + (uint)MathF.Max(0f, bounceAfterFireMs);
+                    if (unchecked((int)(reportedTime - projectile.SegmentTime)) >= 0)
+                    {
+                        var entryTime = reportedTime - Math.Min(_clientProjectileStepMs, reportedTime - projectile.SegmentTime);
+                        var reportedFraction = MathF.Max(0f, bounceAfterFireMs) % 1f;
+                        bounceHit.HitPosition = Vector3.Lerp(PathPositionAt(projectile, reportedTime), PathPositionAt(projectile, reportedTime + 1), reportedFraction);
+                        bounceHit.Normal = _shard.Physics.CatchAllNormal(hit, PathPositionAt(projectile, entryTime), bounceHit.HitPosition);
+                        var reportedStep = projectile.FireTime + ((reportedTime - projectile.FireTime) / _clientProjectileStepMs * _clientProjectileStepMs);
+                        for (var back = 2; back >= 0; back--)
+                        {
+                            var stepStart = reportedStep - ((uint)back * _clientProjectileStepMs);
+                            if (unchecked((int)(stepStart - projectile.SegmentTime)) < 0)
+                            {
+                                continue;
+                            }
+
+                            if (_shard.Physics.TryCatchAllNormalAt(hit.HitEntityId, PathPositionAt(projectile, stepStart), PathPositionAt(projectile, stepStart + _clientProjectileStepMs), hit.HitEntityId == projectile.EntityId ? stepStart : ClientStepPoseTime(projectile, stepStart, playerShooter), out var entryNormal, hit.HitEntityId == projectile.EntityId))
+                            {
+                                bounceHit.Normal = entryNormal;
+                                break;
+                            }
+                        }
+
+                        bounceTime = reportedTime;
+                    }
+                }
+
+                if (TryBounce(ref projectile, bounceHit, segmentTime, now, bounceTime))
+                {
+                    projectile.PreviousPosition = projectile.SegmentPosition;
+                    if (unchecked((int)(projectile.StepTime - projectile.SegmentTime)) > 0)
+                    {
+                        projectile.StepTime = projectile.SegmentTime;
+                    }
+
+                    if (hit.HitEntityId != 0)
+                    {
+                        (projectile.PassedEntityIds ??= []).Add(hit.HitEntityId);
+                        projectile.MissedSegments = null;
+                        TakeReportedMaterial(projectile);
+                    }
+
+                    _logger.Debug("Projectile trace={Trace} bounce {Count} off entity={Entity} at {Pos}, velocity {Velocity}, moving on at {Time}", projectile.TraceId, projectile.BounceCount, hit.HitEntityId, bounceHit.HitPosition, projectile.SegmentVelocity, projectile.SegmentTime);
+                    SendDebugBounce(projectile, bounceHit.HitPosition, bounceHit.Normal);
                 }
                 else
                 {
@@ -326,9 +394,11 @@ public class ProjectileSim
                     var source = GetSourceEntity(projectile);
                     if (source != null)
                     {
-                        if (source is CharacterEntity shooter)
+                        if (source is CharacterEntity shooter && !HasLiveSibling(key))
                         {
-                            SendProjectileHitReported(shooter, projectile.TraceId, (uint)currentTime);
+                            var pieceLength = Vector3.Distance(projectile.PreviousPosition, projectile.CurrentPosition);
+                            var hitFraction = pieceLength > 0.001f && hit.T >= 0f && hit.T <= pieceLength ? hit.T / pieceLength : 1f;
+                            SendProjectileHitReported(shooter, projectile.TraceId, segmentTime, unchecked((int)(now - segmentTime)) * hitFraction);
                         }
 
                         var reportedMaterial = TakeReportedMaterial(projectile);
@@ -363,7 +433,8 @@ public class ProjectileSim
 
             if (elapsedMs >= projectile.LifetimeMs && projectile.DetonateReason == ProjectileHitReason.None)
             {
-                if (projectile.IsAlive && new AmmoFlags(projectile.Ammo.Flags).Airburst)
+                var airburst = projectile.IsAlive && new AmmoFlags(projectile.Ammo.Flags).Airburst;
+                if (airburst)
                 {
                     Detonate(projectile, ProjectileHitReason.Airburst, (uint)currentTime);
                 }
@@ -372,7 +443,14 @@ public class ProjectileSim
                 if (projectile.IsAlive)
                 {
                     _logger.Debug("Projectile trace={Trace} expired at {Elapsed}/{Lifetime}ms", projectile.TraceId, elapsedMs, projectile.LifetimeMs);
-                    SendDebugTimeout(projectile, projectile.CurrentPosition);
+                    if (airburst && GetSourceEntity(projectile) is CharacterEntity airburstSource)
+                    {
+                        _debugCallbacks?.SendDebugProjectileImpact(airburstSource, projectile.TraceId, projectile.CurrentPosition, -SegmentDirection(projectile));
+                    }
+                    else
+                    {
+                        SendDebugTimeout(projectile, projectile.CurrentPosition);
+                    }
                 }
 
                 continue;
@@ -444,19 +522,67 @@ public class ProjectileSim
         return ms == 0 ? 1u : Math.Min(ms, 5000u);
     }
 
+    private static uint ProjectileTime(ActiveProjectile proj, uint tickNow)
+    {
+        if (proj.Type != AmmoFlags.SimulationMode.Parabolic || unchecked((int)(tickNow - proj.StepTime)) <= _clientProjectileStepMs)
+        {
+            return tickNow;
+        }
+
+        var sinceFire = (uint)Math.Max(0, unchecked((int)(proj.StepTime - proj.FireTime)));
+        var stepEnd = proj.FireTime + (((sinceFire / _clientProjectileStepMs) + 1) * _clientProjectileStepMs);
+        return unchecked((int)(tickNow - stepEnd)) > 0 ? stepEnd : tickNow;
+    }
+
     private static Vector3 ComputeLinearPosition(ActiveProjectile proj, uint elapsedMs)
     {
-        float t = Math.Min(1f, (float)elapsedMs / proj.LifetimeMs);
-        return Vector3.Lerp(proj.StartPosition, proj.EndPosition, t);
+        return SegmentPositionAt(proj, proj.StartTime + elapsedMs);
     }
 
     private static Vector3 ComputeParabolicPosition(ref ActiveProjectile proj, uint elapsedMs)
     {
-        uint clampedElapsedMs = Math.Min(elapsedMs, proj.LifetimeMs);
-        float t = clampedElapsedMs / 1000.0f;
-        var gravityAccel = new Vector3(0f, 0f, -proj.Ammo.Gravity);
-        proj.Velocity = proj.InitialVelocity + (gravityAccel * t);
-        return proj.StartPosition + (proj.InitialVelocity * t) + (gravityAccel * (0.5f * t * t));
+        var time = proj.StartTime + elapsedMs;
+        proj.Velocity = proj.SegmentVelocity + (proj.Down * (proj.Ammo.Gravity * SegmentSeconds(proj, time)));
+        return PathPositionAt(proj, time);
+    }
+
+    private static Vector3 PathPositionAt(ActiveProjectile proj, uint time)
+    {
+        if (proj.Type != AmmoFlags.SimulationMode.Parabolic)
+        {
+            return SegmentPositionAt(proj, time);
+        }
+
+        var sinceFire = (uint)Math.Max(0, unchecked((int)(time - proj.FireTime)));
+        var stepStart = proj.FireTime + (sinceFire / _clientProjectileStepMs * _clientProjectileStepMs);
+        var stepEnd = stepStart + _clientProjectileStepMs;
+        var end = proj.StartTime + proj.LifetimeMs;
+        if (unchecked((int)(stepEnd - end)) > 0)
+        {
+            stepEnd = end;
+        }
+
+        var span = unchecked((int)(stepEnd - stepStart));
+        var fraction = span > 0 ? Math.Clamp(unchecked((int)(time - stepStart)) / (float)span, 0f, 1f) : 1f;
+        return Vector3.Lerp(SegmentPositionAt(proj, stepStart), SegmentPositionAt(proj, stepEnd), fraction);
+    }
+
+    private static float SegmentSeconds(ActiveProjectile proj, uint time)
+    {
+        var span = unchecked((int)(proj.StartTime + proj.LifetimeMs - proj.SegmentTime));
+        return Math.Clamp(unchecked((int)(time - proj.SegmentTime)), 0, Math.Max(0, span)) / 1000f;
+    }
+
+    private static Vector3 SegmentPositionAt(ActiveProjectile proj, uint time)
+    {
+        var t = SegmentSeconds(proj, time);
+        if (proj.Type == AmmoFlags.SimulationMode.Parabolic)
+        {
+            return proj.SegmentPosition + (proj.SegmentVelocity * t) + (proj.Down * (0.5f * proj.Ammo.Gravity * t * t));
+        }
+
+        var span = unchecked((int)(proj.StartTime + proj.LifetimeMs - proj.SegmentTime)) / 1000f;
+        return span <= 0f ? proj.SegmentEnd : Vector3.Lerp(proj.SegmentPosition, proj.SegmentEnd, t / span);
     }
 
     private static float CurrentRadius(ActiveProjectile proj, uint elapsedMs)
@@ -508,6 +634,12 @@ public class ProjectileSim
         return start + (length > 0.001f ? span * (hit.T / length) : 0f);
     }
 
+    private static uint ClientStepStart(ActiveProjectile projectile, uint segmentTime)
+    {
+        var elapsed = (uint)Math.Max(0, unchecked((int)(segmentTime - projectile.FireTime)));
+        return projectile.FireTime + (elapsed / _clientProjectileStepMs * _clientProjectileStepMs);
+    }
+
     private static uint ClientStepPoseTime(ActiveProjectile projectile, uint segmentTime, CharacterEntity shooter)
     {
         var elapsed = (uint)Math.Max(0, unchecked((int)(segmentTime - projectile.FireTime)));
@@ -526,7 +658,7 @@ public class ProjectileSim
         projectile.MissedSegments = null;
         foreach (var (from, to, time) in segments)
         {
-            if (_shard.Physics.TryReportedPoseHit(from, to, projectile.EntityId, poseTime, reported, projectile.Ammo.RagdollCastRadius, float.MaxValue, out hit, time))
+            if (_shard.Physics.TryReportedPoseHit(from, to, projectile.EntityId, poseTime, reported, projectile.Ammo.RagdollCastRadius, float.MaxValue, out hit, time, shooterPoseTime: ClientStepStart(projectile, time)))
             {
                 _logger.Debug("Projectile trace={Trace} late reported hit on {Entity} at {Position}, segment from {Age}ms", projectile.TraceId, hit.HitEntityId, hit.HitPosition, unchecked(time - projectile.StartTime));
                 return true;
@@ -727,36 +859,69 @@ public class ProjectileSim
         return position;
     }
 
-    private bool TryBounce(ref ActiveProjectile proj, SegmentRaycastHit hit)
+    private bool TryBounce(ref ActiveProjectile proj, SegmentRaycastHit hit, uint segmentTime, uint now, uint? reportedTime = null)
     {
-        if (proj.BouncesRemaining <= 0)
+        if (proj.Type == AmmoFlags.SimulationMode.Homing || proj.Ammo == null)
         {
             return false;
         }
 
-        var velocityDir = Vector3.Normalize(proj.Velocity);
-        var bounceAngle = Vector3.Dot(-velocityDir, hit.Normal);
-
-        float threshold = proj.Ammo.BounceCos;
-        if (hit.Normal.Z < 1f)
-        {
-            threshold = proj.Ammo.SlopeBounceCos;
-        }
-
-        if (bounceAngle < threshold)
+        var length = Vector3.Distance(proj.PreviousPosition, proj.CurrentPosition);
+        var hitTime = reportedTime ?? (segmentTime + (uint)(length > 0.001f ? unchecked((int)(now - segmentTime)) * Math.Clamp(hit.T / length, 0f, 1f) : 0f));
+        var sinceFire = (uint)Math.Max(0, unchecked((int)(hitTime - proj.FireTime)));
+        var stepStart = proj.FireTime + (sinceFire / _clientProjectileStepMs * _clientProjectileStepMs);
+        var stepEnd = stepStart + _clientProjectileStepMs;
+        var end = proj.StartTime + proj.LifetimeMs;
+        if (unchecked((int)(stepEnd - end)) >= 0)
         {
             return false;
         }
 
-        var reflected = Vector3.Reflect(velocityDir, hit.Normal);
+        var ammo = proj.Ammo;
+        var flags = new AmmoFlags(ammo.Flags);
+        var normal = hit.Normal;
+        var step = SegmentPositionAt(proj, stepEnd) - SegmentPositionAt(proj, stepStart);
+        var direction = step.LengthSquared() > _bounceEpsilon ? Vector3.Normalize(step) : -proj.Down;
+        if (Vector3.Dot(normal, direction) > 0f)
+        {
+            normal = -normal;
+        }
 
-        // BounceFriction=1 means no friction (full speed preserved)
-        // TODO: If bounces feel wrong, try: elasticity * friction (treats as direct multiplier)
-        var speedScale = proj.Ammo.BounceElasticity * (2f - proj.Ammo.BounceFriction);
-        proj.Velocity = reflected * proj.Ammo.ProjectileSpeed * Math.Max(speedScale, 0f);
-        proj.CurrentPosition = hit.HitPosition;
-        proj.BouncesRemaining--;
+        var byAngle = ammo.BounceCos > _bounceEpsilon
+            && (ammo.MaxBounces == 0 || proj.BounceCount < ammo.MaxBounces)
+            && (hit.HitEntityId == 0 || flags.BounceOffEntities)
+            && (ammo.BounceDuration == 0 || unchecked((int)(stepStart - proj.FireTime)) < ammo.BounceDuration)
+            && -Vector3.Dot(normal, direction) < ammo.BounceCos + _bounceEpsilon;
+        if (!byAngle && normal.Z >= ammo.SlopeBounceCos && !_shard.Physics.BouncesBullets(hit))
+        {
+            return false;
+        }
 
+        var velocity = step / (_clientProjectileStepMs / 1000f);
+        var intoSurface = Vector3.Dot(normal, velocity);
+        var bounced = (ammo.BounceFriction * (velocity - (normal * intoSurface))) - (ammo.BounceElasticity * intoSurface * normal);
+        if (bounced.LengthSquared() < _bounceEpsilon)
+        {
+            bounced = normal * _bounceRestSpeed;
+        }
+
+        proj.SegmentPosition = hit.HitPosition + (normal * _bounceSurfaceOffset);
+        proj.SegmentTime = stepEnd;
+        proj.SegmentVelocity = bounced;
+        proj.SegmentEnd = hit.HitPosition + (bounced * (unchecked((int)(end - stepEnd)) / 1000f));
+        proj.Velocity = bounced;
+        proj.CurrentPosition = proj.SegmentPosition;
+        if (flags.BounceTurnsGravity)
+        {
+            proj.Down = -normal;
+        }
+
+        if (!flags.Unk13 && !flags.Unk14 && ammo.MinSpeed > 0f && bounced.LengthSquared() < ammo.MinSpeed * ammo.MinSpeed)
+        {
+            return false;
+        }
+
+        proj.BounceCount++;
         return true;
     }
 
@@ -939,18 +1104,31 @@ public class ProjectileSim
     }
 
     // Original-server monster attacks write a ProjectileHitReported message on the shooter's CombatView for each shot.
-    // The two trailing bytes are still unknown; zero is the observed default for ordinary single hits.
-    private void SendProjectileHitReported(CharacterEntity shooter, uint traceId, uint time)
+    private void SendProjectileHitReported(CharacterEntity shooter, uint traceId, uint time, float offsetMs = 0f)
     {
+        var wholeMs = MathF.Floor(MathF.Max(0f, offsetMs));
         var message = new ProjectileHitReported
         {
             TraceRef = (ushort)traceId,
-            ShortTime = (ushort)time,
-            SegmentFraction = 0,
-            Unk3 = 0,
+            ShortTime = (ushort)(time + (uint)wholeMs),
+            SegmentFraction = (byte)MathF.Min(255f, (MathF.Max(0f, offsetMs) - wholeMs) * 255f),
+            Unk3 = _hitReportedImpactKind,
         };
 
         _shard.EntityMan.SendToScopedReliable(shooter, message);
+    }
+
+    private bool HasLiveSibling((ulong EntityId, uint TraceId, int Round) key)
+    {
+        for (var round = 0; round <= _maxRoundsPerTrace; round++)
+        {
+            if (round != key.Round && _activeProjectiles.TryGetValue((key.EntityId, key.TraceId, round), out var sibling) && sibling.IsAlive)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void SendDebugSpawn(CharacterEntity entity, uint traceId, Vector3 origin, Vector3 direction, float speed, uint time)
@@ -972,7 +1150,7 @@ public class ProjectileSim
         var source = GetSourceEntity(proj);
         if (source != null)
         {
-            var timeoutDirection = Vector3.Normalize(proj.Direction);
+            var timeoutDirection = Vector3.Normalize(proj.SegmentVelocity.LengthSquared() > 1e-8f ? proj.SegmentVelocity : proj.Direction);
             _debugCallbacks?.SendDebugProjectileTimeout(source, proj.TraceId, position, timeoutDirection);
         }
     }
