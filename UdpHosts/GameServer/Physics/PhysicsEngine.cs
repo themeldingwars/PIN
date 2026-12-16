@@ -61,6 +61,9 @@ public partial class PhysicsEngine
     private readonly RigidBodyLoader _rigidBodyLoader;
     private readonly Dictionary<BodyHandle, ulong> _bodyToEntityId = [];
     private readonly Dictionary<ulong, BodyHandle> _entityIdToBody = [];
+    private readonly Dictionary<ulong, BodyHandle> _moverBodies = [];
+    private readonly Dictionary<BodyHandle, ulong> _moverToEntity = [];
+    private readonly Dictionary<(float Radius, float Height), TypedIndex> _moverShapes = [];
     private readonly HashSet<ulong> _npcEntityIds = [];
     private readonly HashSet<ulong> _hitboxlessEntityIds = [];
     private readonly HashSet<ulong> _unhittableStateEntityIds = [];
@@ -243,17 +246,27 @@ public partial class PhysicsEngine
 
     public bool IsNpcBody(BodyHandle body)
     {
-        if (body.Value < 0 || !_bodyToEntityId.TryGetValue(body, out var entityId))
+        if (body.Value < 0)
         {
             return false;
         }
 
-        return _npcEntityIds.Contains(entityId);
+        if (_moverToEntity.ContainsKey(body))
+        {
+            return true;
+        }
+
+        return _bodyToEntityId.TryGetValue(body, out var entityId) && _npcEntityIds.Contains(entityId);
+    }
+
+    public bool IsMoverBody(BodyHandle body)
+    {
+        return body.Value >= 0 && _moverToEntity.ContainsKey(body);
     }
 
     public bool IsKinematicBody(ulong entityId)
     {
-        return _entityIdToBody.TryGetValue(entityId, out var bodyHandle) && Simulation.Bodies[bodyHandle].Kinematic;
+        return TryGetMovingBody(entityId, out var bodyHandle) && Simulation.Bodies[bodyHandle].Kinematic;
     }
 
     /// <summary>
@@ -266,7 +279,7 @@ public partial class PhysicsEngine
     /// <returns>True when a non-kinematic body was found and synced, otherwise false.</returns>
     public bool SyncEntityFromBody(CharacterEntity entity, ushort shortTime)
     {
-        if (!_entityIdToBody.TryGetValue(entity.EntityId, out var bodyHandle))
+        if (!TryGetMovingBody(entity.EntityId, out var bodyHandle))
         {
             return false;
         }
@@ -305,7 +318,7 @@ public partial class PhysicsEngine
     /// <param name="orientation">The entity's orientation, applied to the body's pose.</param>
     public void SetNpcSteering(CharacterEntity entity, Vector3 desiredHorizontalVelocity, float maxAcceleration, Quaternion orientation)
     {
-        if (!_entityIdToBody.TryGetValue(entity.EntityId, out var bodyHandle))
+        if (!TryGetMovingBody(entity.EntityId, out var bodyHandle))
         {
             return;
         }
@@ -339,7 +352,7 @@ public partial class PhysicsEngine
 
     public void SetNpcOrientation(CharacterEntity entity, Quaternion orientation)
     {
-        if (!_entityIdToBody.TryGetValue(entity.EntityId, out var bodyHandle))
+        if (!TryGetMovingBody(entity.EntityId, out var bodyHandle))
         {
             return;
         }
@@ -389,7 +402,7 @@ public partial class PhysicsEngine
     /// <returns>The body's current linear velocity, or <see cref="Vector3.Zero" /> if the entity has no body or the body is kinematic.</returns>
     public Vector3 GetNpcVelocity(CharacterEntity entity)
     {
-        if (!_entityIdToBody.TryGetValue(entity.EntityId, out var bodyHandle))
+        if (!TryGetMovingBody(entity.EntityId, out var bodyHandle))
         {
             return Vector3.Zero;
         }
@@ -447,7 +460,7 @@ public partial class PhysicsEngine
             return;
         }
 
-        if (!_entityIdToBody.TryGetValue(entity.EntityId, out var bodyHandle))
+        if (!TryGetMovingBody(entity.EntityId, out var bodyHandle))
         {
             return;
         }
@@ -475,7 +488,7 @@ public partial class PhysicsEngine
     /// <returns>True when the body was pushed, false when the entity has no dynamic body.</returns>
     public bool ApplyPushVelocity(CharacterEntity entity, Vector3 velocity, float durationSeconds)
     {
-        if (!_entityIdToBody.TryGetValue(entity.EntityId, out var bodyHandle))
+        if (!TryGetMovingBody(entity.EntityId, out var bodyHandle))
         {
             return false;
         }
@@ -610,6 +623,18 @@ public partial class PhysicsEngine
     public void SyncDynamicBodies()
     {
         var shortTime = _movement.GetShortTime();
+        foreach (var (mover, moverEntityId) in _moverToEntity)
+        {
+            if (!_movement.TryGetCharacter(moverEntityId, out var moverCharacter))
+            {
+                continue;
+            }
+
+            SyncEntityFromBody(moverCharacter, shortTime);
+            _movement.RelayDynamicCharacterPose(moverCharacter, shortTime);
+            FollowMover(moverEntityId, mover);
+        }
+
         foreach (var pair in _bodyToEntityId)
         {
             var body = Simulation.Bodies[pair.Key];
@@ -802,7 +827,7 @@ public partial class PhysicsEngine
         hitHandler.AvoidBodies = BodiesOf(passThrough);
         hitHandler.ProjectileShapeFlags = projectile;
         hitHandler.LineOfSight = lineOfSight;
-        hitHandler.Engine = ignoreNpcs || hitHandler.SkipUnhittable || projectile || lineOfSight ? this : null;
+        hitHandler.Engine = this;
 
         Simulation.RayCast(from, direction, distance, BufferPool, ref hitHandler);
 
@@ -1126,6 +1151,16 @@ public partial class PhysicsEngine
         return collidable.Mobility != CollidableMobility.Static && TryGetActivePoseShapeData(collidable, childIndex, out var shapeData) && shapeData.ShapeFlags.Transparent;
     }
 
+    public bool IsQueryOnlyChild(CollidableReference collidable, int childIndex)
+    {
+        if (collidable.Mobility == CollidableMobility.Static || !_poseCompoundData.TryGetValue(Simulation.Bodies[collidable.BodyHandle].Collidable.Shape, out var poseData) || !poseData.TryGetValue(childIndex, out var data))
+        {
+            return false;
+        }
+
+        return data.ShapeFlags.RagdollQueryOnly || data.ShapeFlags.NpcWarning;
+    }
+
     public bool ProjectilePassesShape(CollidableReference collidable, int childIndex)
     {
         if (collidable.Mobility == CollidableMobility.Static || !TryGetActivePoseShapeData(collidable, childIndex, out var shapeData))
@@ -1177,7 +1212,7 @@ public partial class PhysicsEngine
         // The source's body may still wait in the command queue, then there's nothing to skip yet
         hitHandler.AvoidSourceBody = _entityIdToBody.TryGetValue(source.EntityId, out hitHandler.SourceBody);
         hitHandler.SkipUnhittable = HasUnhittableBodies;
-        hitHandler.Engine = hitHandler.SkipUnhittable ? this : null;
+        hitHandler.Engine = this;
         Simulation.RayCast(origin, direction, float.MaxValue, BufferPool, ref hitHandler);
         if (hitHandler.T < maxRange)
         {
@@ -1424,10 +1459,53 @@ public partial class PhysicsEngine
         var pose = new RigidPose { Position = entity.Position, Orientation = ToBodyOrientation(entity.Orientation) };
         AssetCompoundKey key = GetCharacterPoseAsset(entity);
         var shape = GetAssetShape(key);
-        var inertia = ComputeNpcInertia(mass);
-        var body = Simulation.Bodies.Add(BodyDescription.CreateDynamic(pose, inertia, new CollidableDescription(shape, 0.1f), 0.1f));
+        var body = Simulation.Bodies.Add(BodyDescription.CreateKinematic(pose, shape, -1));
         _bodyToEntityId[body] = entity.EntityId;
         _entityIdToBody[entity.EntityId] = body;
+
+        var size = entity.BodySize;
+        var inertia = ComputeNpcInertia(mass);
+        var mover = Simulation.Bodies.Add(BodyDescription.CreateDynamic(pose, inertia, new CollidableDescription(MoverShape(size.Radius, size.Height), 0.1f), 0.1f));
+        _moverBodies[entity.EntityId] = mover;
+        _moverToEntity[mover] = entity.EntityId;
+        _logger.Debug("CreateDynamicEntity Character {entityId} moves with radius {Radius} height {Height}", entity.EntityId, size.Radius, size.Height);
+    }
+
+    private TypedIndex MoverShape(float radius, float height)
+    {
+        radius = MathF.Max(radius, 0.05f);
+        height = MathF.Max(height, radius * 2f);
+        if (_moverShapes.TryGetValue((radius, height), out var cached))
+        {
+            return cached;
+        }
+
+        QuaternionEx.GetQuaternionBetweenNormalizedVectors(Vector3.UnitY, Vector3.UnitZ, out Quaternion rotateYToZ);
+        var capsule = Simulation.Shapes.Add(new Capsule(radius, height - (radius * 2f)));
+        BufferPool.Take<CompoundChild>(1, out var children);
+        children[0] = new CompoundChild { ShapeIndex = capsule, LocalPosition = new Vector3(0f, 0f, height / 2f), LocalOrientation = rotateYToZ };
+        var shape = Simulation.Shapes.Add(new Compound(children));
+        _moverShapes[(radius, height)] = shape;
+        return shape;
+    }
+
+    private bool TryGetMovingBody(ulong entityId, out BodyHandle bodyHandle)
+    {
+        return _moverBodies.TryGetValue(entityId, out bodyHandle) || _entityIdToBody.TryGetValue(entityId, out bodyHandle);
+    }
+
+    private void FollowMover(ulong entityId, BodyHandle mover)
+    {
+        if (!_entityIdToBody.TryGetValue(entityId, out var hitBody))
+        {
+            return;
+        }
+
+        var moverPose = Simulation.Bodies[mover].Pose;
+        var body = Simulation.Bodies[hitBody];
+        body.Pose.Position = moverPose.Position;
+        body.Pose.Orientation = moverPose.Orientation;
+        body.UpdateBounds();
     }
 
     private void ApplyCreateKinetic(BaseEntity entity)
@@ -1458,7 +1536,7 @@ public partial class PhysicsEngine
 
         // Dynamic NPC bodies are integrated by the engine and steered via velocity; do not teleport their pose.
         // (Players are kinematic and keep the existing relay behavior below.)
-        if (!body.Kinematic)
+        if (!body.Kinematic || _moverBodies.ContainsKey(entity.EntityId))
         {
             return;
         }
@@ -1521,6 +1599,11 @@ public partial class PhysicsEngine
         _npcHover.Remove(entity.EntityId);
         _npcMotors.Remove(entity.EntityId);
         Simulation.Bodies.Remove(bodyHandle);
+        if (_moverBodies.Remove(entity.EntityId, out var mover))
+        {
+            _moverToEntity.Remove(mover);
+            Simulation.Bodies.Remove(mover);
+        }
     }
 
     private bool BecameUnhittableAfter(ulong entityId, uint shotTime)
@@ -1845,7 +1928,7 @@ public partial class PhysicsEngine
     {
         foreach (var (entityId, height) in _npcHover)
         {
-            if (!_entityIdToBody.TryGetValue(entityId, out var bodyHandle))
+            if (!TryGetMovingBody(entityId, out var bodyHandle))
             {
                 continue;
             }
@@ -1879,7 +1962,7 @@ public partial class PhysicsEngine
                 continue;
             }
 
-            if (!_entityIdToBody.TryGetValue(pair.Key, out var bodyHandle))
+            if (!TryGetMovingBody(pair.Key, out var bodyHandle))
             {
                 continue;
             }
@@ -1963,6 +2046,11 @@ public partial class PhysicsEngine
             if (collidable.Mobility != CollidableMobility.Static)
             {
                 var bodyHandle = collidable.BodyHandle;
+                if (Engine is { } moverEngine && moverEngine.IsMoverBody(bodyHandle))
+                {
+                    return false;
+                }
+
                 if (AvoidSourceBody && bodyHandle.Equals(SourceBody))
                 {
                     return false;

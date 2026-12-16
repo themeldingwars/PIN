@@ -68,6 +68,11 @@ public partial class PhysicsEngine
                 continue;
             }
 
+            if (shapeDef.Flags.RagdollQueryOnly && shapeDef is HKXShapeDef && string.IsNullOrEmpty(shapeDef.HitTagType))
+            {
+                continue;
+            }
+
             if (shapeDef.Flags.RagdollQueryOnly && !string.IsNullOrEmpty(shapeDef.HitTagType))
             {
                 foreach (var (statics, material) in RagdollBodies(ragdollId))

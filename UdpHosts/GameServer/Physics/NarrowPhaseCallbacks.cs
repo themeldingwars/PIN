@@ -20,7 +20,7 @@ public struct NarrowPhaseCallbacks : INarrowPhaseCallbacks
     {
         // NPCs do not physically block one another; local avoidance is handled by the movement system (Crowd, Phase 2).
         if (Engine is { } engine &&
-            a.Mobility == CollidableMobility.Dynamic && b.Mobility == CollidableMobility.Dynamic &&
+            a.Mobility != CollidableMobility.Static && b.Mobility != CollidableMobility.Static &&
             engine.IsNpcBody(a.BodyHandle) && engine.IsNpcBody(b.BodyHandle))
         {
             return false;
@@ -32,7 +32,7 @@ public struct NarrowPhaseCallbacks : INarrowPhaseCallbacks
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public readonly bool AllowContactGeneration(int workerIndex, CollidablePair pair, int childIndexA, int childIndexB)
     {
-        return true;
+        return Engine is not { } engine || (!engine.IsQueryOnlyChild(pair.A, childIndexA) && !engine.IsQueryOnlyChild(pair.B, childIndexB));
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
