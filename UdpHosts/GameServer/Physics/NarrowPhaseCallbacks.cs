@@ -26,6 +26,11 @@ public struct NarrowPhaseCallbacks : INarrowPhaseCallbacks
             return false;
         }
 
+        if (Engine is { } owner && owner.IsSameEntity(a, b))
+        {
+            return false;
+        }
+
         return a.Mobility == CollidableMobility.Dynamic || b.Mobility == CollidableMobility.Dynamic;
     }
 
@@ -46,6 +51,11 @@ public struct NarrowPhaseCallbacks : INarrowPhaseCallbacks
              (engine.IsNpcBody(pair.B.BodyHandle) && pair.A.Mobility == CollidableMobility.Static)))
         {
             friction = 0.5f;
+        }
+
+        if (Engine is { } coastEngine && (coastEngine.IsCoastingVehicleBody(pair.A) || coastEngine.IsCoastingVehicleBody(pair.B)))
+        {
+            friction = 0f;
         }
 
         pairMaterial = new PairMaterialProperties { FrictionCoefficient = friction, MaximumRecoveryVelocity = 2, SpringSettings = new SpringSettings(30, 1) };

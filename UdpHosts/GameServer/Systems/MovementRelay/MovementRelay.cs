@@ -152,9 +152,17 @@ public class MovementRelay
     public void VehicleMovementInput(INetworkClient client, IEntity entity, AeroMessages.GSS.Vehicle.Command.MovementInput input)
     {
         var vehicle = entity as Entities.Vehicle.VehicleEntity;
+        var now = _shard.CurrentTime;
+        var elapsed = (now - vehicle.LastInputTime) / 1000f;
+        if (vehicle.LastInputTime != 0 && elapsed > 0.005f && elapsed < 0.5f)
+        {
+            vehicle.Velocity = (input.Position - vehicle.Position) / elapsed;
+        }
+
+        vehicle.LastInputTime = now;
         vehicle.SetPoseData(input);
 
-        // Update with physics
+        _shard.Physics.StopVehicleCoast(vehicle);
         _shard.Physics.UpdateEntity(vehicle);
 
         if (vehicle.ControllingPlayer?.CharacterEntity != null)

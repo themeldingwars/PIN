@@ -15,6 +15,7 @@ using BepuUtilities;
 using BepuUtilities.Memory;
 using GameServer.Entities;
 using GameServer.Entities.Character;
+using GameServer.Entities.Vehicle;
 using GameServer.StaticDB;
 using GameServer.Systems.Combat;
 using GameServer.Systems.MovementRelay;
@@ -49,6 +50,13 @@ public partial class PhysicsEngine
     private const int _sweepMaximumIterations = 8;
 
     private const float _hoverProbeDepth = 5f;
+    private const float _vehicleCoastDamping = 2f;
+    private const float _vehicleCoastMass = 1500f;
+    private const float _vehicleSettleSpeed = 0.3f;
+    private const float _vehicleSettleSeconds = 1f;
+    private const float _vehicleGroundProbe = 0.4f;
+    private const float _vehicleMaxRideHeight = 2f;
+    private const float _vehicleUprightRate = 4f;
     private const float _hoverStiffness = 5f;
     private const float _hoverMaxSpeed = 5f;
     private const float _rewindLogRadius = 10f;
@@ -64,6 +72,7 @@ public partial class PhysicsEngine
     private readonly Dictionary<ulong, BodyHandle> _moverBodies = [];
     private readonly Dictionary<BodyHandle, ulong> _moverToEntity = [];
     private readonly Dictionary<(float Radius, float Height), TypedIndex> _moverShapes = [];
+    private readonly Dictionary<ulong, VehicleCoastState> _coastingVehicles = [];
     private readonly HashSet<ulong> _npcEntityIds = [];
     private readonly HashSet<ulong> _hitboxlessEntityIds = [];
     private readonly HashSet<ulong> _unhittableStateEntityIds = [];
@@ -119,6 +128,8 @@ public partial class PhysicsEngine
         UpdateCharacter,
         UpdateBase,
         Remove,
+        StartVehicleCoast,
+        StopVehicleCoast,
     }
 
     public long? ZoneFileTimestamp { get; private set; }
@@ -163,6 +174,7 @@ public partial class PhysicsEngine
         {
             ApplyNpcMotors(TimeStepSeconds);
             ApplyNpcHover(TimeStepSeconds);
+            ApplyVehicleCoast(TimeStepSeconds);
             Simulation.Timestep(TimeStepSeconds, ThreadDispatcher);
             TimeAccumulator -= TimeStepMs;
             tookTimestep = true;
@@ -175,6 +187,7 @@ public partial class PhysicsEngine
         // (and record a movement sample) after the fixed-timestep loop, but only if we actually stepped.
         if (tookTimestep)
         {
+            SyncCoastingVehicles(currentTime);
             SyncDynamicBodies();
         }
     }
@@ -242,6 +255,11 @@ public partial class PhysicsEngine
         }
 
         return _hitboxlessEntityIds.Contains(entityId) || (_unhittableStateEntityIds.Contains(entityId) && !BecameUnhittableAfter(entityId, shotTime));
+    }
+
+    public bool IsCoastingVehicleBody(CollidableReference collidable)
+    {
+        return collidable.Mobility == CollidableMobility.Dynamic && _moverToEntity.TryGetValue(collidable.BodyHandle, out var entityId) && _coastingVehicles.ContainsKey(entityId);
     }
 
     public bool IsNpcBody(BodyHandle body)
@@ -651,6 +669,22 @@ public partial class PhysicsEngine
             SyncEntityFromBody(character, shortTime);
             _movement.RelayDynamicCharacterPose(character, shortTime);
         }
+    }
+
+    public void StartVehicleCoast(VehicleEntity vehicle)
+    {
+        _pendingPhysicsCommands.Enqueue(new PhysicsCommand(PhysicsOp.StartVehicleCoast, vehicle));
+    }
+
+    public void StopVehicleCoast(VehicleEntity vehicle)
+    {
+        _pendingPhysicsCommands.Enqueue(new PhysicsCommand(PhysicsOp.StopVehicleCoast, vehicle));
+    }
+
+    public bool IsSameEntity(CollidableReference a, CollidableReference b)
+    {
+        return a.Mobility != CollidableMobility.Static && b.Mobility != CollidableMobility.Static &&
+               EntityOfBody(a.BodyHandle) is { } first && EntityOfBody(b.BodyHandle) == first;
     }
 
     public void UpdateEntity(CharacterEntity entity)
@@ -1282,6 +1316,18 @@ public partial class PhysicsEngine
         return delta.LengthSquared() <= radius * radius;
     }
 
+    private static Quaternion Upright(Quaternion orientation, float amount)
+    {
+        var forward = Vector3.Transform(Vector3.UnitY, orientation);
+        if ((forward.X * forward.X) + (forward.Y * forward.Y) <= 1e-6f)
+        {
+            return orientation;
+        }
+
+        var level = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.Atan2(-forward.X, forward.Y));
+        return Quaternion.Normalize(Quaternion.Slerp(orientation, level, amount));
+    }
+
     private static Quaternion ToBodyOrientation(Quaternion orientation)
     {
         return Quaternion.Normalize(Quaternion.Inverse(orientation));
@@ -1463,6 +1509,12 @@ public partial class PhysicsEngine
                 case PhysicsOp.Remove:
                     ApplyRemove(command.Entity);
                     break;
+                case PhysicsOp.StartVehicleCoast:
+                    ApplyStartVehicleCoast((VehicleEntity)command.Entity);
+                    break;
+                case PhysicsOp.StopVehicleCoast:
+                    ApplyStopVehicleCoast(command.Entity.EntityId);
+                    break;
             }
         }
     }
@@ -1506,6 +1558,140 @@ public partial class PhysicsEngine
         _moverBodies[entity.EntityId] = mover;
         _moverToEntity[mover] = entity.EntityId;
         _logger.Debug("CreateDynamicEntity Character {entityId} moves with radius {Radius} height {Height}", entity.EntityId, size.Radius, size.Height);
+    }
+
+    private ulong? EntityOfBody(BodyHandle body)
+    {
+        if (_moverToEntity.TryGetValue(body, out var moverEntity))
+        {
+            return moverEntity;
+        }
+
+        return _bodyToEntityId.TryGetValue(body, out var entityId) ? entityId : null;
+    }
+
+    private void ApplyStartVehicleCoast(VehicleEntity vehicle)
+    {
+        AssertSimulationThread();
+        if (_coastingVehicles.ContainsKey(vehicle.EntityId) || !_entityIdToBody.TryGetValue(vehicle.EntityId, out var hitBody))
+        {
+            return;
+        }
+
+        var hit = Simulation.Bodies[hitBody];
+        Simulation.Shapes.UpdateBounds(RigidPose.Identity, hit.Collidable.Shape, out var bounds);
+        var start = hit.Pose.Position;
+        var below = SegmentRayCast(start, start - new Vector3(0f, 0f, _vehicleMaxRideHeight), vehicle.EntityId, ignoreNpcs: true, passThrough: _entityIdToBody.Keys);
+        var rideHeight = below.Hit ? below.T : MathF.Max(0f, -bounds.Min.Z);
+        var top = MathF.Max(bounds.Max.Z, 0.5f);
+        var size = new Vector3(MathF.Max(bounds.Max.X - bounds.Min.X, 0.5f), MathF.Max(bounds.Max.Y - bounds.Min.Y, 0.5f), top + rideHeight);
+        var box = Simulation.Shapes.Add(new Box(size.X, size.Y, size.Z));
+        BufferPool.Take<CompoundChild>(1, out var children);
+        children[0] = new CompoundChild
+        {
+            ShapeIndex = box,
+            LocalPosition = new Vector3((bounds.Min.X + bounds.Max.X) / 2f, (bounds.Min.Y + bounds.Max.Y) / 2f, (top - rideHeight) / 2f),
+            LocalOrientation = Quaternion.Identity,
+        };
+        var shape = Simulation.Shapes.Add(new Compound(children));
+        var inertia = new BodyInertia { InverseMass = 1f / _vehicleCoastMass };
+        var description = BodyDescription.CreateDynamic(hit.Pose, new BodyVelocity(vehicle.Velocity), inertia, new CollidableDescription(shape, 0.1f), 0.01f);
+        var mover = Simulation.Bodies.Add(description);
+        _moverBodies[vehicle.EntityId] = mover;
+        _moverToEntity[mover] = vehicle.EntityId;
+        _coastingVehicles[vehicle.EntityId] = new VehicleCoastState { Vehicle = vehicle, Shape = shape, Box = box, RideHeight = rideHeight };
+        _logger.Debug("Vehicle {Entity} coasts from {Position} at {Velocity}, riding {RideHeight} m up", vehicle.EntityId, hit.Pose.Position, vehicle.Velocity, rideHeight);
+    }
+
+    private void ApplyStopVehicleCoast(ulong entityId)
+    {
+        AssertSimulationThread();
+        if (!_coastingVehicles.Remove(entityId, out var state))
+        {
+            return;
+        }
+
+        if (_moverBodies.Remove(entityId, out var mover))
+        {
+            _moverToEntity.Remove(mover);
+            Simulation.Bodies.Remove(mover);
+        }
+
+        Simulation.Shapes.Remove(state.Shape);
+        Simulation.Shapes.Remove(state.Box);
+        _logger.Debug("Vehicle {Entity} stops coasting", entityId);
+    }
+
+    private void ApplyVehicleCoast(float dt)
+    {
+        foreach (var (entityId, state) in _coastingVehicles)
+        {
+            if (!_moverBodies.TryGetValue(entityId, out var mover))
+            {
+                continue;
+            }
+
+            var body = Simulation.Bodies[mover];
+            var position = body.Pose.Position;
+            var ground = SegmentRayCast(position + new Vector3(0f, 0f, _vehicleGroundProbe), position - new Vector3(0f, 0f, state.RideHeight + _vehicleGroundProbe), entityId, ignoreNpcs: true, passThrough: _entityIdToBody.Keys);
+            state.Grounded = ground.Hit;
+            body.Velocity.Angular = Vector3.Zero;
+            body.Pose.Orientation = ToBodyOrientation(Upright(Quaternion.Inverse(body.Pose.Orientation), 1f - MathF.Exp(-_vehicleUprightRate * dt)));
+            if (state.Grounded)
+            {
+                var keep = MathF.Exp(-_vehicleCoastDamping * dt);
+                var velocity = body.Velocity.Linear;
+                body.Velocity.Linear = new Vector3(velocity.X * keep, velocity.Y * keep, velocity.Z);
+            }
+
+            body.Awake = true;
+        }
+    }
+
+    private void SyncCoastingVehicles(ulong currentTime)
+    {
+        List<VehicleEntity>? settled = null;
+        foreach (var (entityId, state) in _coastingVehicles)
+        {
+            if (!_moverBodies.TryGetValue(entityId, out var mover))
+            {
+                continue;
+            }
+
+            var body = Simulation.Bodies[mover];
+            var vehicle = state.Vehicle;
+            vehicle.Velocity = body.Velocity.Linear;
+            vehicle.SetPoseData(new AeroMessages.GSS.Vehicle.Command.MovementInput
+            {
+                Position = body.Pose.Position,
+                Rotation = Quaternion.Normalize(Quaternion.Inverse(body.Pose.Orientation)),
+                Direction = vehicle.AimDirection,
+                MovementState = (ushort)vehicle.MovementState,
+                Time = (uint)currentTime,
+            });
+            FollowMover(entityId, mover);
+
+            if (state.Grounded && body.Velocity.Linear.Length() < _vehicleSettleSpeed)
+            {
+                state.SettledSeconds += TimeStepSeconds;
+                if (state.SettledSeconds >= _vehicleSettleSeconds)
+                {
+                    (settled ??= []).Add(vehicle);
+                }
+            }
+            else
+            {
+                state.SettledSeconds = 0f;
+            }
+        }
+
+        if (settled != null)
+        {
+            foreach (var vehicle in settled)
+            {
+                ApplyStopVehicleCoast(vehicle.EntityId);
+            }
+        }
     }
 
     private TypedIndex MoverShape(float radius, float height)
@@ -1641,6 +1827,8 @@ public partial class PhysicsEngine
             _moverToEntity.Remove(mover);
             Simulation.Bodies.Remove(mover);
         }
+
+        _coastingVehicles.Remove(entity.EntityId);
     }
 
     private bool BecameUnhittableAfter(ulong entityId, uint shotTime)
@@ -2319,6 +2507,16 @@ public partial class PhysicsEngine
 
             Results.Add(entityId);
         }
+    }
+
+    private sealed class VehicleCoastState
+    {
+        public required VehicleEntity Vehicle;
+        public TypedIndex Shape;
+        public TypedIndex Box;
+        public bool Grounded;
+        public float SettledSeconds;
+        public float RideHeight;
     }
 
     private sealed class NpcMotorState
