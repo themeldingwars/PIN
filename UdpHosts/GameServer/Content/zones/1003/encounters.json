@@ -4,8 +4,8 @@
     {
       "type": "crash-down",
       "id": "crash-down",
-      "source": "1.6 replay 2016-01-29_071644_Gnubee10_replay119 (build 1934) for everything after the landing, 1962 replay 2017-04-18_113310_SynaOlmai_replay54 for flight_in",
-      "notes": "Positions are the entities' first keyframes. flight_in and flight_out are vehicle samples about 10 s apart, wave_gates, part_groups chosen and boss_wave where each enemy appeared. Not in the replays: when the wreck counts as lost, what happens when the Darkslip arrives, the enemy levels and the squad scaling in settings.",
+      "source": "1.6 replay 2016-01-29_071644_Gnubee10_replay119 (build 1934) for everything after the landing, 1962 replay 2017-04-18_113310_SynaOlmai_replay54 for flight_in and hisser_packs",
+      "notes": "Positions are the entities' first keyframes. flight_in and flight_out are vehicle samples about 10 s apart, wave_gates, part_groups chosen and boss_wave where each enemy appeared, wave_pings and the groups' ping where the replay pinged the map, delivered_parts where the parts lay once brought to Oilspill. The monsters, levels and healths are the replays'. The boss starts where its route in the 1.6 replay reaches the navmesh, it jumped down from [-53.5, -115.8, 107.2] onto a ledge without one. Not in the replays: when the wreck counts as lost, what happens when the Darkslip arrives and the squad scaling in settings.",
       "flight_in": [
         {
           "name": "flight_in.001",
@@ -59,6 +59,18 @@
         "position": [-9.203, -81.057, 90.594],
         "orientation": [0.274826, -0.2080715, 0.7942535, 0.5003383]
       },
+      "vulnerable_spots": [
+        [-7.26171, -91.71568, 87.57849],
+        [-1.44686, -86.01841, 84.52125],
+        [1.38871, -85.56211, 84.64959],
+        [-7.89197, -82.96503, 89.56649],
+        [-2.00214, -79.23151, 83.61657],
+        [-5.58528, -73.33878, 84.45896],
+        [-7.21848, -77.94891, 88.50954],
+        [-9.30829, -77.79749, 89.48341],
+        [-6.75258, -85.86763, 88.75343]
+      ],
+      "wreck_flag": [-7.787785, -83.07137, 83.7897],
       "explosives": {
         "position": [-18.091, -85.942, 90.226]
       },
@@ -94,8 +106,12 @@
         "orientation": [0.0, 0.0, -0.7590771, 0.6510008]
       },
       "boss": {
-        "position": [-53.515, -115.838, 113.921]
+        "position": [-34.8, -112.6, 89.5]
       },
+      "hisser_packs": [
+        [44.5, -67.5, 93.1],
+        [47.2, -96.5, 88.3]
+      ],
       "wave_gates": [
         {
           "name": "wave.001",
@@ -150,6 +166,11 @@
           "position": [0.0, -154.6, 92.6]
         }
       ],
+      "wave_pings": [
+        [-36.85, -123.33, 93.39],
+        [-15.23, -54.67, 83.34],
+        [2.06, -121.69, 91.33]
+      ],
       "part_groups": [
         {
           "parts": [
@@ -183,7 +204,8 @@
               "name": "chosen_west.005",
               "position": [-122.6, -125.6, 98.0]
             }
-          ]
+          ],
+          "ping": [-63.19, -139.2, 96.57]
         },
         {
           "parts": [
@@ -213,40 +235,110 @@
               "name": "chosen_east.004",
               "position": [79.3, -115.0, 97.5]
             }
+          ],
+          "ping": [32.81, -139.98, 96.34],
+          "boss_wave": [
+            {
+              "name": "boss_wave.001",
+              "position": [92.4, -148.1, 94.1],
+              "monster": 1196
+            },
+            {
+              "name": "boss_wave.002",
+              "position": [59.4, -118.1, 91.7],
+              "monster": 326
+            },
+            {
+              "name": "boss_wave.003",
+              "position": [3.5, -175.0, 88.5],
+              "monster": 1196
+            },
+            {
+              "name": "boss_wave.004",
+              "position": [59.3, -118.1, 91.7],
+              "monster": 326
+            }
           ]
+        },
+        {
+          "parts": [
+            {
+              "name": "part_north.001",
+              "position": [-13.0, -12.4, 103.6]
+            },
+            {
+              "name": "part_north.002",
+              "position": [-16.3, 17.5, 101.1]
+            }
+          ],
+          "chosen": [
+            {
+              "name": "chosen_north.001",
+              "position": [-44.6, 15.2, 99.5]
+            },
+            {
+              "name": "chosen_north.002",
+              "position": [-57.3, -20.5, 93.9]
+            },
+            {
+              "name": "chosen_north.003",
+              "position": [26.6, 7.0, 94.7]
+            },
+            {
+              "name": "chosen_north.004",
+              "position": [-39.8, 12.8, 100.2]
+            },
+            {
+              "name": "chosen_north.005",
+              "position": [27.7, -23.1, 92.9]
+            }
+          ],
+          "ping": [-15.89, -7.87, 103.38]
         }
       ],
-      "boss_wave": [
+      "delivered_parts": [
         {
-          "name": "boss_wave.001",
-          "position": [92.4, -148.1, 94.1],
-          "monster": 1196
+          "position": [-14.41452, -80.0948, 88.26568],
+          "orientation": [-0.010060887, -0.006775627, -0.67789894, 0.73505503]
         },
         {
-          "name": "boss_wave.002",
-          "position": [59.4, -118.1, 91.7],
-          "monster": 326
+          "position": [-14.69568, -79.48737, 88.27111],
+          "orientation": [-0.010911249, -0.021647267, -0.23155434, 0.9725199]
         },
         {
-          "name": "boss_wave.003",
-          "position": [3.5, -175.0, 88.5],
-          "monster": 1196
+          "position": [-14.93826, -80.44097, 88.31941],
+          "orientation": [-0.028969087, -0.009765346, -0.8477775, 0.52947026]
         },
         {
-          "name": "boss_wave.004",
-          "position": [59.3, -118.1, 91.7],
-          "monster": 326
+          "position": [-13.93459, -80.77287, 88.25207],
+          "orientation": [0.05086997, 0.02037336, 0.9320105, 0.35826483]
         }
       ],
+      "monsters": {
+        "wave": [2384, 2384, 2384, 2384, 2385],
+        "hisser": 2255,
+        "chosen": 1196,
+        "boss": 2840,
+        "oilspill": 1059,
+        "rivers": 1221
+      },
       "settings": {
         "defend_seconds": 267,
+        "part_groups_per_run": 2,
         "darkslip_seconds": 600,
         "leave_seconds": 120,
-        "wave_seconds": 20,
-        "wave_size": 2,
-        "max_alive": 6,
-        "extra_alive_per_player": 3,
-        "health_per_extra_player": 0.5
+        "wave_seconds": 4,
+        "wave_size": 1,
+        "max_alive": 4,
+        "extra_alive_per_player": 2,
+        "gate_seconds": 45,
+        "health_per_extra_player": 0.5,
+        "enemy_level": 10,
+        "enemy_scaling_level": 1,
+        "hissers_per_pack": 4,
+        "wreck_health": 9350,
+        "vulnerable_spot_health": 5687,
+        "vulnerable_spot_odds": 4
       }
     }
   ]
