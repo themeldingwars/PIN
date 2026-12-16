@@ -16,8 +16,8 @@ namespace DemoRenderer
             {
                 GL.ShaderSource(handle, source);
                 GL.CompileShader(handle);
-                var error = GL.GetShaderInfoLog(handle);
-                if (error != string.Empty) throw new Exception(error);
+                GL.GetShader(handle, ShaderParameter.CompileStatus, out var compiled);
+                if (compiled == 0) throw new Exception(GL.GetShaderInfoLog(handle));
                 GL.AttachShader(program, handle);
                 try
                 {
@@ -39,8 +39,8 @@ namespace DemoRenderer
             Compile(ShaderType.FragmentShader, fragment, () =>
             {
                 GL.LinkProgram(program);
-                var error = GL.GetProgramInfoLog(program);
-                if (error != string.Empty) throw new Exception(error);
+                GL.GetProgram(program, GetProgramParameterName.LinkStatus, out var linked);
+                if (linked == 0) throw new Exception(GL.GetProgramInfoLog(program));
             }));
         public void Use()
         {
