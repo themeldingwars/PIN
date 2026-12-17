@@ -304,6 +304,8 @@ public class AbilitySystem
             applyContext.PreviousResult = applyResult;
         }
 
+        FireEffectTagTriggers(target, effectId, false, applyContext);
+
         if (applyContext.StatChangelist.Count > 0 && effect.DurationChain == null)
         {
             _logger.Debug(
@@ -348,6 +350,7 @@ public class AbilitySystem
         }
 
         (context.Self as BaseAptitudeEntity)?.RemovedEffects.Add(activeEffect);
+        FireEffectTagTriggers(context.Self, activeEffect.Effect.Id, true, context);
     }
 
     public void DoRemoveEffect(IAptitudeTarget entity, uint effectId, uint time)
@@ -776,6 +779,33 @@ public class AbilitySystem
             {
                 removed.Effect.RemoveChain.Reset(context);
                 context.ResetFlags &= ~ResetFlags.Remove;
+            }
+        }
+    }
+
+    private void FireEffectTagTriggers(IAptitudeTarget target, uint effectId, bool removed, Context context)
+    {
+        if (target is not BaseAptitudeEntity { EffectTagTriggers.Count: > 0 } entity)
+        {
+            return;
+        }
+
+        foreach (var trigger in entity.EffectTagTriggers.ToList())
+        {
+            if (trigger.OnRemoved != removed || SDBInterface.GetStatusEffectTag(trigger.TagId)?.Contains(effectId) != true)
+            {
+                continue;
+            }
+
+            if (trigger.RemoveEffectId is { } remove)
+            {
+                DoRemoveEffect(target, remove, context.CurrentTime);
+            }
+
+            // A health station gets its pickup back from its cooldown effect too, and the replays show it only once
+            if (trigger.ApplyEffectId is { } apply && !target.GetActiveEffects().Any(active => active?.Effect.Id == apply))
+            {
+                DoApplyEffect(apply, target, context);
             }
         }
     }

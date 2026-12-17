@@ -587,7 +587,7 @@ public class CustomDBLoader
 
     public Dictionary<uint, RegisterEffectTagTriggerCommandDef> LoadRegisterEffectTagTriggerCommandDef()
     {
-        return LoadJSON<RegisterEffectTagTriggerCommandDef>("./StaticDB/CustomData/Todo/aptgss_RegisterEffectTagTriggerCommandDef.json")
+        return LoadJSON<RegisterEffectTagTriggerCommandDef>("./StaticDB/CustomData/aptgss_RegisterEffectTagTriggerCommandDef.json")
             .ToDictionary(row => row.Id);
     }
 

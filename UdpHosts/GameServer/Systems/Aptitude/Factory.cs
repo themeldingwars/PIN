@@ -7,6 +7,7 @@ using GameServer.Systems.Aptitude.Commands.Custom;
 using GameServer.Systems.Aptitude.Commands.Damage;
 using GameServer.Systems.Aptitude.Commands.Deployable;
 using GameServer.Systems.Aptitude.Commands.Duration;
+using GameServer.Systems.Aptitude.Commands.Effect;
 using GameServer.Systems.Aptitude.Commands.Encounter;
 using GameServer.Systems.Aptitude.Commands.Hostility;
 using GameServer.Systems.Aptitude.Commands.Impact;
@@ -536,8 +537,8 @@ public class Factory
                 return new TargetByEffectTagCommand(SDBInterface.GetTargetByEffectTagCommandDef(commandId));
             // case CommandType.RemoveEffectByTag:
             //     return new RemoveEffectByTagCommand(CustomDBInterface.GetRemoveEffectByTagCommandDef(commandId));
-            // case CommandType.RegisterEffectTagTrigger:
-            //     return new RegisterEffectTagTriggerCommand(CustomDBInterface.GetRegisterEffectTagTriggerCommandDef(commandId));
+            case CommandType.RegisterEffectTagTrigger:
+                return new RegisterEffectTagTriggerCommand(CustomDBInterface.GetRegisterEffectTagTriggerCommandDef(commandId));
             case CommandType.ReplenishableDuration:
                 return new ReplenishableDurationCommand(CustomDBInterface.GetReplenishableDurationCommandDef(commandId));
             case CommandType.ReplenishEffectDuration:

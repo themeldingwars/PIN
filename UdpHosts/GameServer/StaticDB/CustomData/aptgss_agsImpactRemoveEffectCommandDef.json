@@ -4167,7 +4167,9 @@
 	},
 	{
 		"id": 572369,
-		"comment": "Triggered by Effect 797  "
+		"comment": "Triggered by Effect 797, the health station's cooldown",
+		"effect_id": 799,
+		"remove_from_self": true
 	},
 	{
 		"id": 572372,

@@ -17,35 +17,59 @@
   },
   {
     "id": 572948,
-    "comment": ""
+    "comment": "Health station, effect 1604",
+    "tag_id": 26,
+    "on_removed": false,
+    "apply_effect_id": 799
   },
   {
     "id": 572949,
-    "comment": ""
+    "comment": "Health station, effect 1604",
+    "tag_id": 25,
+    "on_removed": false,
+    "remove_effect_id": 799
   },
   {
     "id": 572950,
-    "comment": ""
+    "comment": "Health station, effect 1604",
+    "tag_id": 25,
+    "on_removed": true,
+    "apply_effect_id": 799
   },
   {
     "id": 572951,
-    "comment": ""
+    "comment": "Health station, effect 1604",
+    "tag_id": 26,
+    "on_removed": true,
+    "remove_effect_id": 799
   },
   {
     "id": 572953,
-    "comment": ""
+    "comment": "Ammo station, effect 1612",
+    "tag_id": 26,
+    "on_removed": false,
+    "apply_effect_id": 801
   },
   {
     "id": 572954,
-    "comment": ""
+    "comment": "Ammo station, effect 1612",
+    "tag_id": 25,
+    "on_removed": false,
+    "remove_effect_id": 801
   },
   {
     "id": 572955,
-    "comment": ""
+    "comment": "Ammo station, effect 1612",
+    "tag_id": 25,
+    "on_removed": true,
+    "apply_effect_id": 801
   },
   {
     "id": 572956,
-    "comment": ""
+    "comment": "Ammo station, effect 1612",
+    "tag_id": 26,
+    "on_removed": true,
+    "remove_effect_id": 801
   },
   {
     "id": 572958,
