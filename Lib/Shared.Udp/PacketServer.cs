@@ -56,7 +56,7 @@ public abstract class PacketServer : IPacketSender
         {
             _sigterm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, context =>
             {
-                context.Cancel = true;
+                context.Cancel = IsRunning && !_stopped.IsSet;
                 RequestStop();
             });
         }
@@ -124,7 +124,7 @@ public abstract class PacketServer : IPacketSender
 
     private void OnCancelKeyPress(object sender, ConsoleCancelEventArgs e)
     {
-        e.Cancel = true;
+        e.Cancel = IsRunning && !_stopped.IsSet;
         RequestStop();
     }
 
