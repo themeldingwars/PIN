@@ -84,7 +84,7 @@ public sealed class BossStage : CrashDownStage
             return;
         }
 
-        mission.Shard.AI.MoveTo(_boss, mission.ApproachPoint(at, BodySize.ForMonster(mission.Monsters.Boss).Radius, target));
+        mission.Shard.AI.MoveTo(_boss, mission.ApproachPoint(at, CrashDown.MoveRadius(mission.Monsters.Boss), target));
         mission.Sound(SoundBoss);
         mission.Sound(SoundBossSecond, 300);
         var boss = _boss;

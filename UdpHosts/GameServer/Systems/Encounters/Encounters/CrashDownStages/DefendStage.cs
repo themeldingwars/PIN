@@ -163,7 +163,7 @@ public sealed class DefendStage : CrashDownStage
         for (var i = 0; i < count; i++)
         {
             var monster = gate.Monster != 0 ? gate.Monster : mission.Monsters.Wave[mission.Random.Next(mission.Monsters.Wave.Count)];
-            var radius = BodySize.ForMonster(monster).Radius;
+            var radius = CrashDown.MoveRadius(monster);
             var goal = mission.ApproachPoint(gate.Position, radius);
             var start = mission.SpawnSpot(gate.Position, 0f, 4f, (float)(mission.Random.NextDouble() * Math.PI * 2), radius, goal);
             var npc = mission.SpawnEnemy("bugs", monster, start);
