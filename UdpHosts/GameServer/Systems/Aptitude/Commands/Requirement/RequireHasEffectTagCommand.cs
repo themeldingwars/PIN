@@ -19,46 +19,20 @@ public class RequireHasEffectTagCommand : Command, ICommand
         bool cmdResult = false;
         var effectTagEffectIds = SDBInterface.GetStatusEffectTag(Params.TagId);
 
-        if (context.Targets.Count > 0)
+        // The client tests the ability's self, never its targets. A station's checker targets the player but asks whether
+        // the station is ready.
+        var target = context.Self;
+        foreach (EffectState active in target.GetActiveEffects())
         {
-            uint matchCounter = 0;
-            foreach (IAptitudeTarget target in context.Targets)
+            if (active == null)
             {
-                foreach (EffectState active in target.GetActiveEffects())
-                {
-                    if (active == null)
-                    {
-                        continue;
-                    }
-
-                    if (effectTagEffectIds.Contains(active.Effect.Id) && target.CountEffect(active.Effect.Id) >= Params.StackCount)
-                    {
-                        matchCounter++;
-                        break;
-                    }
-                }
+                continue;
             }
 
-            if (matchCounter == context.Targets.Count)
+            if (effectTagEffectIds.Contains(active.Effect.Id) && target.CountEffect(active.Effect.Id) >= Params.StackCount)
             {
                 cmdResult = true;
-            }
-        }
-        else
-        {
-            var target = context.Self;
-            foreach (EffectState active in target.GetActiveEffects())
-            {
-                if (active == null)
-                {
-                    continue;
-                }
-
-                if (effectTagEffectIds.Contains(active.Effect.Id) && target.CountEffect(active.Effect.Id) >= Params.StackCount)
-                {
-                    cmdResult = true;
-                    break;
-                }
+                break;
             }
         }
 
