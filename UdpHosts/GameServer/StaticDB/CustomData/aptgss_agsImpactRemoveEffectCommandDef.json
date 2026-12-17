@@ -10633,7 +10633,9 @@
 	},
 	{
 		"id": 1201500,
-		"comment": "Triggered by Effect 3747  "
+		"comment": "Triggered by Effect 3747 | Shield expiry removes its visual 3748",
+		"effect_id": 3748,
+		"remove_from_self": true
 	},
 	{
 		"id": 1201916,
