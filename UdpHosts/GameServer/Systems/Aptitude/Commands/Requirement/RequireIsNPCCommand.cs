@@ -22,7 +22,7 @@ public class RequireIsNPCCommand : Command, ICommand
 
         if (target is CharacterEntity character)
         {
-            cmdResult = character.IsPlayerControlled;
+            cmdResult = character.IsNpc;
         }
         else
         {
