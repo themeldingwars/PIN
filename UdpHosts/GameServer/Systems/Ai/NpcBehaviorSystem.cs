@@ -770,7 +770,7 @@ public sealed class NpcBehaviorSystem
         switch (baseBehavior.Style)
         {
             case BehaviorStyle.Wanderer:
-                if (!comp.HasWander)
+                if (!comp.HasWander && !comp.HoldsPosition)
                 {
                     var radius = baseBehavior.Wander.Distance ?? NpcMovementSystem.WanderDefaultRadius;
                     comp.SetWander(npc.Position, radius);
