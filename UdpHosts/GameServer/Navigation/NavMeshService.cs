@@ -339,13 +339,14 @@ public sealed class NavMeshService
             }
 
             var path = new long[64];
-            if (_query.Raycast(startRef, rcFrom, rcTo, _filter, out var t, out var hitPos, path, out _, 64).Failed())
+            // Detour hands back the wall's normal, not where the ray hit it
+            if (_query.Raycast(startRef, rcFrom, rcTo, _filter, out var t, out _, path, out _, 64).Failed())
             {
                 return false;
             }
 
             hitT = t;
-            hitPoint = FromRc(hitPos);
+            hitPoint = t < 1f ? Vector3.Lerp(from, to, t) : to;
             return t < 1f;
         }
     }
