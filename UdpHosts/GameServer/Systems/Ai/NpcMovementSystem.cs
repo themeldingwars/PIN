@@ -31,6 +31,9 @@ public sealed class NpcMovementSystem
     public const float WanderDefaultRadius = 15f;
 
     private const float _repathInterval = 1.0f;
+
+    // Squared, a goal that moved less keeps the crowd's running search
+    private const float _goalMovedDistanceSq = 1f;
     private const float _airControlMultiplier = 0.25f;
     private const float _walkMinSpeed = 0.5f; // horizontal speed below which a grounded NPC reads Standing, at/above reads Walking
     private const float _timeToTopSpeed = 0.25f;
@@ -902,12 +905,16 @@ public sealed class NpcMovementSystem
         comp.DecrementRepathTimer(dt);
         if (comp.RepathTimer <= 0f)
         {
-            if (agent != null)
+            // Every request restarts Detour's search. The long way around a lake doesn't finish within a second, and an
+            // agent asked again each second only ever gets the quick partial path, which ends at the shore.
+            if (agent != null && (!comp.HasRequestedGoal
+                                  || Vector3.DistanceSquared(comp.RequestedGoal, comp.Destination) > _goalMovedDistanceSq
+                                  || agent.targetState is DtMoveRequestState.DT_CROWDAGENT_TARGET_NONE or DtMoveRequestState.DT_CROWDAGENT_TARGET_FAILED))
             {
                 comp.Navigation!.Crowd.RequestGoal(agent, comp.Destination);
                 comp.NoteRequestedGoal(comp.Destination);
             }
-            else
+            else if (agent == null)
             {
                 comp.Strategy.SetDestination(comp.Destination);
             }
