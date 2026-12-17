@@ -302,6 +302,12 @@ public class CrashDown : Mission
         var crew = pose == null ? null : Entities.Add("crew", Shard.EntityMan.SpawnCharacter(monster, pose.Position, level: Settings.EnemyLevel, orientation: pose.Orientation));
         crew?.SetScalingLevel(Settings.EnemyScalingLevel);
 
+        // The 1.6 replay has Oilspill and Rivers on one spot each the whole time, Oilspill shooting from there
+        if (crew?.NpcMovement is { } movement)
+        {
+            movement.HoldsPosition = true;
+        }
+
         return crew;
     }
 
