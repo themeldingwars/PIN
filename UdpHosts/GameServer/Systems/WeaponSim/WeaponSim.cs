@@ -2597,7 +2597,7 @@ public class WeaponSim
 
         aim = Vector3.Normalize(aim);
         var origin = entity.GetProjectileOrigin(aim);
-        var hit = _shard.Physics.SegmentRayCast(origin, origin + (aim * weapon.TargetingRange), entity.EntityId);
+        var hit = _shard.Physics.SegmentRayCast(origin, origin + (aim * weapon.TargetingRange), entity.EntityId, projectile: true);
         return hit.Hit && _shard.Entities.TryGetValue(hit.HitEntityId, out var target) && target is CharacterEntity { IsAlive: true } character && _shard.Hostility.CanDamage(entity, character)
             ? character.EntityId
             : null;
