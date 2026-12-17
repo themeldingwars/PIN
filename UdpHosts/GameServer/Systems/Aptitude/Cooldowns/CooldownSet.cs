@@ -111,6 +111,18 @@ public sealed class CooldownSet
         return changed;
     }
 
+    public int Clear()
+    {
+        lock (_lock)
+        {
+            var count = _local.Count + _category.Count + (_global.Ready != 0 ? 1 : 0);
+            _local.Clear();
+            _category.Clear();
+            _global = new CooldownEntry();
+            return count;
+        }
+    }
+
     public bool Reduce(CooldownScope scope, uint id, uint amountMs, uint now, Func<uint, bool> isMainSlotAbility)
     {
         if (amountMs == 0)
