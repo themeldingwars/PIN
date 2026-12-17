@@ -17,6 +17,9 @@ public sealed class NavMeshService
     private readonly ILogger _logger;
     private readonly DtQueryDefaultFilter _filter = new();
     private readonly RcVec3f _searchExt = new(200, 200, 200);
+
+    // A lookup in the 200 m box takes about 4 ms on zone 1003, a path search itself a tenth of that
+    private readonly RcVec3f _nearExt = new(8, 8, 8);
     private readonly RcRand _rand = new();
     private readonly object _lock = new();
     private DtNavMesh? _navMesh;
@@ -246,12 +249,9 @@ public sealed class NavMeshService
             var rcFrom = ToRc(from);
             var rcTo = ToRc(to);
 
-            if (_query!.FindNearestPoly(rcFrom, _searchExt, _filter, out var startRef, out _, out _).Failed() || startRef == 0)
-            {
-                return null;
-            }
-
-            if (_query.FindNearestPoly(rcTo, _searchExt, _filter, out var endRef, out _, out _).Failed() || endRef == 0)
+            var startRef = NearestRef(rcFrom);
+            var endRef = NearestRef(rcTo);
+            if (startRef == 0 || endRef == 0)
             {
                 return null;
             }
@@ -333,7 +333,8 @@ public sealed class NavMeshService
         {
             var rcFrom = ToRc(from);
             var rcTo = ToRc(to);
-            if (_query!.FindNearestPoly(rcFrom, _searchExt, _filter, out var startRef, out _, out _).Failed() || startRef == 0)
+            var startRef = NearestRef(rcFrom);
+            if (startRef == 0)
             {
                 return false;
             }
@@ -371,5 +372,16 @@ public sealed class NavMeshService
 
             return null;
         }
+    }
+
+    // The closest polygon nearby, or in the wide box when there is none. Callers hold the lock.
+    private long NearestRef(RcVec3f position)
+    {
+        if (_query!.FindNearestPoly(position, _nearExt, _filter, out var polyRef, out _, out _).Succeeded() && polyRef != 0)
+        {
+            return polyRef;
+        }
+
+        return _query.FindNearestPoly(position, _searchExt, _filter, out polyRef, out _, out _).Succeeded() ? polyRef : 0;
     }
 }
