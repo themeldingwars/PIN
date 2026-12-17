@@ -35,6 +35,9 @@ public sealed class CrowdNavigationService
     // How far a goal is snapped onto the mesh. A goal off the mesh has no poly to route to.
     private const float _goalSnapRadius = 5f;
 
+    // On zone 1003 the main area's edge is 6 to 7 m from the ground at the wreck's hatch, an island of its own
+    private const float _ownAreaSnapRadius = 15f;
+
     // Below this distance the crowd's own integration is already tracking the body, so re-syncing would only
     // fight the snap the crowd just performed.
     private const float _poseResyncTolerance = 0.05f;
@@ -177,6 +180,14 @@ public sealed class CrowdNavigationService
         if (_crowd == null)
         {
             return false;
+        }
+
+        // The crowd searches 100 polygons per step and the goal comes again every second, so for a goal in another area
+        // the search never ends and the agent stands where it is. The closest point of its own area is as far as it gets.
+        var area = _navMesh.AreaOf(agent.corridor.GetFirstPoly());
+        if (area >= 0 && _navMesh.FindNearestPoly(goal, _ownAreaSnapRadius, area, out var ownRef, out var ownPoint))
+        {
+            return _crowd.RequestMoveTarget(agent, ownRef, NavMeshService.ToRc(ownPoint));
         }
 
         if (!_navMesh.FindNearestPoly(goal, _goalSnapRadius, out var polyRef, out _))
