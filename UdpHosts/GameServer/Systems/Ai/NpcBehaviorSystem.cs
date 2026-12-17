@@ -476,7 +476,7 @@ public sealed class NpcBehaviorSystem
             SetScoped(npc, state, true, now);
         }
 
-        if (state.RestLeft > 0f || (state.Scoped && unchecked(now - state.ScopeTime) < _scopeInLeadMs))
+        if (state.RestLeft > 0f || (state.Scoped && ShardTime.Since(now, state.ScopeTime) < _scopeInLeadMs))
         {
             return;
         }

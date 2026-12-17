@@ -67,7 +67,7 @@ public abstract class BaseAptitudeEntity : BaseEntity, IAptitudeTarget
         {
             var key = (factionId, teamId);
             added = !_sinAcquiredUntil.TryGetValue(key, out var current);
-            if (!added && unchecked((int)(until - current)) <= 0)
+            if (!added && ShardTime.AtOrBefore(until, current))
             {
                 return false;
             }
@@ -87,7 +87,7 @@ public abstract class BaseAptitudeEntity : BaseEntity, IAptitudeTarget
     {
         lock (_sinAcquiredUntil)
         {
-            var expired = _sinAcquiredUntil.Where(entry => unchecked((int)(now - entry.Value)) >= 0).Select(entry => entry.Key).ToList();
+            var expired = _sinAcquiredUntil.Where(entry => ShardTime.AtOrAfter(now, entry.Value)).Select(entry => entry.Key).ToList();
             if (expired.Count == 0)
             {
                 return;

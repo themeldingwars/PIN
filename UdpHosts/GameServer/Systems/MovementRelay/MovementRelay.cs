@@ -153,7 +153,7 @@ public class MovementRelay
     {
         var vehicle = entity as Entities.Vehicle.VehicleEntity;
         var now = _shard.CurrentTime;
-        var elapsed = (now - vehicle.LastInputTime) / 1000f;
+        var elapsed = ShardTime.Since(now, vehicle.LastInputTime) / 1000f;
         if (vehicle.LastInputTime != 0 && elapsed > 0.005f && elapsed < 0.5f)
         {
             vehicle.Velocity = (input.Position - vehicle.Position) / elapsed;

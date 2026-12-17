@@ -753,7 +753,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     {
         if (_teleport is { } teleport)
         {
-            if (unchecked((int)(Shard.CurrentTime - (teleport.EffectiveTime + TeleportGraceMs))) > 0)
+            if (ShardTime.After(Shard.CurrentTime, teleport.EffectiveTime + TeleportGraceMs))
             {
                 Logger.Debug("{Entity} did not report arriving at {Destination} within {Grace}ms of the teleport, it reported {Reported}", this, teleport.Destination, TeleportGraceMs, reported);
                 EndTeleport();
@@ -791,7 +791,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         }
 
         var timeout = (uint)SDBInterface.GetConsoleVariableFloat("combat.timeout", 10000f);
-        var since = unchecked((int)(Shard.CurrentTime - Character_CombatController.CombatTimer_0Prop));
+        var since = ShardTime.Diff(Shard.CurrentTime, Character_CombatController.CombatTimer_0Prop);
         return (since < 0 || (uint)since < timeout) || Character_CombatController.CombatTimer_1Prop > 0;
     }
 
@@ -840,12 +840,12 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
             return;
         }
 
-        if (unchecked((int)(now - due)) < 0)
+        if (ShardTime.Before(now, due))
         {
             return;
         }
 
-        _nextHealthRegenAt = unchecked((int)(now - due)) >= HealthRegenIntervalMs ? unchecked(now + HealthRegenIntervalMs) : unchecked(due + HealthRegenIntervalMs);
+        _nextHealthRegenAt = ShardTime.Diff(now, due) >= HealthRegenIntervalMs ? unchecked(now + HealthRegenIntervalMs) : unchecked(due + HealthRegenIntervalMs);
 
         if (CurrentHealth >= MaxHealth.Value)
         {
@@ -1426,7 +1426,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
 
     public bool TryGetProjectileTarget(uint ammoId, uint time, out ulong entityId, out Vector3 point)
     {
-        if (_projectileTargets.TryGetValue(ammoId, out var target) && unchecked((int)(target.Expires - time)) > 0)
+        if (_projectileTargets.TryGetValue(ammoId, out var target) && ShardTime.After(target.Expires, time))
         {
             entityId = target.EntityId;
             point = target.Point;
@@ -1543,7 +1543,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     {
         for (var i = _fireRateChanges.Count - 1; i >= 0; i--)
         {
-            if (unchecked((int)(time - _fireRateChanges[i].Time)) >= 0)
+            if (ShardTime.AtOrAfter(time, _fireRateChanges[i].Time))
             {
                 return i == _fireRateChanges.Count - 1 ? GetCurrentStatModifierValue(AptitudeStat.FireRateModifier) : _fireRateChanges[i].After;
             }
@@ -2534,8 +2534,8 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
             return exact;
         }
 
-        var nearest = _pendingAbilityProjectiles.MinBy(pending => Math.Abs(unchecked((int)(pending.FireTime - fireTime))));
-        if (Math.Abs(unchecked((int)(nearest.FireTime - fireTime))) > _abilityFireMatchMs)
+        var nearest = _pendingAbilityProjectiles.MinBy(pending => Math.Abs(ShardTime.Diff(pending.FireTime, fireTime)));
+        if (Math.Abs(ShardTime.Diff(nearest.FireTime, fireTime)) > _abilityFireMatchMs)
         {
             return exact;
         }
@@ -2545,7 +2545,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
 
     public List<PendingAbilityProjectile> TakeOverdueAbilityProjectiles(uint currentTime)
     {
-        return TakeAbilityProjectiles(pending => (int)(currentTime - pending.FireTime) >= (int)_abilityFireWaitMs);
+        return TakeAbilityProjectiles(pending => ShardTime.Diff(currentTime, pending.FireTime) >= (int)_abilityFireWaitMs);
     }
 
     public void HoldFire(uint time, Vector3 aim, Vector3? velocity, uint currentTime)
@@ -2565,8 +2565,8 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         var best = -1;
         for (var i = 0; i < _heldFires.Count; i++)
         {
-            var offset = Math.Abs(unchecked((int)(_heldFires[i].Time - fireTime)));
-            if (offset <= _abilityFireMatchMs && (best < 0 || offset < Math.Abs(unchecked((int)(_heldFires[best].Time - fireTime)))))
+            var offset = Math.Abs(ShardTime.Diff(_heldFires[i].Time, fireTime));
+            if (offset <= _abilityFireMatchMs && (best < 0 || offset < Math.Abs(ShardTime.Diff(_heldFires[best].Time, fireTime))))
             {
                 best = i;
             }
@@ -2621,7 +2621,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
 
     public List<PendingAbilityProjectile> TakeDueAbilityProjectiles(uint currentTime)
     {
-        return TakeAbilityProjectiles(pending => (int)(currentTime - pending.FireTime) >= 0);
+        return TakeAbilityProjectiles(pending => ShardTime.AtOrAfter(currentTime, pending.FireTime));
     }
 
     /// <summary>
@@ -2749,7 +2749,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
             }
 
             var time = upTo - before;
-            if (after == 0 || (int)(time - after) > 0)
+            if (after == 0 || ShardTime.After(time, after))
             {
                 states.Add((time, (ushort)sample.MovementState));
             }
@@ -4080,6 +4080,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
             WeaponFireBaseTimeProp = new WeaponFireBaseTimeData { ChangeTime = 0, Unk = 0 },
             WeaponAgilityModProp = 1.0f,
             CombatFlagsProp = new CombatFlagsData { Value = 0, Time = Shard.CurrentTime },
+            CombatTimer_0Prop = unchecked(Shard.CurrentTime - (uint)SDBInterface.GetConsoleVariableFloat("combat.timeout", 10000f)),
             PermissionFlagsProp = PermissionFlags,
             NemesesProp = new NemesesData { Values = [] },
             SuperChargeProp = new SuperChargeData { Value = 0, Op = 0 }
@@ -4446,7 +4447,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
 
     private void DropHeldFires(uint currentTime)
     {
-        _heldFires.RemoveAll(held => (int)(currentTime - held.Time) > (int)_heldFireMs);
+        _heldFires.RemoveAll(held => ShardTime.Diff(currentTime, held.Time) > (int)_heldFireMs);
     }
 
     public record struct SelectedMonsterVisuals

@@ -20,7 +20,7 @@ public class ConsumeEnergyOverTimeCommand : Command, ICommand
         if (context.HasEnergyConsumedTime && context.Self is CharacterEntity { IsPlayerControlled: true } character)
         {
             var perSecond = AbilitySystem.RegistryOp(context.Register, Params.Amount, (Operand)Params.AmountRegop);
-            var amount = perSecond * unchecked((int)(now - context.EnergyConsumedTime)) * 0.001f;
+            var amount = perSecond * ShardTime.Diff(now, context.EnergyConsumedTime) * 0.001f;
             if (amount != 0f)
             {
                 character.JetEnergy.Consume(now, amount);

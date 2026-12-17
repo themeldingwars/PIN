@@ -69,7 +69,7 @@ public class WeaponSim
     {
         var sim = GetOrCreatePlayerSim(entity.EntityId);
         InsertEventSorted(sim.Events, evt);
-        if (evt.Time > sim.Fire.LatestClientTime)
+        if (ShardTime.After(evt.Time, sim.Fire.LatestClientTime))
         {
             sim.Fire.LatestClientTime = evt.Time;
         }
@@ -382,7 +382,7 @@ public class WeaponSim
 
     private static void TrimAimSamples(WeaponFireState fire, uint time)
     {
-        while (fire.AimSamples.Count > 0 && (int)(time - fire.AimSamples[0].Time) > 1000)
+        while (fire.AimSamples.Count > 0 && ShardTime.Diff(time, fire.AimSamples[0].Time) > 1000)
         {
             fire.AimSamples.RemoveAt(0);
         }
@@ -400,7 +400,7 @@ public class WeaponSim
         while (lo <= hi)
         {
             int mid = (lo + hi) / 2;
-            if (events[mid].Time <= evt.Time)
+            if (ShardTime.AtOrBefore(events[mid].Time, evt.Time))
             {
                 lo = mid + 1;
             }
@@ -459,7 +459,7 @@ public class WeaponSim
 
     private static uint HeatAt(CharacterEntity entity, WeaponFireState fire, WeaponProfile profile, uint time)
     {
-        var elapsed = unchecked((int)(time - fire.HeatTime));
+        var elapsed = ShardTime.Diff(time, fire.HeatTime);
         var delay = WeaponSpreadMath.ScaleMs(profile.MsSpreadReturnDelay, profile.ModeFraction) + WeaponSpreadMath.ScaleMs(profile.MsPerBurst, profile.ModeFraction);
         if (fire.HeatMs == 0 || elapsed <= (int)delay)
         {
@@ -553,7 +553,7 @@ public class WeaponSim
 
     private static uint HeldCharge(CharacterEntity entity, WeaponPlayerSim sim, CharacterEntity.ActiveWeaponDetails details, uint time)
     {
-        var held = (uint)Math.Max(0, unchecked((int)(time - sim.Fire.ChargeStartTime)));
+        var held = ShardTime.Since(time, sim.Fire.ChargeStartTime);
         return Math.Min(held, ClipChargeMs(details.Weapon, sim.Ammo, ChargeMs(entity, details.WeaponProfile.MsChargeUp)));
     }
 
@@ -568,7 +568,9 @@ public class WeaponSim
         return Math.Clamp(HeldCharge(entity, sim, details, time) / (float)full, 0f, 1f);
     }
 
-    private static uint PendingShotTime(WeaponFireState fire) => fire.ChargeRelease && fire.ChargeWaitsForRelease ? uint.MaxValue : fire.NextShotTime;
+    private static bool WaitsForRelease(WeaponFireState fire) => fire.ChargeRelease && fire.ChargeWaitsForRelease;
+
+    private static bool ShotDueBy(WeaponFireState fire, uint time) => !WaitsForRelease(fire) && ShardTime.AtOrBefore(fire.NextShotTime, time);
 
     private static byte SimMode(CharacterEntity entity, WeaponPlayerSim player)
     {
@@ -742,8 +744,9 @@ public class WeaponSim
             return;
         }
 
-        uint start = Math.Max(Math.Max(state.LastShotTime, state.ReloadTime) + 500, state.LastClipRegenTime);
-        if (time < start + state.RegenMs)
+        var last = ShardTime.Max(state.LastShotTime, state.ReloadTime);
+        uint start = last == 0 ? state.LastClipRegenTime : ShardTime.Max(last + 500, state.LastClipRegenTime);
+        if (ShardTime.Before(time, start + state.RegenMs))
         {
             return;
         }
@@ -798,7 +801,7 @@ public class WeaponSim
             return true;
         }
 
-        if (sim.ProjectileMessageSent && unchecked(time - sim.LastProjectileMessageTime) <= _npcProjectileMessageMs)
+        if (sim.ProjectileMessageSent && ShardTime.Since(time, sim.LastProjectileMessageTime) <= _npcProjectileMessageMs)
         {
             return false;
         }
@@ -842,7 +845,7 @@ public class WeaponSim
         return Math.Max(Math.Max(1u, spacing), entity.IsPlayerControlled ? 0u : entity.NpcShotIntervalMs);
     }
 
-    private static bool EventBeforeShot(WeaponFireEvent evt, WeaponFireState fire) => evt.Time < fire.NextShotTime
+    private static bool EventBeforeShot(WeaponFireEvent evt, WeaponFireState fire) => ShardTime.Before(evt.Time, fire.NextShotTime)
         || (evt.Time == fire.NextShotTime && (evt.Type is WeaponFireEventType.FireAimSample or WeaponFireEventType.AcquireTarget or WeaponFireEventType.LoseTarget
             || (evt.Type is WeaponFireEventType.FireEnd or WeaponFireEventType.FireCancel or WeaponFireEventType.SelectFireMode && fire.TriggerHeldTime != fire.NextShotTime)));
 
@@ -862,7 +865,7 @@ public class WeaponSim
 
         uint origin = sim.ChargeTime - sim.Charge;
         uint next = origin;
-        while (unchecked((int)(next - time)) <= 0)
+        while (ShardTime.AtOrBefore(next, time))
         {
             charge = next - origin;
             if (charge < sim.ChargeMin)
@@ -1219,7 +1222,7 @@ public class WeaponSim
             return;
         }
 
-        var elapsed = unchecked(_shard.CurrentTime - sim.HeldStampTime);
+        var elapsed = ShardTime.Since(_shard.CurrentTime, sim.HeldStampTime);
         if (elapsed < _heldBurstRestampMs || elapsed >= int.MaxValue)
         {
             return;
@@ -1231,7 +1234,7 @@ public class WeaponSim
         }
 
         var next = sim.HeldStampTime + (elapsed / _heldBurstRestampMs * _heldBurstRestampMs);
-        if (unchecked(next - sim.HeldPressTime) > _heldBurstWindowMs)
+        if (ShardTime.Since(next, sim.HeldPressTime) > _heldBurstWindowMs)
         {
             sim.HeldWindowClosed = true;
             return;
@@ -1350,18 +1353,18 @@ public class WeaponSim
         var sim = _weaponSimState[entity.EntityId];
         var fire = sim.Fire;
 
-        if (sim.ReloadSyncTime != 0 && unchecked((int)(time - sim.ReloadSyncTime)) >= 0)
+        if (sim.ReloadSyncTime != 0 && ShardTime.AtOrAfter(time, sim.ReloadSyncTime))
         {
             sim.ReloadSyncTime = 0;
             SyncAmmoView(entity, sim);
         }
 
         // Reload completion (before the shot/event loop so a resumed press can fire this tick)
-        if (fire.State == WeaponFireStateEnum.Reloading && time >= fire.ReloadCompleteTime)
+        if (fire.State == WeaponFireStateEnum.Reloading && ShardTime.AtOrAfter(time, fire.ReloadCompleteTime))
         {
             CompleteReload(sim);
             fire.State = WeaponFireStateEnum.Idle;
-            if (unchecked((int)(fire.ReloadCompleteTime + _reloadFireDelayMs - fire.NextShotTime)) > 0)
+            if (ShardTime.After(fire.ReloadCompleteTime + _reloadFireDelayMs, fire.NextShotTime))
             {
                 fire.NextShotTime = fire.ReloadCompleteTime + _reloadFireDelayMs;
             }
@@ -1371,8 +1374,8 @@ public class WeaponSim
 
             if (fire.TriggerHeld && IsContinuousFireMode(weapon))
             {
-                uint readyTime = Math.Max(fire.NextShotTime, fire.TriggerHeldTime);
-                readyTime = Math.Max(readyTime, fire.ReloadCompleteTime + _reloadFireDelayMs);
+                uint readyTime = ShardTime.Max(fire.NextShotTime, fire.TriggerHeldTime);
+                readyTime = ShardTime.Max(readyTime, fire.ReloadCompleteTime + _reloadFireDelayMs);
                 uint readyCharge = sim.ChargeAt(readyTime);
                 if (IsFullCharge(weapon) && readyCharge < sim.ChargeMin)
                 {
@@ -1395,18 +1398,18 @@ public class WeaponSim
 
             if (fire.TriggerHeld && entity.IsPlayerControlled && IsScaledCharge(weapon) && !fire.ChargeRelease)
             {
-                BeginReleaseCharge(entity, sim, activeWeaponDetails, Math.Max(fire.ReloadCompleteTime, fire.TriggerHeldTime));
+                BeginReleaseCharge(entity, sim, activeWeaponDetails, ShardTime.Max(fire.ReloadCompleteTime, fire.TriggerHeldTime));
             }
         }
 
         if (fire.State == WeaponFireStateEnum.Idle
             && fire.TriggerHeld
             && (IsContinuousFireMode(weapon) || sim.NpcChargePending)
-            && fire.TriggerHeldTime < fire.NextShotTime
+            && ShardTime.Before(fire.TriggerHeldTime, fire.NextShotTime)
             && HasRoundsFor(sim.Ammo, weapon)
-            && fire.NextShotTime <= time)
+            && ShardTime.AtOrBefore(fire.NextShotTime, time))
         {
-            while (sim.Events.Count > 0 && sim.Events[0].Time <= time && EventBeforeShot(sim.Events[0], fire))
+            while (sim.Events.Count > 0 && ShardTime.AtOrBefore(sim.Events[0].Time, time) && EventBeforeShot(sim.Events[0], fire))
             {
                 var earlier = sim.Events[0];
                 sim.Events.RemoveAt(0);
@@ -1416,28 +1419,28 @@ public class WeaponSim
                 }
             }
 
-            if (fire.State == WeaponFireStateEnum.Idle && fire.TriggerHeld && fire.TriggerHeldTime < fire.NextShotTime)
+            if (fire.State == WeaponFireStateEnum.Idle && fire.TriggerHeld && ShardTime.Before(fire.TriggerHeldTime, fire.NextShotTime))
             {
                 _logger.Debug("[FireSim] Resuming fire at ready time (server={ServerTime} ready={ReadyTime} press={PressTime})", _shard.CurrentTime, fire.NextShotTime, fire.TriggerHeldTime);
                 sim.NpcChargePending = false;
-                StartFiring(entity, sim, weapon, Math.Max(fire.NextShotTime, fire.TriggerHeldTime));
+                StartFiring(entity, sim, weapon, ShardTime.Max(fire.NextShotTime, fire.TriggerHeldTime));
             }
         }
 
         while (true)
         {
-            if (fire.QueuedRounds.Count > 0 && (int)(time - fire.QueuedRounds[0].Time) > _staleRoundMs)
+            if (fire.QueuedRounds.Count > 0 && ShardTime.Diff(time, fire.QueuedRounds[0].Time) > _staleRoundMs)
             {
                 fire.QueuedRounds.RemoveAt(0);
                 continue;
             }
 
             if (fire.QueuedRounds.Count > 0
-                && fire.QueuedRounds[0].Time <= time
-                && (fire.State != WeaponFireStateEnum.Firing || fire.QueuedRounds[0].Time <= PendingShotTime(fire)))
+                && ShardTime.AtOrBefore(fire.QueuedRounds[0].Time, time)
+                && (fire.State != WeaponFireStateEnum.Firing || WaitsForRelease(fire) || ShardTime.AtOrBefore(fire.QueuedRounds[0].Time, fire.NextShotTime)))
             {
                 var round = fire.QueuedRounds[0];
-                if (sim.Events.Count > 0 && sim.Events[0].Time < round.Time)
+                if (sim.Events.Count > 0 && ShardTime.Before(sim.Events[0].Time, round.Time))
                 {
                     var earlier = sim.Events[0];
                     sim.Events.RemoveAt(0);
@@ -1476,10 +1479,10 @@ public class WeaponSim
                 continue;
             }
 
-            bool shotDue = fire.State == WeaponFireStateEnum.Firing && PendingShotTime(fire) <= time;
+            bool shotDue = fire.State == WeaponFireStateEnum.Firing && ShotDueBy(fire, time);
             if (shotDue && entity.IsPlayerControlled && IsFullCharge(weapon) && !SpinBurstFires(sim, activeWeaponDetails))
             {
-                if (sim.Events.Count > 0 && sim.Events[0].Time <= time && EventBeforeShot(sim.Events[0], fire))
+                if (sim.Events.Count > 0 && ShardTime.AtOrBefore(sim.Events[0].Time, time) && EventBeforeShot(sim.Events[0], fire))
                 {
                     var earlier = sim.Events[0];
                     sim.Events.RemoveAt(0);
@@ -1491,7 +1494,7 @@ public class WeaponSim
                     continue;
                 }
 
-                if (unchecked((int)(fire.LatestClientTime - fire.NextShotTime)) < 0 && (int)(time - fire.NextShotTime) < (int)_shotFireWaitMs)
+                if (ShardTime.Before(fire.LatestClientTime, fire.NextShotTime) && ShardTime.Diff(time, fire.NextShotTime) < (int)_shotFireWaitMs)
                 {
                     break;
                 }
@@ -1521,7 +1524,7 @@ public class WeaponSim
                 }
             }
 
-            bool evtDue = sim.Events.Count > 0 && sim.Events[0].Time <= time;
+            bool evtDue = sim.Events.Count > 0 && ShardTime.AtOrBefore(sim.Events[0].Time, time);
             if (!shotDue && !evtDue)
             {
                 break;
@@ -1532,8 +1535,8 @@ public class WeaponSim
                 && fire.State == WeaponFireStateEnum.Idle
                 && fire.TriggerHeld
                 && (IsContinuousFireMode(weapon) || sim.NpcChargePending)
-                && fire.TriggerHeldTime < fire.NextShotTime
-                && unchecked((int)(fire.NextShotTime - evt.Time)) <= 0
+                && ShardTime.Before(fire.TriggerHeldTime, fire.NextShotTime)
+                && ShardTime.AtOrBefore(fire.NextShotTime, evt.Time)
                 && HasRoundsFor(sim.Ammo, weapon))
             {
                 _logger.Debug("[FireSim] Resuming fire before a later event (server={ServerTime} ready={ReadyTime} event={EventTime})", _shard.CurrentTime, fire.NextShotTime, evt.Time);
@@ -1570,7 +1573,7 @@ public class WeaponSim
         var fire = sim.Fire;
         var model = ModelFor(entity, sim);
 
-        if (sim.ReloadSyncTime != 0 && unchecked((int)(now - sim.ReloadSyncTime)) >= 0)
+        if (sim.ReloadSyncTime != 0 && ShardTime.AtOrAfter(now, sim.ReloadSyncTime))
         {
             sim.ReloadSyncTime = 0;
             SyncAmmoView(entity, sim);
@@ -1579,7 +1582,7 @@ public class WeaponSim
         while (true)
         {
             var limit = now;
-            var evtDue = sim.Events.Count > 0 && unchecked((int)(sim.Events[0].Time - now)) <= 0;
+            var evtDue = sim.Events.Count > 0 && ShardTime.AtOrBefore(sim.Events[0].Time, now);
             if (evtDue)
             {
                 limit = sim.Events[0].Time;
@@ -1596,8 +1599,8 @@ public class WeaponSim
 
             var horizon = evtDue ? limit - 1 : limit;
             var burstDue = model.TryGetDueBurst(horizon, out var burstMode, out var burstTime);
-            var roundDue = fire.QueuedRounds.Count > 0 && unchecked((int)(fire.QueuedRounds[0].Time - horizon)) <= 0;
-            if (burstDue && roundDue && unchecked((int)(fire.QueuedRounds[0].Time - burstTime)) < 0)
+            var roundDue = fire.QueuedRounds.Count > 0 && ShardTime.AtOrBefore(fire.QueuedRounds[0].Time, horizon);
+            if (burstDue && roundDue && ShardTime.Before(fire.QueuedRounds[0].Time, burstTime))
             {
                 burstDue = false;
             }
@@ -1838,7 +1841,7 @@ public class WeaponSim
                 if (IsFullCharge(weapon))
                 {
                     // Rotary Cannon, HMG
-                    uint slot = fire.NextShotTime > evt.Time ? fire.NextShotTime : evt.Time;
+                    uint slot = ShardTime.Max(fire.NextShotTime, evt.Time);
                     uint lost = slot - evt.Time;
                     uint pressCharge = sim.ChargeAt(evt.Time);
                     uint slotCharge = pressCharge > lost ? pressCharge - lost : 0;
@@ -1865,7 +1868,7 @@ public class WeaponSim
                     break;
                 }
 
-                if (fire.NextShotTime > evt.Time)
+                if (ShardTime.After(fire.NextShotTime, evt.Time))
                 {
                     _logger.Debug("[FireSim] FireBurst during down period (server={ServerTime} client={ClientTime} ready={ReadyTime})", _shard.CurrentTime, evt.Time, fire.NextShotTime);
                     break;
@@ -1876,11 +1879,11 @@ public class WeaponSim
 
             case WeaponFireEventType.FireEnd:
             case WeaponFireEventType.FireCancel:
-                if (evt.Type == WeaponFireEventType.FireEnd && fire.ChargeRelease && fire.State == WeaponFireStateEnum.Firing && evt.Time < PendingShotTime(fire))
+                if (evt.Type == WeaponFireEventType.FireEnd && fire.ChargeRelease && fire.State == WeaponFireStateEnum.Firing && (WaitsForRelease(fire) || ShardTime.Before(evt.Time, fire.NextShotTime)))
                 {
                     fire.TriggerHeld = false;
                     sim.SetChargeDirection(evt.Time, false);
-                    if (unchecked((int)(evt.Time - fire.ChargeStartTime)) > 0)
+                    if (ShardTime.After(evt.Time, fire.ChargeStartTime))
                     {
                         fire.NextShotTime = evt.Time;
                         fire.ChargeWaitsForRelease = false;
@@ -2017,7 +2020,7 @@ public class WeaponSim
         }
 
         return TryGetShotAimSample(sim.Fire, details.Weapon, shotTime, true, out _, out _)
-            || (int)(currentTime - shotTime) >= (int)_shotFireWaitMs;
+            || ShardTime.Diff(currentTime, shotTime) >= (int)_shotFireWaitMs;
     }
 
     private void TakeAimSamples(CharacterEntity entity, WeaponPlayerSim sim, CharacterEntity.ActiveWeaponDetails details, uint currentTime)
@@ -2025,7 +2028,7 @@ public class WeaponSim
         for (var i = 0; i < sim.Events.Count;)
         {
             var evt = sim.Events[i];
-            if (evt.Type == WeaponFireEventType.FireAimSample && evt.Time <= currentTime)
+            if (evt.Type == WeaponFireEventType.FireAimSample && ShardTime.AtOrBefore(evt.Time, currentTime))
             {
                 sim.Events.RemoveAt(i);
                 HandleFireEvent(entity, sim, details, evt);
@@ -2115,7 +2118,7 @@ public class WeaponSim
         {
             var spacing = BurstSpacing(entity, details, shotTime);
             var sincePress = shotTime - fire.FireStartTime;
-            fire.NextShotTime = entity.IsPlayerControlled && !releaseShot && unchecked((int)sincePress) >= 0 ? shotTime + spacing - (sincePress % spacing) : fire.NextShotTime + spacing;
+            fire.NextShotTime = entity.IsPlayerControlled && !releaseShot && ShardTime.AtOrAfter(shotTime, fire.FireStartTime) ? shotTime + spacing - (sincePress % spacing) : fire.NextShotTime + spacing;
         }
 
         if (fire.ShotsRemainingInBurst >= 0)
@@ -2133,7 +2136,7 @@ public class WeaponSim
 
     private bool TryHoldForHeat(CharacterEntity entity, CharacterEntity.ActiveWeaponDetails details, WeaponFireState fire, uint shotTime)
     {
-        if (unchecked((int)(fire.OverheatUntil - shotTime)) > 0)
+        if (ShardTime.After(fire.OverheatUntil, shotTime))
         {
             fire.NextShotTime = fire.OverheatUntil;
             return true;
@@ -2149,7 +2152,7 @@ public class WeaponSim
 
         var lockStart = fire.HeatTime;
         fire.OverheatUntil = lockStart + WeaponSpreadMath.ScaleMs(details.Weapon.MsOverchargeDelay, profile.ModeFraction);
-        if (unchecked((int)(fire.OverheatUntil - fire.NextShotTime)) > 0)
+        if (ShardTime.After(fire.OverheatUntil, fire.NextShotTime))
         {
             fire.NextShotTime = fire.OverheatUntil;
         }
@@ -2169,7 +2172,7 @@ public class WeaponSim
     {
         var fire = sim.Fire;
         var profile = details.WeaponProfile;
-        var start = Math.Max(pressTime, fire.NextShotTime);
+        var start = ShardTime.Max(pressTime, fire.NextShotTime);
         var max = ClipChargeMs(details.Weapon, sim.Ammo, ChargeMs(entity, profile.MsChargeUpMax));
         if (profile.MsChargeUpMax > 0 && ChargeMs(entity, profile.MsChargeUpMin) > max)
         {
@@ -2211,7 +2214,7 @@ public class WeaponSim
             return;
         }
 
-        uint slot = unchecked((int)(fire.NextShotTime - time)) > 0 ? fire.NextShotTime : time;
+        uint slot = ShardTime.Max(fire.NextShotTime, time);
         sim.SetCharge(slot, sim.PressCharge(slot), true);
         fire.State = WeaponFireStateEnum.Firing;
         fire.FireStartTime = slot;
@@ -2300,7 +2303,7 @@ public class WeaponSim
         if (sim.Ammo.LastBurstTime != 0 && sim.Ammo.ReloadPenaltyArmed)
         {
             var burstEnd = sim.Ammo.LastBurstTime + weapon.ReloadPenalty + (profile?.MsBurstDuration ?? weapon.MsBurstDuration);
-            if (unchecked((int)(burstEnd - time)) > 0)
+            if (ShardTime.After(burstEnd, time))
             {
                 time = burstEnd;
             }
@@ -2831,7 +2834,7 @@ public class WeaponSim
 
         public uint ChargeAt(uint time)
         {
-            if (time <= ChargeTime)
+            if (ShardTime.AtOrBefore(time, ChargeTime))
             {
                 return Charge;
             }
@@ -2852,7 +2855,7 @@ public class WeaponSim
                 return ChargeAt(time);
             }
 
-            uint elapsed = unchecked((int)(time - PreviousReleaseChargeTime)) > 0 ? time - PreviousReleaseChargeTime : 0;
+            uint elapsed = ShardTime.Since(time, PreviousReleaseChargeTime);
             return PreviousReleaseCharge > elapsed ? PreviousReleaseCharge - elapsed : 0;
         }
 
@@ -2871,7 +2874,7 @@ public class WeaponSim
         {
             bool released = ChargeRising && !rising;
             Charge = Math.Min(charge, ChargeCap);
-            ChargeTime = Math.Max(time, ChargeTime);
+            ChargeTime = ShardTime.Max(time, ChargeTime);
             ChargeRising = rising;
             if (released)
             {

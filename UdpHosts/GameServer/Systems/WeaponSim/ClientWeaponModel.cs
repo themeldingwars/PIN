@@ -45,7 +45,7 @@ public sealed class ClientWeaponModel
 
         if (m.Tap)
         {
-            if (!m.HasNextBurst || unchecked((int)(m.NextBurst - time)) < 0)
+            if (!m.HasNextBurst || ShardTime.Before(m.NextBurst, time))
             {
                 m.NextBurst = time;
                 m.WindowStart = time;
@@ -71,7 +71,7 @@ public sealed class ClientWeaponModel
 
         if (!m.WindowContains(time))
         {
-            if (!m.HasNextBurst || unchecked((int)(time - m.NextBurst)) >= 0)
+            if (!m.HasNextBurst || ShardTime.AtOrAfter(time, m.NextBurst))
             {
                 m.NextBurst = time;
                 m.WindowStart = time;
@@ -104,7 +104,7 @@ public sealed class ClientWeaponModel
             }
 
             m.WindowEnd = time;
-            if (unchecked((int)(time - m.WindowStart)) < 0)
+            if (ShardTime.Before(time, m.WindowStart))
             {
                 m.WindowStart = time;
             }
@@ -138,13 +138,13 @@ public sealed class ClientWeaponModel
         mode = ModeAt(limit);
         var m = _modes[mode];
         time = m.NextBurst;
-        if (!m.HasNextBurst || unchecked((int)(time - limit)) > 0 || !m.WindowContains(time) || ModeAt(time) != mode)
+        if (!m.HasNextBurst || ShardTime.After(time, limit) || !m.WindowContains(time) || ModeAt(time) != mode)
         {
             return false;
         }
 
         var reload = ReloadOwner(mode);
-        return !reload.Reloading || unchecked((int)(time - reload.ReloadStart)) < 0;
+        return !reload.Reloading || ShardTime.Before(time, reload.ReloadStart);
     }
 
     public void CommitBurst(byte mode, uint time, uint periodMs)
@@ -158,7 +158,7 @@ public sealed class ClientWeaponModel
         {
             var other = _modes[1 - mode];
             other.NextBurst = m.NextBurst;
-            if (unchecked((int)(time - other.LastBurst)) > 0)
+            if (ShardTime.After(time, other.LastBurst))
             {
                 other.LastBurst = time;
             }
@@ -180,7 +180,7 @@ public sealed class ClientWeaponModel
     public void SkipBurst(byte mode, uint now)
     {
         var m = _modes[mode];
-        if (m.HasNextBurst && unchecked((int)(m.NextBurst - now)) <= 0)
+        if (m.HasNextBurst && ShardTime.AtOrBefore(m.NextBurst, now))
         {
             m.NextBurst = now + 1;
         }
@@ -199,9 +199,8 @@ public sealed class ClientWeaponModel
         start = time;
         if (target.HasFired)
         {
-            var last = Linked && HasAlt && unchecked((int)(_modes[1].LastBurst - _modes[0].LastBurst)) > 0 ? _modes[1].LastBurst : target.LastBurst;
-            var penaltyEnd = last + target.PenaltyMs + target.BurstDurationMs;
-            if (unchecked((int)(penaltyEnd - time)) > 0)
+            var penaltyEnd = target.LastBurst + target.PenaltyMs + target.BurstDurationMs;
+            if (ShardTime.After(penaltyEnd, time))
             {
                 start = penaltyEnd;
             }
@@ -223,7 +222,7 @@ public sealed class ClientWeaponModel
             return;
         }
 
-        target.ReloadEnd = unchecked((int)(target.ReloadStart - time)) < 0 ? time : target.ReloadStart;
+        target.ReloadEnd = ShardTime.Max(target.ReloadStart, time);
     }
 
     public bool TryCompleteReload(uint now, out uint end)
@@ -231,7 +230,7 @@ public sealed class ClientWeaponModel
         end = 0;
         foreach (var m in _modes)
         {
-            if (!m.Reloading || unchecked((int)(now - (m.ReloadEnd - 1))) < 0)
+            if (!m.Reloading || ShardTime.Before(now, m.ReloadEnd - 1))
             {
                 continue;
             }
@@ -241,7 +240,7 @@ public sealed class ClientWeaponModel
             var ready = m.ReloadEnd + _reloadFireDelayMs;
             foreach (var x in _modes)
             {
-                if (x.HasNextBurst && unchecked((int)(x.NextBurst - ready)) < 0)
+                if (x.HasNextBurst && ShardTime.Before(x.NextBurst, ready))
                 {
                     x.NextBurst = ready;
                 }

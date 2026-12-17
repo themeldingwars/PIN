@@ -19,7 +19,7 @@ public sealed partial class CharacterEntity
     {
         var now = Shard.CurrentTime;
         var confirmed = ConfirmedMovementTime;
-        var inputAge = unchecked((int)(now - confirmed));
+        var inputAge = ShardTime.Diff(now, confirmed);
         if (Math.Abs(inputAge) >= MaxConfirmedPushOffsetMs)
         {
             confirmed = now;
@@ -27,7 +27,7 @@ public sealed partial class CharacterEntity
         }
 
         var lead = Math.Clamp(inputAge + PushLeadMarginMs, MinPushLeadMs, MaxPushLeadMs);
-        var from = unchecked((int)(time - now)) > 0 ? time : now;
+        var from = ShardTime.Max(time, now);
         var start = unchecked(from + (uint)lead);
         Player.NetChannels[ChannelType.ReliableGss].SendMessage(
             new ForcedMovement

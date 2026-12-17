@@ -25,7 +25,7 @@ public static class Character_CombatController
     {
         var query = packet.Unpack<FireInputIgnored>();
         var serverTime = shard.CurrentTime;
-        int diffTime = (int)(query.Time - serverTime);
+        int diffTime = ShardTime.Diff(query.Time, serverTime);
         _logger.Debug("[FireInputIgnored] server={ServerTime} command={QueryTime} diff={DiffTime} ignored={QueryValue}", serverTime, query.Time, diffTime, query.Ignored);
         var character = player.CharacterEntity;
         character.Shard.WeaponSim.EnqueueFireEvent(character, new WeaponFireEvent
@@ -41,7 +41,7 @@ public static class Character_CombatController
     {
         var query = packet.Unpack<FireBurst>();
         var serverTime = shard.CurrentTime;
-        int diffTime = (int)(query.Time - serverTime);
+        int diffTime = ShardTime.Diff(query.Time, serverTime);
         _logger.Debug("[FireBurst] server={ServerTime} command={QueryTime} diff={DiffTime}", serverTime, query.Time, diffTime);
         var character = player.CharacterEntity;
         character.SetFireBurst(query.Time);
@@ -58,7 +58,7 @@ public static class Character_CombatController
         var query = packet.Unpack<FireWeaponProjectile>();
 
         var serverTime = shard.CurrentTime;
-        int diffTime = (int)(query.Time - serverTime);
+        int diffTime = ShardTime.Diff(query.Time, serverTime);
         _logger.Debug("[FireWeaponProjectile] server={ServerTime} command={QueryTime} diff={DiffTime}", serverTime, query.Time, diffTime);
 
         var character = player.CharacterEntity;
@@ -129,7 +129,7 @@ public static class Character_CombatController
     {
         var query = packet.Unpack<FireEnd>();
         var serverTime = shard.CurrentTime;
-        int diffTime = (int)(query.Time - serverTime);
+        int diffTime = ShardTime.Diff(query.Time, serverTime);
         _logger.Debug("[FireEnd] server={ServerTime} command={QueryTime} diff={DiffTime}", serverTime, query.Time, diffTime);
         var character = player.CharacterEntity;
         character.SetFireEnd(query.Time);
@@ -145,7 +145,7 @@ public static class Character_CombatController
     {
         var query = packet.Unpack<FireCancel>();
         var serverTime = shard.CurrentTime;
-        int diffTime = (int)(query.Time - serverTime);
+        int diffTime = ShardTime.Diff(query.Time, serverTime);
         _logger.Debug("[FireCancel] server={ServerTime} command={QueryTime} diff={DiffTime}", serverTime, query.Time, diffTime);
         var character = player.CharacterEntity;
         character.SetFireCancel(query.Time);
@@ -162,7 +162,7 @@ public static class Character_CombatController
         var query = packet.Unpack<UseScope>();
 
         var serverTime = shard.CurrentTime;
-        int diffTime = (int)(query.Time - serverTime);
+        int diffTime = ShardTime.Diff(query.Time, serverTime);
         _logger.Debug("[UseScope] server={ServerTime} command={QueryTime} diff={DiffTime} inscope={InScope}", serverTime, query.Time, diffTime, query.InScope);
         var character = player.CharacterEntity;
         bool activeSwitched = false;
@@ -196,7 +196,7 @@ public static class Character_CombatController
         var query = packet.Unpack<SelectWeapon>();
 
         var serverTime = shard.CurrentTime;
-        int diffTime = (int)(query.Time - serverTime);
+        int diffTime = ShardTime.Diff(query.Time, serverTime);
         _logger.Debug("[SelectWeapon] server={ServerTime} command={QueryTime} diff={DiffTime} index={SelectedWeaponIndex}, previous={PreviousWeaponIndex}", serverTime, query.Time, diffTime, query.SelectedWeaponIndex, query.PreviousWeaponIndex);
         var character = player.CharacterEntity;
         character.SetWeaponIndex(new WeaponIndexData
@@ -219,7 +219,7 @@ public static class Character_CombatController
     {
         var query = packet.Unpack<SelectFireMode>();
         var serverTime = shard.CurrentTime;
-        int diffTime = (int)(query.Time - serverTime);
+        int diffTime = ShardTime.Diff(query.Time, serverTime);
         _logger.Debug("[SelectFireMode] server={ServerTime} command={QueryTime} diff={DiffTime} fireMode={FireMode}", serverTime, query.Time, diffTime, query.FireMode);
 
         var character = player.CharacterEntity;
@@ -246,7 +246,7 @@ public static class Character_CombatController
     {
         var query = packet.Unpack<ReloadWeapon>();
         var serverTime = shard.CurrentTime;
-        int diffTime = (int)(query.Time - serverTime);
+        int diffTime = ShardTime.Diff(query.Time, serverTime);
         _logger.Debug("[ReloadWeapon] server={ServerTime} command={QueryTime} diff={DiffTime}", serverTime, query.Time, diffTime);
         var character = player.CharacterEntity;
         character.SetWeaponReloaded(query.Time);
@@ -262,7 +262,7 @@ public static class Character_CombatController
     {
         var query = packet.Unpack<CancelReload>();
         var serverTime = shard.CurrentTime;
-        int diffTime = (int)(query.Time - serverTime);
+        int diffTime = ShardTime.Diff(query.Time, serverTime);
         _logger.Debug("[CancelReload] server={ServerTime} command={QueryTime} diff={DiffTime}", serverTime, query.Time, diffTime);
         var character = player.CharacterEntity;
         character.SetWeaponReloadCancelled(query.Time);
@@ -278,7 +278,7 @@ public static class Character_CombatController
     {
         var query = packet.Unpack<ActivateConsumable>();
         var serverTime = shard.CurrentTime;
-        int diffTime = (int)(query.Time - serverTime);
+        int diffTime = ShardTime.Diff(query.Time, serverTime);
         _logger.Debug("[ActivateConsumable] server={ServerTime} command={QueryTime} diff={DiffTime} itemSdbId={ItemSdbId}", serverTime, query.Time, diffTime, query?.ItemSdbId);
         if (query == null)
         {
@@ -308,7 +308,7 @@ public static class Character_CombatController
     {
         var query = packet.Unpack<ActivateAbility>();
         var serverTime = shard.CurrentTime;
-        int diffTime = (int)(query.Time - serverTime);
+        int diffTime = ShardTime.Diff(query.Time, serverTime);
         _logger.Debug("[ActivateAbility] server={ServerTime} command={QueryTime} diff={DiffTime} AbilitySlotIndex={AbilitySlotIndex}", serverTime, query.Time, diffTime, query?.AbilitySlotIndex);
         if (query == null)
         {
@@ -367,7 +367,7 @@ public static class Character_CombatController
     {
         var query = packet.Unpack<DeactivateAbility>();
         var serverTime = shard.CurrentTime;
-        int diffTime = (int)(query.Time - serverTime);
+        int diffTime = ShardTime.Diff(query.Time, serverTime);
         var character = player.CharacterEntity;
 
         // The release only carries the slot; resolve it to the same ability id the activation stored its input

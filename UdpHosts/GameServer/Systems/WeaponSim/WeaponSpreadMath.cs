@@ -110,7 +110,7 @@ public static class WeaponSpreadMath
         float target = state.AgilityTarget;
         float current = state.AgilityCurrent;
 
-        uint timeSince = time >= state.AgilityLastTime ? time - state.AgilityLastTime : 0;
+        uint timeSince = ShardTime.Since(time, state.AgilityLastTime);
 
         if (target > current)
         {
@@ -148,7 +148,7 @@ public static class WeaponSpreadMath
 
     public static void RecoilInterpUpdate(WeaponProfile profile, WeaponModeState state, uint time, bool snapshot)
     {
-        uint timeSince = time >= state.LastRecoilUpdate ? time - state.LastRecoilUpdate : 0;
+        uint timeSince = ShardTime.Since(time, state.LastRecoilUpdate);
 
         uint scaledReturn = ScaleMs(profile.MsReturn, profile.ModeFraction);
         uint scaledSpreadReturn = ScaleMs(profile.MsSpreadReturn, profile.ModeFraction);
@@ -346,7 +346,7 @@ public static class WeaponSpreadMath
             _ => 0f
         };
 
-        uint timeSince = time >= state.SpreadStateLastTime ? time - state.SpreadStateLastTime : 0;
+        uint timeSince = ShardTime.Since(time, state.SpreadStateLastTime);
 
         if (stateValue > state.PreviousSpreadFloor)
         {

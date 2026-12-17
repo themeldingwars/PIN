@@ -59,7 +59,7 @@ public sealed partial class CharacterEntity
         {
             var moduleId = CurrentLoadout?.GetAbilityModuleIdBySlotIndex(slot) ?? 0;
             var abilityId = moduleId == 0 ? 0 : SDBInterface.GetAbilityModule(moduleId)?.AbilityChainId ?? 0;
-            SetAbilitySlotCooldownEnd(slot, abilityId == 0 ? Shard.CurrentTime : System.Math.Max(Shard.CurrentTime, Cooldowns.LocalReady(abilityId)));
+            SetAbilitySlotCooldownEnd(slot, abilityId == 0 ? Shard.CurrentTime : ShardTime.Max(Shard.CurrentTime, Cooldowns.LocalReady(abilityId)));
         }
     }
 

@@ -1833,7 +1833,7 @@ public partial class PhysicsEngine
 
     private bool BecameUnhittableAfter(ulong entityId, uint shotTime)
     {
-        return shotTime != 0 && _unhittableSince.TryGetValue(entityId, out var since) && unchecked((int)(since - shotTime)) > 0;
+        return shotTime != 0 && _unhittableSince.TryGetValue(entityId, out var since) && ShardTime.After(since, shotTime);
     }
 
     private HashSet<BodyHandle>? BodiesOf(IReadOnlyCollection<ulong>? entityIds)

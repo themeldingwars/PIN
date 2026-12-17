@@ -31,7 +31,7 @@ public class UpdateWaitAndFireOnceCommand : Command, ICommand
 
         var fireAt = unchecked(timeInitiated + delay);
 
-        if (unchecked((int)(context.CurrentTime - fireAt)) < 0)
+        if (ShardTime.Before(context.CurrentTime, fireAt))
         {
             result.SetPass();
             return;

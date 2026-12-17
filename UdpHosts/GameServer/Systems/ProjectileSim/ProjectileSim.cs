@@ -133,7 +133,7 @@ public class ProjectileSim
             round++;
         }
 
-        _logger.Debug("Spawned {Type} projectile trace={Trace}, speed={Speed}, range={Range}, lifetime={Lifetime}ms, impactRadius={ImpactRadius}, maxRadius={MaxRadius}, damage={Damage}, catchUp={CatchUp}ms", ammoFlags.Simulation, trace, projectileSpeed, range, lifetimeMs, impactRadius, maxRadius, damage, unchecked((int)(_shard.CurrentTime - startTime)));
+        _logger.Debug("Spawned {Type} projectile trace={Trace}, speed={Speed}, range={Range}, lifetime={Lifetime}ms, impactRadius={ImpactRadius}, maxRadius={MaxRadius}, damage={Damage}, catchUp={CatchUp}ms", ammoFlags.Simulation, trace, projectileSpeed, range, lifetimeMs, impactRadius, maxRadius, damage, ShardTime.Diff(_shard.CurrentTime, startTime));
         SendDebugSpawn(entity, trace, origin, direction, projectileSpeed, startTime);
     }
 
@@ -208,7 +208,7 @@ public class ProjectileSim
 
             var now = ProjectileTime(projectile, tickNow);
             ulong currentTime = now;
-            if (unchecked((int)(now - projectile.StartTime)) < 0)
+            if (ShardTime.Before(now, projectile.StartTime))
             {
                 continue;
             }
@@ -254,22 +254,22 @@ public class ProjectileSim
 
             projectile.CurrentPosition = basePosition + projectile.DrunkOffset;
 
-            if (projectile.Ammo.PeriodAbilityId != 0 && projectile.Ammo.PeriodAbilityMs > 0 && unchecked((int)(now - projectile.NextPeriodAbilityTime)) >= 0)
+            if (projectile.Ammo.PeriodAbilityId != 0 && projectile.Ammo.PeriodAbilityMs > 0 && ShardTime.AtOrAfter(now, projectile.NextPeriodAbilityTime))
             {
                 var periodSource = GetSourceEntity(projectile);
                 var stepStart = projectile.StepTime;
                 var stepSpan = (float)unchecked(now - stepStart);
-                while (periodSource != null && unchecked((int)(now - projectile.NextPeriodAbilityTime)) >= 0)
+                while (periodSource != null && ShardTime.AtOrAfter(now, projectile.NextPeriodAbilityTime))
                 {
                     var periodTime = projectile.NextPeriodAbilityTime;
-                    var fraction = stepSpan <= 0f ? 1f : Math.Clamp((int)(periodTime - stepStart) / stepSpan, 0f, 1f);
+                    var fraction = stepSpan <= 0f ? 1f : Math.Clamp(ShardTime.Diff(periodTime, stepStart) / stepSpan, 0f, 1f);
                     var periodPosition = Vector3.Lerp(projectile.PreviousPosition, projectile.CurrentPosition, fraction);
                     ActivateProjectileAbility(periodSource, projectile, ProjectileHitReason.Period, projectile.Ammo.PeriodAbilityId, periodTime, new AptitudeTargets(), periodPosition);
                     projectile.NextPeriodAbilityTime += projectile.Ammo.PeriodAbilityMs;
                 }
             }
 
-            if (projectile.DetonateReason != ProjectileHitReason.None && unchecked((int)(now - projectile.DetonateTime)) >= 0)
+            if (projectile.DetonateReason != ProjectileHitReason.None && ShardTime.AtOrAfter(now, projectile.DetonateTime))
             {
                 Detonate(projectile, projectile.DetonateReason, (uint)currentTime);
                 _activeProjectiles.TryRemove(key, out _);
@@ -342,7 +342,7 @@ public class ProjectileSim
                 if (hit.HitEntityId != 0 && playerShooter != null && TryPeekReport(projectile, out _, out _, out var bounceAfterFireMs))
                 {
                     var reportedTime = projectile.FireTime + (uint)MathF.Max(0f, bounceAfterFireMs);
-                    if (unchecked((int)(reportedTime - projectile.SegmentTime)) >= 0)
+                    if (ShardTime.AtOrAfter(reportedTime, projectile.SegmentTime))
                     {
                         var entryTime = reportedTime - Math.Min(_clientProjectileStepMs, reportedTime - projectile.SegmentTime);
                         var reportedFraction = MathF.Max(0f, bounceAfterFireMs) % 1f;
@@ -352,7 +352,7 @@ public class ProjectileSim
                         for (var back = 2; back >= 0; back--)
                         {
                             var stepStart = reportedStep - ((uint)back * _clientProjectileStepMs);
-                            if (unchecked((int)(stepStart - projectile.SegmentTime)) < 0)
+                            if (ShardTime.Before(stepStart, projectile.SegmentTime))
                             {
                                 continue;
                             }
@@ -371,7 +371,7 @@ public class ProjectileSim
                 if (TryBounce(ref projectile, bounceHit, segmentTime, now, bounceTime))
                 {
                     projectile.PreviousPosition = projectile.SegmentPosition;
-                    if (unchecked((int)(projectile.StepTime - projectile.SegmentTime)) > 0)
+                    if (ShardTime.After(projectile.StepTime, projectile.SegmentTime))
                     {
                         projectile.StepTime = projectile.SegmentTime;
                     }
@@ -398,7 +398,7 @@ public class ProjectileSim
                         {
                             var pieceLength = Vector3.Distance(projectile.PreviousPosition, projectile.CurrentPosition);
                             var hitFraction = pieceLength > 0.001f && hit.T >= 0f && hit.T <= pieceLength ? hit.T / pieceLength : 1f;
-                            SendProjectileHitReported(shooter, projectile.TraceId, segmentTime, unchecked((int)(now - segmentTime)) * hitFraction);
+                            SendProjectileHitReported(shooter, projectile.TraceId, segmentTime, ShardTime.Diff(now, segmentTime) * hitFraction);
                         }
 
                         var reportedMaterial = TakeReportedMaterial(projectile);
@@ -524,14 +524,14 @@ public class ProjectileSim
 
     private static uint ProjectileTime(ActiveProjectile proj, uint tickNow)
     {
-        if (proj.Type != AmmoFlags.SimulationMode.Parabolic || unchecked((int)(tickNow - proj.StepTime)) <= _clientProjectileStepMs)
+        if (proj.Type != AmmoFlags.SimulationMode.Parabolic || ShardTime.Diff(tickNow, proj.StepTime) <= _clientProjectileStepMs)
         {
             return tickNow;
         }
 
-        var sinceFire = (uint)Math.Max(0, unchecked((int)(proj.StepTime - proj.FireTime)));
+        var sinceFire = (uint)Math.Max(0, ShardTime.Diff(proj.StepTime, proj.FireTime));
         var stepEnd = proj.FireTime + (((sinceFire / _clientProjectileStepMs) + 1) * _clientProjectileStepMs);
-        return unchecked((int)(tickNow - stepEnd)) > 0 ? stepEnd : tickNow;
+        return ShardTime.Min(tickNow, stepEnd);
     }
 
     private static Vector3 ComputeLinearPosition(ActiveProjectile proj, uint elapsedMs)
@@ -553,24 +553,24 @@ public class ProjectileSim
             return SegmentPositionAt(proj, time);
         }
 
-        var sinceFire = (uint)Math.Max(0, unchecked((int)(time - proj.FireTime)));
+        var sinceFire = (uint)Math.Max(0, ShardTime.Diff(time, proj.FireTime));
         var stepStart = proj.FireTime + (sinceFire / _clientProjectileStepMs * _clientProjectileStepMs);
         var stepEnd = stepStart + _clientProjectileStepMs;
         var end = proj.StartTime + proj.LifetimeMs;
-        if (unchecked((int)(stepEnd - end)) > 0)
+        if (ShardTime.After(stepEnd, end))
         {
             stepEnd = end;
         }
 
-        var span = unchecked((int)(stepEnd - stepStart));
-        var fraction = span > 0 ? Math.Clamp(unchecked((int)(time - stepStart)) / (float)span, 0f, 1f) : 1f;
+        var span = ShardTime.Diff(stepEnd, stepStart);
+        var fraction = span > 0 ? Math.Clamp(ShardTime.Diff(time, stepStart) / (float)span, 0f, 1f) : 1f;
         return Vector3.Lerp(SegmentPositionAt(proj, stepStart), SegmentPositionAt(proj, stepEnd), fraction);
     }
 
     private static float SegmentSeconds(ActiveProjectile proj, uint time)
     {
-        var span = unchecked((int)(proj.StartTime + proj.LifetimeMs - proj.SegmentTime));
-        return Math.Clamp(unchecked((int)(time - proj.SegmentTime)), 0, Math.Max(0, span)) / 1000f;
+        var span = ShardTime.Diff(proj.StartTime + proj.LifetimeMs, proj.SegmentTime);
+        return Math.Clamp(ShardTime.Diff(time, proj.SegmentTime), 0, Math.Max(0, span)) / 1000f;
     }
 
     private static Vector3 SegmentPositionAt(ActiveProjectile proj, uint time)
@@ -581,7 +581,7 @@ public class ProjectileSim
             return proj.SegmentPosition + (proj.SegmentVelocity * t) + (proj.Down * (0.5f * proj.Ammo.Gravity * t * t));
         }
 
-        var span = unchecked((int)(proj.StartTime + proj.LifetimeMs - proj.SegmentTime)) / 1000f;
+        var span = ShardTime.Diff(proj.StartTime + proj.LifetimeMs, proj.SegmentTime) / 1000f;
         return span <= 0f ? proj.SegmentEnd : Vector3.Lerp(proj.SegmentPosition, proj.SegmentEnd, t / span);
     }
 
@@ -623,26 +623,26 @@ public class ProjectileSim
     {
         var length = Vector3.Distance(projectile.PreviousPosition, projectile.CurrentPosition);
         var end = currentTime;
-        if (projectile.Type != AmmoFlags.SimulationMode.Homing && unchecked((int)(projectile.StartTime + projectile.LifetimeMs - end)) < 0)
+        if (projectile.Type != AmmoFlags.SimulationMode.Homing && ShardTime.Before(projectile.StartTime + projectile.LifetimeMs, end))
         {
             end = projectile.StartTime + projectile.LifetimeMs;
         }
 
-        var span = (float)Math.Max(0, unchecked((int)(end - segmentTime)));
+        var span = (float)Math.Max(0, ShardTime.Diff(end, segmentTime));
         msPerMeter = length > 0.001f ? span / length : 0f;
-        var start = MathF.Max(0f, unchecked((int)(segmentTime - projectile.FireTime)));
+        var start = MathF.Max(0f, ShardTime.Diff(segmentTime, projectile.FireTime));
         return start + (length > 0.001f ? span * (hit.T / length) : 0f);
     }
 
     private static uint ClientStepStart(ActiveProjectile projectile, uint segmentTime)
     {
-        var elapsed = (uint)Math.Max(0, unchecked((int)(segmentTime - projectile.FireTime)));
+        var elapsed = (uint)Math.Max(0, ShardTime.Diff(segmentTime, projectile.FireTime));
         return projectile.FireTime + (elapsed / _clientProjectileStepMs * _clientProjectileStepMs);
     }
 
     private static uint ClientStepPoseTime(ActiveProjectile projectile, uint segmentTime, CharacterEntity shooter)
     {
-        var elapsed = (uint)Math.Max(0, unchecked((int)(segmentTime - projectile.FireTime)));
+        var elapsed = (uint)Math.Max(0, ShardTime.Diff(segmentTime, projectile.FireTime));
         return projectile.FireTime + (elapsed / _clientProjectileStepMs * _clientProjectileStepMs) - shooter.ProcessDelay.DelayMs;
     }
 
@@ -672,7 +672,7 @@ public class ProjectileSim
     private void RememberMissedSegment(ref ActiveProjectile projectile, uint segmentTime)
     {
         var segments = projectile.MissedSegments ??= [];
-        segments.RemoveAll(segment => unchecked(segmentTime - segment.Time) > _missedSegmentRetentionMs);
+        segments.RemoveAll(segment => ShardTime.Since(segmentTime, segment.Time) > _missedSegmentRetentionMs);
         segments.Add((projectile.PreviousPosition, projectile.CurrentPosition, segmentTime));
     }
 
@@ -723,7 +723,7 @@ public class ProjectileSim
     {
         foreach (var (key, report) in _reportedHits)
         {
-            if (unchecked(now - report.ReceivedAt) > _reportedHitRetentionMs)
+            if (ShardTime.Since(now, report.ReceivedAt) > _reportedHitRetentionMs)
             {
                 _reportedHits.TryRemove(key, out _);
             }
@@ -732,7 +732,7 @@ public class ProjectileSim
 
     private SegmentRaycastHit CastSegment(ActiveProjectile projectile, uint segmentTime, uint currentTime, CharacterEntity playerShooter)
     {
-        return segmentTime < currentTime && playerShooter != null
+        return ShardTime.Before(segmentTime, currentTime) && playerShooter != null
             ? _shard.Physics.SegmentRayCastAt(projectile.PreviousPosition, projectile.CurrentPosition, projectile.EntityId, ClientStepPoseTime(projectile, segmentTime, playerShooter), projectile.IgnoreEntityId, segmentTime, projectile.PassedEntityIds, projectile: true)
             : _shard.Physics.SegmentRayCast(projectile.PreviousPosition, projectile.CurrentPosition, projectile.EntityId, ignoreSecondEntityId: projectile.IgnoreEntityId, shotTime: segmentTime, passThrough: projectile.PassedEntityIds, projectile: true);
     }
@@ -781,7 +781,7 @@ public class ProjectileSim
         }
 
         var stepStart = projectile.FireTime + ((uint)crossing / _clientProjectileStepMs * _clientProjectileStepMs);
-        return unchecked((int)(_shard.CurrentTime - stepStart)) < _reportWaitMs;
+        return ShardTime.Diff(_shard.CurrentTime, stepStart) < _reportWaitMs;
     }
 
     private CharacterEntity PlayerShooter(ActiveProjectile projectile)
@@ -797,7 +797,7 @@ public class ProjectileSim
             return now;
         }
 
-        int behind = (int)(now - time);
+        int behind = ShardTime.Diff(now, time);
         if (behind <= 0)
         {
             return -behind <= _maxLaunchDelayMs ? time : now;
@@ -837,8 +837,8 @@ public class ProjectileSim
 
         var reach = length * f;
         var strength = proj.Ammo.HomingStrength;
-        var homingSpan = (float)Math.Max(1, unchecked((int)(proj.StartTime + lifetime - proj.HomingStartTime)));
-        var t = unchecked((int)(proj.StartTime + elapsedMs - proj.HomingStartTime)) / homingSpan;
+        var homingSpan = (float)Math.Max(1, ShardTime.Diff(proj.StartTime + lifetime, proj.HomingStartTime));
+        var t = ShardTime.Diff(proj.StartTime + elapsedMs, proj.HomingStartTime) / homingSpan;
         var k = Math.Min((length / distance) + tuning.ConstOffset, MathF.Abs(strength) * tuning.ScaleX);
         var s = (k * t) - tuning.ConstOffset;
         var weight = HomingWeight(s, tuning.Exponent, tuning.ScaleY);
@@ -883,12 +883,12 @@ public class ProjectileSim
         }
 
         var length = Vector3.Distance(proj.PreviousPosition, proj.CurrentPosition);
-        var hitTime = reportedTime ?? (segmentTime + (uint)(length > 0.001f ? unchecked((int)(now - segmentTime)) * Math.Clamp(hit.T / length, 0f, 1f) : 0f));
-        var sinceFire = (uint)Math.Max(0, unchecked((int)(hitTime - proj.FireTime)));
+        var hitTime = reportedTime ?? (segmentTime + (uint)(length > 0.001f ? ShardTime.Diff(now, segmentTime) * Math.Clamp(hit.T / length, 0f, 1f) : 0f));
+        var sinceFire = (uint)Math.Max(0, ShardTime.Diff(hitTime, proj.FireTime));
         var stepStart = proj.FireTime + (sinceFire / _clientProjectileStepMs * _clientProjectileStepMs);
         var stepEnd = stepStart + _clientProjectileStepMs;
         var end = proj.StartTime + proj.LifetimeMs;
-        if (unchecked((int)(stepEnd - end)) >= 0)
+        if (ShardTime.AtOrAfter(stepEnd, end))
         {
             return false;
         }
@@ -906,7 +906,7 @@ public class ProjectileSim
         var byAngle = ammo.BounceCos > _bounceEpsilon
             && (ammo.MaxBounces == 0 || proj.BounceCount < ammo.MaxBounces)
             && (hit.HitEntityId == 0 || flags.BounceOffEntities)
-            && (ammo.BounceDuration == 0 || unchecked((int)(stepStart - proj.FireTime)) < ammo.BounceDuration)
+            && (ammo.BounceDuration == 0 || ShardTime.Diff(stepStart, proj.FireTime) < ammo.BounceDuration)
             && -Vector3.Dot(normal, direction) < ammo.BounceCos + _bounceEpsilon;
         if (!byAngle && normal.Z >= ammo.SlopeBounceCos && !_shard.Physics.BouncesBullets(hit))
         {
@@ -924,7 +924,7 @@ public class ProjectileSim
         proj.SegmentPosition = hit.HitPosition + (normal * _bounceSurfaceOffset);
         proj.SegmentTime = stepEnd;
         proj.SegmentVelocity = bounced;
-        proj.SegmentEnd = hit.HitPosition + (bounced * (unchecked((int)(end - stepEnd)) / 1000f));
+        proj.SegmentEnd = hit.HitPosition + (bounced * (ShardTime.Diff(end, stepEnd) / 1000f));
         proj.Velocity = bounced;
         proj.CurrentPosition = proj.SegmentPosition;
         if (flags.BounceTurnsGravity)
@@ -986,7 +986,7 @@ public class ProjectileSim
         bool stop = false;
         foreach (ulong entityId in overlaps)
         {
-            if (proj.LastTouchTimes.TryGetValue(entityId, out uint last) && (int)(last - bucket) >= 0)
+            if (proj.LastTouchTimes.TryGetValue(entityId, out uint last) && ShardTime.AtOrAfter(last, bucket))
             {
                 continue;
             }

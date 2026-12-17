@@ -9,6 +9,6 @@ internal static class RequirementTime
 
     public static bool AtOrAfter(uint time, uint reference, int offset)
     {
-        return (int)(time - (uint)(reference + offset)) >= 0;
+        return ShardTime.AtOrAfter(time, (uint)(reference + offset));
     }
 }

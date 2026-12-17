@@ -63,7 +63,7 @@ public class TinyObjectCreateCommand : Command, ICommand
         if (Params.MaxFromRegister && context.Register > 0f)
         {
             var max = Math.Max(1, (int)MathF.Round(context.Register));
-            var mines = context.Shard.Entities.Values.OfType<TinyObjectEntity>().Where(tiny => tiny.Container == container && tiny.LimitGroup == group).OrderBy(tiny => tiny.SpawnTime).ToList();
+            var mines = context.Shard.Entities.Values.OfType<TinyObjectEntity>().Where(tiny => tiny.Container == container && tiny.LimitGroup == group).OrderBy(tiny => ShardTime.Diff(tiny.SpawnTime, context.Shard.CurrentTime)).ToList();
             for (var i = 0; i <= mines.Count - max; i++)
             {
                 Logger.Debug("{Command} {CommandId} replaces {Tiny}, {Container} has {Count} of {Max}", nameof(TinyObjectCreateCommand), Params.Id, mines[i], container, mines.Count, max);

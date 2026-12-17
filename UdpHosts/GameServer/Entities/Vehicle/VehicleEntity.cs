@@ -71,7 +71,7 @@ public sealed class VehicleEntity : BaseAptitudeEntity, IAptitudeTarget
 
     public Vector3 Velocity { get; set; }
 
-    public ulong LastInputTime { get; set; }
+    public uint LastInputTime { get; set; }
     public Vector3 AimDirection { get; set; } = new Vector3(0.70707911253f, 0.707134246826f, 0.000504541851114f); // Look kinda forward instead of up
     public short MovementState { get; set; } = unchecked((short)0x8000);
     public uint MovementTime { get; set; }
@@ -549,7 +549,7 @@ public sealed class VehicleEntity : BaseAptitudeEntity, IAptitudeTarget
                 if (character.IsPlayerControlled && character.Player == ControllingPlayer)
                 {
                     SetControllingPlayer(null);
-                    if (Shard.CurrentTime - LastInputTime > 500)
+                    if (ShardTime.Since(Shard.CurrentTime, LastInputTime) > 500)
                     {
                         Velocity = Vector3.Zero;
                     }

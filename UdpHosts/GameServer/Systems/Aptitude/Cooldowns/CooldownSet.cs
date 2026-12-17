@@ -87,7 +87,7 @@ public sealed class CooldownSet
                 return max;
             }
 
-            var behind = unchecked((int)(entry.Ready + entry.Window - now));
+            var behind = ShardTime.Diff(entry.Ready + entry.Window, now);
             return behind <= 0 ? max : Math.Max(0, max - (int)Math.Ceiling(behind / (double)entry.Duration));
         }
     }
@@ -130,7 +130,7 @@ public sealed class CooldownSet
 
                 var ready = entry.Ready - amountMs;
                 var floor = now - entry.Window;
-                entry.Ready = unchecked((int)(ready - floor)) < 0 ? floor : ready;
+                entry.Ready = ShardTime.Max(ready, floor);
                 changed = true;
             }
         }
@@ -148,8 +148,8 @@ public sealed class CooldownSet
             {
                 ActiveCooldowns_Group1 = _local.Select(pair => ToMessage(pair.Key, pair.Value)).ToArray(),
                 ActiveCooldowns_Group2 = _category.Select(pair => ToMessage(pair.Key, pair.Value)).ToArray(),
-                GlobalCooldown_Activated_Time = _global.Start,
-                GlobalCooldown_ReadyAgain_Time = _global.Ready,
+                GlobalCooldown_Activated_Time = _global.Duration == 0 ? now : _global.Start,
+                GlobalCooldown_ReadyAgain_Time = _global.Duration == 0 ? now : _global.Ready,
                 GlobalCooldown_Flags = _global.Flags,
             };
         }
@@ -191,14 +191,14 @@ public sealed class CooldownSet
     {
         var window = ChargeWindow(duration, precool);
         var floor = now - window;
-        var start = existing != null && unchecked((int)(existing.Ready - now)) < 0 ? existing.Ready : now;
-        if (existing == null || unchecked((int)(start - floor)) < 0)
+        var start = existing != null && ShardTime.Before(existing.Ready, now) ? existing.Ready : now;
+        if (existing == null || ShardTime.Before(start, floor))
         {
             start = floor;
         }
 
         var ready = start + (uint)MathF.Round(duration * scale);
-        if (existing != null && unchecked((int)(existing.Ready - ready)) > 0)
+        if (existing != null && ShardTime.After(existing.Ready, ready))
         {
             ready = existing.Ready;
         }
@@ -219,7 +219,7 @@ public sealed class CooldownSet
         return entry.Window != 0 ? $"{text} w{entry.Window}" : text;
     }
 
-    private static int Remaining(uint ready, uint now) => Math.Max(0, unchecked((int)(ready - now)));
+    private static int Remaining(uint ready, uint now) => Math.Max(0, ShardTime.Diff(ready, now));
 
     private static ActiveCooldown ToMessage(uint id, CooldownEntry entry)
     {

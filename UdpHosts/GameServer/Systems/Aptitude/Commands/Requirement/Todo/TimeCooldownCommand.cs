@@ -56,7 +56,7 @@ public class TimeCooldownCommand : Command, ICommand
                     Id,
                     context.AbilityId,
                     Params.Duration,
-                    context.InitTime is { } init ? unchecked((int)(now - init)) : -1,
+                    context.InitTime is { } init ? ShardTime.Diff(now, init) : -1,
                     ready ? "pass" : "fail");
             }
         }

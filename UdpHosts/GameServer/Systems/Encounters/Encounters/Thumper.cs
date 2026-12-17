@@ -36,7 +36,7 @@ public class Thumper : BaseEncounter, IInteractionHandler
 
     public override void OnUpdate(ulong currentTime)
     {
-        if (Shard.CurrentTime >= _thumper.StateInfo.CountdownTime)
+        if (ShardTime.AtOrAfter(Shard.CurrentTime, _thumper.StateInfo.CountdownTime))
         {
             switch ((ThumperState)_thumper.StateInfo.State)
             {

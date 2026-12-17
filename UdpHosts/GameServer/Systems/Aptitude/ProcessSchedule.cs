@@ -15,7 +15,7 @@ public static class ProcessSchedule
             context.NextProcessTime = unchecked(now - ((now - processBase) % period) + period);
         }
 
-        if (unchecked((int)(now - context.NextProcessTime)) < 0)
+        if (ShardTime.Before(now, context.NextProcessTime))
         {
             return false;
         }

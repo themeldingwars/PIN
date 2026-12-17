@@ -564,7 +564,7 @@ public class AbilitySystem
 
     public void RerunAbility(Context context, uint now)
     {
-        if (!context.PreviousResult.Yield || unchecked((int)(now - context.NextProcessTime)) < 0)
+        if (!context.PreviousResult.Yield || ShardTime.Before(now, context.NextProcessTime))
         {
             return;
         }
@@ -717,7 +717,7 @@ public class AbilitySystem
         {
             foreach (var (key, hitAt) in _proximityHits)
             {
-                if (_shard.CurrentTime - hitAt > 60_000)
+                if (ShardTime.Since(_shard.CurrentTime, hitAt) > 60_000)
                 {
                     _proximityHits.TryRemove(key, out _);
                 }
@@ -726,7 +726,7 @@ public class AbilitySystem
 
         return commandDef.RetryInterval <= _proximityRetrySlackMs
                || !_proximityHits.TryGetValue((source.EntityId, commandDef.Id, target.EntityId), out var lastHit)
-               || _shard.CurrentTime - lastHit >= commandDef.RetryInterval - _proximityRetrySlackMs;
+               || ShardTime.Since(_shard.CurrentTime, lastHit) >= commandDef.RetryInterval - _proximityRetrySlackMs;
     }
 
     private void CancelRemovedEffects(BaseAptitudeEntity entity)
@@ -780,7 +780,7 @@ public class AbilitySystem
         if (frequency != 0)
         {
             context.ProcessBase ??= FirstProcessBase(context, effect, initTime, now);
-            if (unchecked((int)(now - context.NextProcessTime)) < 0)
+            if (ShardTime.Before(now, context.NextProcessTime))
             {
                 return;
             }
@@ -790,7 +790,7 @@ public class AbilitySystem
         }
 
         context.CurrentTime = time;
-        if (unchecked((int)(time - initTime)) < 0)
+        if (ShardTime.Before(time, initTime))
         {
             return;
         }

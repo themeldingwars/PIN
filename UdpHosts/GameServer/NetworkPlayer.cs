@@ -327,7 +327,7 @@ public class NetworkPlayer : NetworkClient, INetworkPlayer
             return;
         }
 
-        var waited = unchecked(AssignedShard.CurrentTime - since);
+        var waited = ShardTime.Since(AssignedShard.CurrentTime, since);
         if (!_streamingComplete && waited < SpawnAfterLoadFallbackMs)
         {
             return;

@@ -24,7 +24,7 @@ public class RequireReloadCommand : Command, ICommand
         {
             if (Params.Inittime == 1)
             {
-                cmdResult = context.InitTime is { } initTime && character.Character_CombatView.WeaponReloadedProp > initTime;
+                cmdResult = context.InitTime is { } initTime && ShardTime.After(character.Character_CombatView.WeaponReloadedProp, initTime);
             }
         }
         else

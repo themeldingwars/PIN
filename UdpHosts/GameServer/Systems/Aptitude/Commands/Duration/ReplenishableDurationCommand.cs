@@ -35,7 +35,7 @@ public class ReplenishableDurationCommand : Command, ICommand
 
         var limit = AbilitySystem.RegistryOp(context.Register, duration, (Enums.Operand)Params.DurationRegop);
         var replenished = context.ReplenishedTime ?? context.InitTime ?? context.CurrentTime;
-        if (unchecked((int)(context.CurrentTime - replenished)) <= limit)
+        if (ShardTime.Diff(context.CurrentTime, replenished) <= limit)
         {
             result.SetPass();
         }

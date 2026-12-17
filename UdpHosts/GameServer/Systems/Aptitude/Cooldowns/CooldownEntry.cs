@@ -10,7 +10,7 @@ public sealed class CooldownEntry
 
     public bool PreventReset => (Flags & CooldownFlags.PreventReset) != 0;
 
-    public bool IsRunning(uint now) => unchecked((int)(now - Ready)) < 0;
+    public bool IsRunning(uint now) => ShardTime.Before(now, Ready);
 
-    public bool IsSpent(uint now) => unchecked((int)(now - Ready - Window)) >= 0;
+    public bool IsSpent(uint now) => ShardTime.AtOrAfter(now, Ready + Window);
 }

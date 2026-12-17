@@ -21,7 +21,7 @@ public class TimeDurationCommand : Command, ICommand
             return;
         }
 
-        var elapsed = context.CurrentTime > initTime ? context.CurrentTime - initTime : 0;
+        var elapsed = ShardTime.Since(context.CurrentTime, initTime);
         var duration = AbilitySystem.RegistryOp(context.Register, Params.DurationMs, (Enums.Operand)Params.DurationRegop);
         var condition = elapsed > duration;
 
