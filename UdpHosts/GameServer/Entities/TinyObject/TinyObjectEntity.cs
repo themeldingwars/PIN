@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Numerics;
 using AeroMessages.Common;
 using AeroMessages.GSS;
@@ -48,6 +49,7 @@ public sealed class TinyObjectEntity : BaseAptitudeEntity, IAptitudeTarget
     public uint ContainerIndex { get; private set; }
     public uint LimitGroup { get; set; }
     public uint SpawnTime { get; set; }
+    public HashSet<uint> ProximityCommands { get; } = [];
 
     public uint SpawnEffectId { get; private set; }
     public uint HitEffectId { get; private set; }

@@ -9,6 +9,7 @@ using AeroMessages.GSS.Character.Command;
 using GameServer.Entities;
 using GameServer.Entities.Character;
 using GameServer.Entities.Deployable;
+using GameServer.Entities.TinyObject;
 using GameServer.Entities.Vehicle;
 using GameServer.Enums;
 using GameServer.StaticDB;
@@ -456,7 +457,17 @@ public class AbilitySystem
             return;
         }
 
-        var accepted = reported.Where(target => IsProximityHit(source, commandDef, target)).ToList();
+        var initiator = source;
+        var reportedTargets = reported.ToList();
+        if (source is CharacterEntity container
+            && _shard.Entities.Values.OfType<TinyObjectEntity>()
+                .Where(tiny => tiny.Container == container && tiny.ProximityCommands.Contains(commandId))
+                .MinBy(tiny => reportedTargets.Count == 0 ? 0f : reportedTargets.Min(target => Vector3.DistanceSquared(tiny.Position, target.Position))) is { } tinyObject)
+        {
+            source = tinyObject;
+        }
+
+        var accepted = reportedTargets.Where(target => IsProximityHit(source, commandDef, target)).ToList();
         if (commandDef.MaxTargets > 0)
         {
             accepted = accepted.Take((int)commandDef.MaxTargets).ToList();
@@ -483,15 +494,23 @@ public class AbilitySystem
 
         if (commandDef.AbilityId != 0)
         {
-            HandleActivateAbility(shard, source, commandDef.AbilityId, time, targets, execId);
+            if (ReferenceEquals(source, initiator))
+            {
+                HandleActivateAbility(shard, source, commandDef.AbilityId, time, targets, execId);
+            }
+            else
+            {
+                HandleActivateAbility(shard, initiator, commandDef.AbilityId, time, targets, execId, source.Position, source);
+            }
         }
 
         if (commandDef.Chain != 0)
         {
             var chain = Factory.LoadChain(commandDef.Chain);
             var localProxResult = new CommandResult { Success = true };
-            var context = new Context(shard, source)
+            var context = new Context(shard, initiator, source)
             {
+                InitPosition = source.Position,
                 ExecutionId = execId,
                 ChainId = commandDef.Chain,
                 Targets = targets,
