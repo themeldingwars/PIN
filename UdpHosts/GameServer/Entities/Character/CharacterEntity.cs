@@ -130,6 +130,9 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
 
     /// <summary>The size of the current battleframe, what navigation and spawning go by.</summary>
     public BodySize BodySize { get; private set; } = BodySize.Biped;
+
+    /// <summary>Moves and paths no wider than this, the hitbox keeps the battleframe's size. Only before the body spawns.</summary>
+    public void LimitMoveRadius(float radius) => BodySize = BodySize with { Radius = MathF.Min(BodySize.Radius, radius) };
     public AimHeights AimHeights { get; private set; } = AimHeights.Biped;
     public uint NpcShotIntervalMs { get; set; }
 

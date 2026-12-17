@@ -277,10 +277,17 @@ public class CrashDown : Mission
         return spots.Count > 0 && Settings.VulnerableSpotOdds > 0 && Random.Next((int)Settings.VulnerableSpotOdds) == 0 ? spots[Random.Next(spots.Count)] : Wreck;
     }
 
+    // Not a number from the replays: the 1.6 replay has the Culex walk where their 1.2 m capsule doesn't fit, and the
+    // 2 m Ultra Culex gets stuck and thrown around with its own. 0.7 m is the Carcass's, which paths on the small navmesh.
+    private const float MaxMoveRadius = 0.7f;
+
+    /// <summary>The radius an enemy of Crash Down moves and paths with.</summary>
+    public static float MoveRadius(uint monster) => MathF.Min(BodySize.ForMonster(monster).Radius, MaxMoveRadius);
+
     /// <summary>Every enemy goes through here: more health the bigger the squad, this server's scaling.</summary>
     public CharacterEntity SpawnEnemy(string group, uint monster, Vector3 position)
     {
-        var npc = Entities.Add(group, Shard.EntityMan.SpawnCharacter(monster, position, level: Settings.EnemyLevel));
+        var npc = Entities.Add(group, Shard.EntityMan.SpawnCharacter(monster, position, level: Settings.EnemyLevel, maxMoveRadius: MaxMoveRadius));
         npc?.SetScalingLevel(Settings.EnemyScalingLevel);
         if (npc != null && Squad > 1)
         {
@@ -300,7 +307,7 @@ public class CrashDown : Mission
 
     public void SpawnHissers()
     {
-        var radius = BodySize.ForMonster(Monsters.Hisser).Radius;
+        var radius = MoveRadius(Monsters.Hisser);
         foreach (var pack in Content.HisserPacks)
         {
             for (var i = 0; i < Settings.HissersPerPack; i++)
@@ -320,7 +327,7 @@ public class CrashDown : Mission
     public void SpawnChosen(NamedPose spot)
     {
         var monster = spot.Monster != 0 ? spot.Monster : Monsters.Chosen;
-        var radius = BodySize.ForMonster(monster).Radius;
+        var radius = MoveRadius(monster);
         var hunted = PickPlayer();
         var npc = SpawnEnemy("chosen", monster, SpawnSpot(spot.Position, 0f, 2f, 0f, radius, hunted?.Position ?? OilspillPosition));
         if (npc != null && hunted != null)

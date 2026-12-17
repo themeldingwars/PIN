@@ -1694,10 +1694,14 @@ public partial class PhysicsEngine
         }
     }
 
+    // A tall body catches on branches and overhangs the navmesh goes under. The 1.6 Crash Down replay has the Culex walk
+    // where their 5.5 m capsule doesn't fit, and the 12 m Ultra Culex gets thrown around.
+    private const float _moverHeadroom = 1.5f;
+
     private TypedIndex MoverShape(float radius, float height)
     {
         radius = MathF.Max(radius, 0.05f);
-        height = MathF.Max(height, radius * 2f);
+        height = Math.Clamp(height, radius * 2f, (radius * 2f) + _moverHeadroom);
         if (_moverShapes.TryGetValue((radius, height), out var cached))
         {
             return cached;
