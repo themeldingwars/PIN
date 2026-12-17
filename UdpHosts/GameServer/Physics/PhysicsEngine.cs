@@ -1227,7 +1227,7 @@ public partial class PhysicsEngine
         return data.ShapeFlags.RagdollQueryOnly || data.ShapeFlags.NpcWarning;
     }
 
-    public bool ProjectilePassesShape(CollidableReference collidable, int childIndex)
+    public bool ProjectilePassesShape(CollidableReference collidable, int childIndex, float t)
     {
         if (collidable.Mobility == CollidableMobility.Static || !TryGetActivePoseShapeData(collidable, childIndex, out var shapeData))
         {
@@ -1244,7 +1244,7 @@ public partial class PhysicsEngine
         {
             MeshFace.Back => flags.ShootOut,
             MeshFace.Front => flags.ShootIn,
-            _ => false,
+            _ => t <= 0f ? flags.ShootOut || flags.Transparent : flags.ShootIn,
         };
     }
 
@@ -2368,7 +2368,7 @@ public partial class PhysicsEngine
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void OnRayHit(in RayData ray, ref float maximumT, float t, Vector3 normal, CollidableReference collidable, int childIndex)
         {
-            if (ProjectileShapeFlags && Engine is { } engine && engine.ProjectilePassesShape(collidable, childIndex))
+            if (ProjectileShapeFlags && Engine is { } engine && engine.ProjectilePassesShape(collidable, childIndex, t))
             {
                 return;
             }
