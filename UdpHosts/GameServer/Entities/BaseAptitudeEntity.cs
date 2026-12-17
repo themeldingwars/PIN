@@ -5,6 +5,7 @@ using AeroMessages.GSS.Character.Event;
 using GameServer.Entities.Character;
 using GameServer.Enums;
 using GameServer.Protocol;
+using GameServer.StaticDB.Records.customdata;
 using GameServer.Systems.Aptitude;
 using GameServer.Systems.Aptitude.Cooldowns;
 using GameServer.Systems.Aptitude.NamedVars;
@@ -38,6 +39,8 @@ public abstract class BaseAptitudeEntity : BaseEntity, IAptitudeTarget
 
     // Removed since the last ability tick, cancelled at the end of the next one
     public List<EffectState> RemovedEffects { get; } = [];
+
+    public List<RegisterEffectTagTriggerCommandDef> EffectTagTriggers { get; } = [];
 
     public bool IsSinAcquired
     {
