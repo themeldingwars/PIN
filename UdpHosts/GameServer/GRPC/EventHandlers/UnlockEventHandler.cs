@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using GrpcGameServerAPIClient;
 using Serilog;
 
@@ -32,6 +33,13 @@ public static class UnlockEventHandler
             return;
         }
 
-        _ = player.Unlocks.RefreshAsync();
+        _ = RefreshAsync(player);
+    }
+
+    // The client only learns of the new unlocks when it's sent them, the store shows bought ones as owned that way
+    private static async Task RefreshAsync(INetworkPlayer player)
+    {
+        await player.Unlocks.RefreshAsync();
+        player.AssignedShard?.Post(() => player.Unlocks?.SendFullUnlocks());
     }
 }
