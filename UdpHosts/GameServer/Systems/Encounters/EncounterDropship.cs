@@ -59,6 +59,26 @@ public sealed class EncounterDropship
         }
     }
 
+    public static void Teleport(IShard shard, INetworkPlayer player, Vector3 destination)
+    {
+        var character = player.CharacterEntity;
+        character.SetPosition(destination);
+        var effectiveTime = character.BeginTeleport(destination, false);
+        player.NetChannels[ChannelType.ReliableGss].SendMessage(
+            new ForcedMovement
+            {
+                Data = new ForcedMovementData
+                {
+                    Type = 1,
+                    CommandId = 0,
+                    HaveRelativeTo = 0,
+                    Params1 = new ForcedMovementType1Params { Position = destination, Direction = character.AimDirection, Velocity = Vector3.Zero, Time = effectiveTime },
+                },
+                ShortTime = shard.CurrentShortTime,
+            },
+            character.EntityId);
+    }
+
     public bool Carries(CharacterEntity character) => _riders.Contains(character);
 
     // The replays send the nose as the pose direction, +Y turned by the inverse rotation
@@ -71,7 +91,7 @@ public sealed class EncounterDropship
 
     public void Board(INetworkPlayer player)
     {
-        Teleport(player, Vehicle.Position);
+        Teleport(_shard, player, Vehicle.Position);
         Vehicle.AddOccupant(player.CharacterEntity, passengerOnly: true);
         _riders.Add(player.CharacterEntity);
     }
@@ -150,7 +170,7 @@ public sealed class EncounterDropship
                 player.NetChannels[ChannelType.ReliableGss].SendMessage(new ExitingAttachment { ExitPosition = new Vector3(-0.5f, -0.5f, -0.47f) }, rider.EntityId);
                 if (at is { } spot)
                 {
-                    Teleport(player, spot);
+                    Teleport(_shard, player, spot);
                 }
             }
         }
@@ -172,25 +192,5 @@ public sealed class EncounterDropship
         }
 
         _shard.Post(RemoveVehicle, RemovalDelayMs);
-    }
-
-    private void Teleport(INetworkPlayer player, Vector3 destination)
-    {
-        var character = player.CharacterEntity;
-        character.SetPosition(destination);
-        var effectiveTime = character.BeginTeleport(destination, false);
-        player.NetChannels[ChannelType.ReliableGss].SendMessage(
-            new ForcedMovement
-            {
-                Data = new ForcedMovementData
-                {
-                    Type = 1,
-                    CommandId = 0,
-                    HaveRelativeTo = 0,
-                    Params1 = new ForcedMovementType1Params { Position = destination, Direction = character.AimDirection, Velocity = Vector3.Zero, Time = effectiveTime },
-                },
-                ShortTime = _shard.CurrentShortTime,
-            },
-            character.EntityId);
     }
 }

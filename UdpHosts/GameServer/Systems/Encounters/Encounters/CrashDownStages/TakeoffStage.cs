@@ -6,8 +6,9 @@ using ContextFlag = AeroMessages.GSS.AreaVisualData.View.ContextFlag;
 namespace GameServer.Systems.Encounters.Encounters.CrashDownStages;
 
 /// <summary>
-///     Everyone on board, or the time is up: a fresh dropship takes off with the squad and the mission is over. When
-///     the time runs out, those who didn't board come along too, the replay doesn't show that case.
+///     Everyone on board, or the time is up: a fresh dropship takes off and the mission is over. Nobody sits in it, the
+///     1.6 replay's dropship has no occupants and the player watches it from the viewpoint. When the time runs out,
+///     those who didn't get in are moved there too, the replay doesn't show that case.
 /// </summary>
 public sealed class TakeoffStage : CrashDownStage
 {
@@ -42,20 +43,12 @@ public sealed class TakeoffStage : CrashDownStage
 
         var takeoff = Content.Takeoff?.Position ?? Vector3.Zero;
         mission.Slingshot = EncounterDropship.Spawn(mission.Shard, CrashDown.OilspillShip, takeoff, Content.Takeoff?.Orientation ?? Quaternion.Identity, CrashDown.StateParked);
-        if (mission.Slingshot != null)
+        mission.Slingshot?.Fly([takeoff, Content.Exit?.Position ?? takeoff + new Vector3(0, 0, 60f)], mission.Now, CrashDown.FlightStepMs, false);
+
+        // The dead stay down, they go back to the open world with everyone else
+        foreach (var player in mission.Participants.Where(p => p.CharacterEntity.Alive).ToList())
         {
-            // The dead stay down, they go back to the open world with everyone else
-            foreach (var player in mission.Participants.Where(p => p.CharacterEntity.Alive).ToList())
-            {
-                if (mission.Slingshot.FreeSeats == 0)
-                {
-                    break;
-                }
-
-                mission.Slingshot.Board(player);
-            }
-
-            mission.Slingshot.Fly([takeoff, Content.Exit?.Position ?? takeoff + new Vector3(0, 0, 60f)], mission.Now, CrashDown.FlightStepMs, false);
+            mission.TakeAboard(player);
         }
 
         CrashDownRewards.Final(mission);
@@ -64,7 +57,6 @@ public sealed class TakeoffStage : CrashDownStage
         {
             mission.OutroUntil = 0;
             SendObjectives();
-            mission.Slingshot?.Unload(mission.Characters, null);
             mission.Finish();
             foreach (var player in mission.Participants.ToList())
             {

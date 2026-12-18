@@ -60,6 +60,10 @@ public sealed record ZoneCrashDown : ZoneEncounter
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Pose? Exit { get; init; }
 
+    /// <summary>Where a player who got into the dropship stands and watches it take off.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Pose? Viewpoint { get; init; }
+
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Pose? Oilspill { get; init; }
 

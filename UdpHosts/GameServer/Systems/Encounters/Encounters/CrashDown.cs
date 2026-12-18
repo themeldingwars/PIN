@@ -153,6 +153,9 @@ public class CrashDown : Mission
 
     public EncounterDropship Ship { get; set; }
 
+    /// <summary>Who walked into Oilspill's dropship at the end, they wait at the viewpoint.</summary>
+    public HashSet<CharacterEntity> Aboard { get; } = [];
+
     public DeployableEntity Wreck { get; private set; }
 
     public DeployableEntity Cache { get; private set; }
@@ -191,6 +194,16 @@ public class CrashDown : Mission
         if (deployable != null)
         {
             deployable.Deployable_ObserverView.SinCardTypeProp = card;
+        }
+    }
+
+    // The 1.6 replay has a single player, moved to the viewpoint as the dropship took off. Moving each player of a squad
+    // there as they get in, to wait for the others, isn't backed.
+    public void TakeAboard(INetworkPlayer player)
+    {
+        if (Aboard.Add(player.CharacterEntity) && Content.Viewpoint is { } viewpoint)
+        {
+            EncounterDropship.Teleport(Shard, player, viewpoint.Position);
         }
     }
 
