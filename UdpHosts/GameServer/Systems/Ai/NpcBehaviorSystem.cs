@@ -166,7 +166,7 @@ public sealed class NpcBehaviorSystem
 
                 StopFiring(npc);
                 config.ActiveMode = NpcBehaviorMode.Base;
-                ApplyIdleBehavior(npc, comp, config.BaseResolved);
+                ApplyIdleBehavior(npc, comp, config);
             }
         }
 
@@ -672,11 +672,21 @@ public sealed class NpcBehaviorSystem
             target.EntityId);
     }
 
-    // Calm/idle behavior when not in combat: wanderers roam, idle/stand behaviors hold in place.
-    private void ApplyIdleBehavior(CharacterEntity npc, NpcMovementComponent comp, ResolvedBehavior baseBehavior)
+    // Calm/idle behavior when not in combat: wanderers roam, idle/stand behaviors hold in place, pets trail their owner.
+    private void ApplyIdleBehavior(CharacterEntity npc, NpcMovementComponent comp, NpcBehaviorConfig config)
     {
+        var baseBehavior = config.BaseResolved;
         switch (baseBehavior.Style)
         {
+            case BehaviorStyle.Pet:
+                // Pets summoned by a pet item are set up by PetService; this covers pets spawned with an owner any other way.
+                if (!comp.HasPetFollow && npc.Owner is { } owner)
+                {
+                    _shard.AI.PetFollow(npc, owner.EntityId, PetFollowSettings.For(config), passive: !IsCombatCapable(config));
+                }
+
+                break;
+
             case BehaviorStyle.Wanderer:
                 if (!comp.HasWander)
                 {

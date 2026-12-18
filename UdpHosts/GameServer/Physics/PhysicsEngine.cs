@@ -494,6 +494,32 @@ public partial class PhysicsEngine
     }
 
     /// <summary>
+    ///     Moves a dynamic NPC body to a new place outright and stops it there, as for a pet put back next to its
+    ///     owner. The body is shifted by the entity's position change, so any offset between body center and entity
+    ///     position is kept.
+    /// </summary>
+    /// <param name="entity">The dynamic NPC character entity to move.</param>
+    /// <param name="position">The entity's new position.</param>
+    public void TeleportNpc(CharacterEntity entity, Vector3 position)
+    {
+        var delta = position - entity.Position;
+        if (TryGetMovingBody(entity.EntityId, out var bodyHandle))
+        {
+            var body = Simulation.Bodies[bodyHandle];
+            if (!body.Kinematic)
+            {
+                body.Pose.Position += delta;
+                body.Velocity.Linear = Vector3.Zero;
+                body.Velocity.Angular = Vector3.Zero;
+                body.Awake = true;
+            }
+        }
+
+        entity.Velocity = Vector3.Zero;
+        entity.SetPosition(position);
+    }
+
+    /// <summary>
     ///     Reads the current integrated linear velocity from a dynamic NPC body.
     /// </summary>
     /// <param name="entity">The character entity whose body velocity is read.</param>
@@ -1653,6 +1679,11 @@ public partial class PhysicsEngine
         var pose = new RigidPose { Position = entity.Position, Orientation = ToBodyOrientation(entity.Orientation) };
         AssetCompoundKey key = GetCharacterPoseAsset(entity);
         var shape = GetAssetShape(key);
+        if (shape.Equals(_fallbackShape))
+        {
+            shape = GetBodySizeShape(entity.BodySize);
+        }
+
         var body = Simulation.Bodies.Add(BodyDescription.CreateKinematic(pose, shape, -1));
         _bodyToEntityId[body] = entity.EntityId;
         _entityIdToBody[entity.EntityId] = body;

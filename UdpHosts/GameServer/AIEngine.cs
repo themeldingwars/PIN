@@ -10,15 +10,24 @@ public class AIEngine
 {
     private readonly NpcBehaviorSystem _behavior;
     private readonly NpcMovementSystem _movement;
+    private readonly IShard _shard;
 
     public AIEngine(IShard shard)
     {
+        _shard = shard;
         _behavior = new NpcBehaviorSystem(shard);
         _movement = new NpcMovementSystem(shard);
+        Pets = new PetService(shard);
     }
+
+    /// <summary>The cosmetic pets players have summoned.</summary>
+    public PetService Pets { get; }
 
     public void Tick(double deltaTime, ulong currentTime, CancellationToken ct)
     {
+        // Pets whose owner left or that were dismissed go first, so nothing below steers a pet that is about to vanish.
+        Pets.Tick(_shard.CurrentTimeLong);
+
         // Behavior runs first: it decides each NPC's state and sets movement goals that the movement system then steers.
         _behavior.Tick(deltaTime, currentTime, ct);
         _movement.Tick(deltaTime, currentTime, ct);
@@ -37,6 +46,11 @@ public class AIEngine
     public void Follow(CharacterEntity npc, ulong targetId, float leashRadius = NpcMovementSystem.FollowDefaultRadius)
     {
         _movement.Follow(npc, targetId, leashRadius);
+    }
+
+    public void PetFollow(CharacterEntity npc, ulong ownerId, PetFollowSettings settings, bool passive = true)
+    {
+        _movement.PetFollow(npc, ownerId, settings, passive);
     }
 
     public void ClearTarget(CharacterEntity npc)

@@ -352,6 +352,27 @@ public class StaticDBLoader : ISDBLoader
         .ToDictionary(group => group.Key, group => group.ToList());
     }
 
+    public Dictionary<uint, EmoteRecord> LoadEmotes()
+    {
+        return LoadStaticDB<EmoteRecord>("dbcharacter::EmoteRecord")
+        .ToDictionary(row => (uint)row.Id);
+    }
+
+    public Dictionary<uint, VoiceSet> LoadVoiceSets()
+    {
+        return LoadStaticDB<VoiceSet>("dbcharacter::VoiceSet")
+        .ToDictionary(row => row.Id);
+    }
+
+    /// <summary>Anim network (.anet) asset ids keyed by the .anmd asset id that visual records name as their animnetwork.</summary>
+    /// <returns>The .anet ids of each .anmd.</returns>
+    public Dictionary<uint, List<uint>> LoadAnetAnmdDeps()
+    {
+        return LoadStaticDB<AnetAnmdDeps>("dbvisualrecords::AnetAnmdDeps")
+        .GroupBy(row => row.AnmdAssetId)
+        .ToDictionary(group => group.Key, group => group.Select(row => row.AnetAssetId).ToList());
+    }
+
     public Dictionary<uint, List<MonsterSlot>> LoadMonsterSlot()
     {
         return LoadStaticDB<MonsterSlot>("dbitems::MonsterSlot")

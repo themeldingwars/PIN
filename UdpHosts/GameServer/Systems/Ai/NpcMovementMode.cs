@@ -8,4 +8,5 @@ public enum NpcMovementMode
     Patrol,
     Wander,
     Combat,
+    PetFollow,
 }

@@ -52,6 +52,11 @@ public static class BehaviorResolver
         resolved.Wander.MoveChance = ReadFloat(p, "moveChance");
         resolved.Wander.PauseDuration = ReadFloat(p, "pauseDuration");
 
+        resolved.Pet.MaxDist = ReadFloat(p, "maxDist");
+        resolved.Pet.RunToWalkDist = ReadFloat(p, "runToWalkDist");
+        resolved.Pet.WalkToRunDist = ReadFloat(p, "walkToRunDist");
+        resolved.Pet.DespawnDist = ReadFloat(p, "despawnDist");
+
         return resolved;
     }
 
@@ -67,6 +72,13 @@ public static class BehaviorResolver
         if (string.IsNullOrEmpty(name))
         {
             return BehaviorStyle.Unknown;
+        }
+
+        // Pets first: PlayerPet / PassivePet / TestElfPet / Pet_Earthbreaker are cosmetic companions, whatever else the
+        // name holds.
+        if (Contains(name, "Pet"))
+        {
+            return BehaviorStyle.Pet;
         }
 
         if (Contains(name, "AdditiveMelee"))

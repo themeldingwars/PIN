@@ -19,4 +19,7 @@ public enum BehaviorStyle
     Wanderer,
     Idle,
     Interaction,
+
+    /// <summary>A cosmetic player pet: never fights, trails its owner (see <see cref="PetParams" />).</summary>
+    Pet,
 }

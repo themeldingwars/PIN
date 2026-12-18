@@ -184,7 +184,9 @@
   },
   {
     "id": 277467,
-    "comment": ""
+    "comment": "34845. The Merch Leash",
+    "monster_id": 567,
+    "set_owner": true
   },
   {
     "id": 279522,
@@ -414,39 +416,57 @@
   },
   {
     "id": 863427,
-    "comment": ""
+    "comment": "35776. T.E.X. Leash",
+    "monster_id": 892,
+    "set_owner": true
   },
   {
     "id": 863438,
-    "comment": ""
+    "comment": "36113. T.O.P. Leash",
+    "monster_id": 1010,
+    "set_owner": true
   },
   {
     "id": 863449,
-    "comment": ""
+    "comment": "37790. Glitch",
+    "monster_id": 1908,
+    "set_owner": true
   },
   {
     "id": 863484,
-    "comment": ""
+    "comment": "36275. Thresher Leash",
+    "monster_id": 618,
+    "set_owner": true
   },
   {
     "id": 863495,
-    "comment": ""
+    "comment": "37564. Little Claw",
+    "monster_id": 1480,
+    "set_owner": true
   },
   {
     "id": 863506,
-    "comment": ""
+    "comment": "37580. Baby Red Panda",
+    "monster_id": 1651,
+    "set_owner": true
   },
   {
     "id": 863517,
-    "comment": ""
+    "comment": "37584. Horned Fox",
+    "monster_id": 1654,
+    "set_owner": true
   },
   {
     "id": 863528,
-    "comment": ""
+    "comment": "38012. Tame Toxic Aranha",
+    "monster_id": 2052,
+    "set_owner": true
   },
   {
     "id": 863546,
-    "comment": ""
+    "comment": "34905. NanoArmored Mini Brontodon Leash",
+    "monster_id": 2046,
+    "set_owner": true
   },
   {
     "id": 863557,
@@ -610,7 +630,9 @@
   },
   {
     "id": 1109439,
-    "comment": ""
+    "comment": "38929. Mr. Green Pet Leash",
+    "monster_id": 2280,
+    "set_owner": true
   },
   {
     "id": 1110383,
@@ -630,11 +652,15 @@
   },
   {
     "id": 1110451,
-    "comment": ""
+    "comment": "38875. Spirit of Flight, Pet Hologram",
+    "monster_id": 2273,
+    "set_owner": true
   },
   {
     "id": 1110914,
-    "comment": ""
+    "comment": "38692. Battlelab Aero, Pet Hologram",
+    "monster_id": 2240,
+    "set_owner": true
   },
   {
     "id": 1110946,
@@ -642,99 +668,147 @@
   },
   {
     "id": 1110954,
-    "comment": ""
+    "comment": "38665. Chibi Captain Fuller, Pet Hologram",
+    "monster_id": 2236,
+    "set_owner": true
   },
   {
     "id": 1110962,
-    "comment": ""
+    "comment": "38664. Captain Fuller, Pet Hologram",
+    "monster_id": 2235,
+    "set_owner": true
   },
   {
     "id": 1110970,
-    "comment": ""
+    "comment": "38663. Chibi Aero, Pet Hologram",
+    "monster_id": 2234,
+    "set_owner": true
   },
   {
     "id": 1110978,
-    "comment": ""
+    "comment": "38662. Aero, Pet Hologram",
+    "monster_id": 2233,
+    "set_owner": true
   },
   {
     "id": 1110986,
-    "comment": ""
+    "comment": "38661. Chibi Oilspill, Pet Hologram",
+    "monster_id": 2232,
+    "set_owner": true
   },
   {
     "id": 1110994,
-    "comment": ""
+    "comment": "38660. Oilspill, Pet Hologram",
+    "monster_id": 2231,
+    "set_owner": true
   },
   {
     "id": 1111002,
-    "comment": ""
+    "comment": "38659. Chibi Mourningstar, Pet Hologram",
+    "monster_id": 2230,
+    "set_owner": true
   },
   {
     "id": 1111017,
-    "comment": ""
+    "comment": "38658. Mourningstar, Pet Hologram",
+    "monster_id": 2229,
+    "set_owner": true
   },
   {
     "id": 1111025,
-    "comment": ""
+    "comment": "38657. Chibi Typhon, Pet Hologram",
+    "monster_id": 2228,
+    "set_owner": true
   },
   {
     "id": 1111033,
-    "comment": ""
+    "comment": "38656. Tiny Typhon, Pet Hologram",
+    "monster_id": 2227,
+    "set_owner": true
   },
   {
     "id": 1111041,
-    "comment": ""
+    "comment": "38655. Vile Carcass, Pet Hologram",
+    "monster_id": 2226,
+    "set_owner": true
   },
   {
     "id": 1111049,
-    "comment": ""
+    "comment": "38654. Melded Trapjaw, Pet Hologram",
+    "monster_id": 2225,
+    "set_owner": true
   },
   {
     "id": 1111057,
-    "comment": ""
+    "comment": "38653. Chosen Chibi Archon, Pet Hologram",
+    "monster_id": 2224,
+    "set_owner": true
   },
   {
     "id": 1111065,
-    "comment": ""
+    "comment": "38652. Chosen Archon, Pet Hologram",
+    "monster_id": 2223,
+    "set_owner": true
   },
   {
     "id": 1111073,
-    "comment": ""
+    "comment": "38651. Chosen Chibi Executioner, Pet Hologram",
+    "monster_id": 2222,
+    "set_owner": true
   },
   {
     "id": 1111081,
-    "comment": ""
+    "comment": "38650. Chosen Executioner, Pet Hologram",
+    "monster_id": 2221,
+    "set_owner": true
   },
   {
     "id": 1111089,
-    "comment": ""
+    "comment": "38649. Chosen Chibi Engineer, Pet Hologram",
+    "monster_id": 2220,
+    "set_owner": true
   },
   {
     "id": 1111097,
-    "comment": ""
+    "comment": "38648. Chosen Engineer, Pet Hologram",
+    "monster_id": 2219,
+    "set_owner": true
   },
   {
     "id": 1111105,
-    "comment": ""
+    "comment": "38647. Chosen Chibi Assault, Pet Hologram",
+    "monster_id": 2218,
+    "set_owner": true
   },
   {
     "id": 1111113,
-    "comment": ""
+    "comment": "38646. Chosen Assault, Pet Hologram",
+    "monster_id": 2217,
+    "set_owner": true
   },
   {
     "id": 1111131,
-    "comment": ""
+    "comment": "38642. Chosen Chibi Earthbreaker, Pet Hologram",
+    "monster_id": 2213,
+    "set_owner": true
   },
   {
     "id": 1112649,
-    "comment": ""
+    "comment": "38307. Headless Horseman's Leash (effect 8861)",
+    "monster_id": 2133,
+    "set_owner": true
   },
   {
     "id": 1112656,
-    "comment": ""
+    "comment": "38306. The Royal Brontodon Court (effect 8858)",
+    "monster_id": 2135,
+    "set_owner": true
   },
   {
     "id": 1112669,
-    "comment": ""
+    "comment": "38305. Earthbreaker, Pet Hologram (effect 8856)",
+    "monster_id": 2132,
+    "set_owner": true
   },
   {
     "id": 1114351,
@@ -758,11 +832,15 @@
   },
   {
     "id": 1140623,
-    "comment": ""
+    "comment": "36795. Elf Leash (effect 5756)",
+    "monster_id": 645,
+    "set_owner": true
   },
   {
     "id": 1140757,
-    "comment": ""
+    "comment": "36750. Tiny Tempest Leash (effect 5708)",
+    "monster_id": 1024,
+    "set_owner": true
   },
   {
     "id": 1141646,
@@ -774,15 +852,21 @@
   },
   {
     "id": 1150042,
-    "comment": ""
+    "comment": "34884. Nanu Leash (effect 2753)",
+    "monster_id": 579,
+    "set_owner": true
   },
   {
     "id": 1150050,
-    "comment": ""
+    "comment": "34883. Oi Leash (effect 2752)",
+    "monster_id": 578,
+    "set_owner": true
   },
   {
     "id": 1150078,
-    "comment": ""
+    "comment": "34872. Boon Boon Leash (effect 2735)",
+    "monster_id": 569,
+    "set_owner": true
   },
   {
     "id": 1154350,
@@ -818,43 +902,63 @@
   },
   {
     "id": 1224440,
-    "comment": ""
+    "comment": "40088. Petty Officer Third Class Mike P. Patton",
+    "monster_id": 2761,
+    "set_owner": true
   },
   {
     "id": 1224442,
-    "comment": ""
+    "comment": "40088. Petty Officer Third Class Mike P. Patton",
+    "monster_id": 2761,
+    "set_owner": true
   },
   {
     "id": 1224444,
-    "comment": ""
+    "comment": "40088. Petty Officer Third Class Mike P. Patton",
+    "monster_id": 2761,
+    "set_owner": true
   },
   {
     "id": 1224446,
-    "comment": ""
+    "comment": "40088. Petty Officer Third Class Mike P. Patton",
+    "monster_id": 2761,
+    "set_owner": true
   },
   {
     "id": 1224457,
-    "comment": ""
+    "comment": "39763. Captain Leah Tallon",
+    "monster_id": 2760,
+    "set_owner": true
   },
   {
     "id": 1224459,
-    "comment": ""
+    "comment": "39763. Captain Leah Tallon",
+    "monster_id": 2760,
+    "set_owner": true
   },
   {
     "id": 1224461,
-    "comment": ""
+    "comment": "39763. Captain Leah Tallon",
+    "monster_id": 2760,
+    "set_owner": true
   },
   {
     "id": 1224463,
-    "comment": ""
+    "comment": "39763. Captain Leah Tallon",
+    "monster_id": 2760,
+    "set_owner": true
   },
   {
     "id": 1224532,
-    "comment": ""
+    "comment": "40309. Meat Shield",
+    "monster_id": 2842,
+    "set_owner": true
   },
   {
     "id": 1228964,
-    "comment": ""
+    "comment": "40283. Panther of Hope",
+    "monster_id": 2837,
+    "set_owner": true
   },
   {
     "id": 1229113,
@@ -910,7 +1014,9 @@
   },
   {
     "id": 1287201,
-    "comment": ""
+    "comment": "40624. Bunny Pet Spawn",
+    "monster_id": 2901,
+    "set_owner": true
   },
   {
     "id": 1287330,
@@ -926,11 +1032,15 @@
   },
   {
     "id": 1292020,
-    "comment": ""
+    "comment": "40613. Strike Force One, Arsenal (female)",
+    "monster_id": 2935,
+    "set_owner": true
   },
   {
     "id": 1292022,
-    "comment": ""
+    "comment": "40613. Strike Force One, Arsenal (male)",
+    "monster_id": 2936,
+    "set_owner": true
   },
   {
     "id": 1293380,
@@ -942,7 +1052,9 @@
   },
   {
     "id": 1308865,
-    "comment": ""
+    "comment": "40634. Spawn Double 11 Pet",
+    "monster_id": 2931,
+    "set_owner": true
   },
   {
     "id": 1312688,
@@ -957,11 +1069,13 @@
   {
     "id": 1319486,
     "comment": "40637. Spawn Pet Harpy",
+    "set_owner": true,
     "monster_id": 2942
   },
   {
     "id": 1319508,
     "comment": "40635. Spawn Ankylot Pet ; summon the Ankylot pet",
+    "set_owner": true,
     "monster_id": 2940
   },
   {
@@ -978,7 +1092,9 @@
   },
   {
     "id": 1336825,
-    "comment": ""
+    "comment": "40896. Spawn Panda Pet",
+    "monster_id": 3047,
+    "set_owner": true
   },
   {
     "id": 1338761,
@@ -1014,7 +1130,9 @@
   },
   {
     "id": 1358597,
-    "comment": ""
+    "comment": "40922. RL-18 Ace Fighter Support Drone",
+    "monster_id": 3087,
+    "set_owner": true
   },
   {
     "id": 1361082,
@@ -1022,11 +1140,15 @@
   },
   {
     "id": 1361240,
-    "comment": ""
+    "comment": "40927. Summon Melding Puppy Pet",
+    "monster_id": 3095,
+    "set_owner": true
   },
   {
     "id": 1365595,
-    "comment": ""
+    "comment": "41081. Ho'ou Leash",
+    "monster_id": 3104,
+    "set_owner": true
   },
   {
     "id": 1390442,
@@ -1074,7 +1196,9 @@
   },
   {
     "id": 1481227,
-    "comment": ""
+    "comment": "41551. Goldenfish, Pet Hologram",
+    "monster_id": 3195,
+    "set_owner": true
   },
   {
     "id": 1484073,
@@ -1086,11 +1210,15 @@
   },
   {
     "id": 1490794,
-    "comment": ""
+    "comment": "41584. Brinewyrm, Pet Hologram",
+    "monster_id": 3200,
+    "set_owner": true
   },
   {
     "id": 1490882,
-    "comment": ""
+    "comment": "41587. Nian Jr., Pet Hologram",
+    "monster_id": 3201,
+    "set_owner": true
   },
   {
     "id": 1511021,
@@ -1134,11 +1262,15 @@
   },
   {
     "id": 1537124,
-    "comment": ""
+    "comment": "41792. General Honcho, Pet Hologram",
+    "monster_id": 3220,
+    "set_owner": true
   },
   {
     "id": 1537156,
-    "comment": ""
+    "comment": "41793. Rookie Grinder, Pet Hologram",
+    "monster_id": 3221,
+    "set_owner": true
   },
   {
     "id": 1548676,
@@ -1174,11 +1306,15 @@
   },
   {
     "id": 1613865,
-    "comment": ""
+    "comment": "40609. Ed the Zombie",
+    "monster_id": 2932,
+    "set_owner": true
   },
   {
     "id": 1614217,
-    "comment": ""
+    "comment": "41965. 9 Tailed Fox Pet",
+    "monster_id": 3250,
+    "set_owner": true
   },
   {
     "id": 1614480,
@@ -1194,7 +1330,9 @@
   },
   {
     "id": 1621077,
-    "comment": ""
+    "comment": "41953. Spawn Zodiac Monkey Pet",
+    "monster_id": 3246,
+    "set_owner": true
   },
   {
     "id": 1629107,
