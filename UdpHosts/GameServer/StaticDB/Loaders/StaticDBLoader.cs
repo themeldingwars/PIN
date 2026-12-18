@@ -215,6 +215,13 @@ public class StaticDBLoader : ISDBLoader
         .ToDictionary(row => row.Id);
     }
 
+    public Dictionary<uint, List<VisualInfoGroupEntry>> LoadVisualInfoGroupEntries()
+    {
+        return LoadStaticDB<VisualInfoGroupEntry>("dbvisualrecords::VisualInfoGroupEntry")
+        .GroupBy(row => row.VisualinfoGroupId)
+        .ToDictionary(group => group.Key, group => group.ToList());
+    }
+
     public Dictionary<uint, Dictionary<string, System.Numerics.Vector3>> LoadHardpoints()
     {
         return LoadStaticDB<Hardpoints>("dbvisualrecords::Hardpoints")

@@ -35,6 +35,7 @@ public sealed class DeployableEntity : BaseAptitudeEntity, IAptitudeTarget
     public uint Type { get; set; }
     public uint AbilitySrcId { get; set; }
     public uint GibVisualsID { get; set; }
+    public byte VisualInfoGroupIndex { get; private set; }
     public float Scale { get; set; }
     public byte Level { get; private set; }
     public byte ScalingLevel { get; private set; }
@@ -157,6 +158,12 @@ public sealed class DeployableEntity : BaseAptitudeEntity, IAptitudeTarget
     {
         AimDirection = newDirection;
         Deployable_ObserverView.AimDirectionProp = AimDirection;
+    }
+
+    public void SetVisualInfoGroupIndex(byte newValue)
+    {
+        VisualInfoGroupIndex = newValue;
+        Deployable_ObserverView.VisualInfoGroupIndexProp = VisualInfoGroupIndex;
     }
 
     public void SetHostilityInfo(HostilityInfoData newValue)
@@ -282,6 +289,7 @@ public sealed class DeployableEntity : BaseAptitudeEntity, IAptitudeTarget
                 AttributeCategories2 = []
             },
             WarpaintColorsProp = BuildWarpaintColors(Owner),
+            VisualInfoGroupIndexProp = VisualInfoGroupIndex,
             PersonalFactionStanceProp = null,
             SinFlagsProp = 0,
             SinFactionsAcquiredByProp = null,

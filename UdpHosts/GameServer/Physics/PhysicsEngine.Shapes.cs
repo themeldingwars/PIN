@@ -258,7 +258,14 @@ public partial class PhysicsEngine
             return cacheEntry.ShapeIndex;
         }
 
-        var ok = PoseLoader.TryLoad(key.AssetId.ToString("D8"), out var poseDef);
+        var assetName = key.AssetId.ToString("D8");
+        var ok = PoseLoader.TryLoad(assetName, out var poseDef);
+        if ((!ok || poseDef == null) && key.AssetId != 0 && LoadRigidBody(assetName).Length > 0)
+        {
+            poseDef = RigidBodyPose(assetName);
+            ok = true;
+        }
+
         if (ok && poseDef != null)
         {
             var (entry, result) = CreateActivePose(poseDef, key.Offset, key.Scale, key.RagdollId);
@@ -341,6 +348,28 @@ public partial class PhysicsEngine
 
         AssetCompoundKey key = GetCharacterPoseAsset(character);
         return GetAssetShape(key);
+    }
+
+    private static PoseData RigidBodyPose(string assetName)
+    {
+        return new PoseData
+        {
+            Name = assetName,
+            Shapes = new Dictionary<string, ShapeDef>
+            {
+                ["Body"] = new HKXShapeDef
+                {
+                    Name = "Body",
+                    DamageMod = 1f,
+                    HitTagType = string.Empty,
+                    Flags = new ShapeFlags(),
+                    Material = 0,
+                    Origin = Vector3.Zero,
+                    Rotation = Quaternion.Identity,
+                    Filename = assetName,
+                },
+            },
+        };
     }
 
     private List<(TypedIndex Shape, MeshFace Face)> ConvexChildren(TypedIndex shape, string poseName, string shapeName, float scale)

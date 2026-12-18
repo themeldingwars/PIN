@@ -65,6 +65,7 @@ public class SDBInterface
     // dbvisualrecords
     private static Dictionary<uint, WarpaintPalette> _warpaintPalettes;
     private static Dictionary<uint, VisualRecord> _visualRecord;
+    private static Dictionary<uint, List<VisualInfoGroupEntry>> _visualInfoGroupEntries;
     private static Dictionary<uint, Dictionary<string, System.Numerics.Vector3>> _hardpoints;
     private static Dictionary<uint, uint> _visualRecordMeshes;
 
@@ -367,6 +368,7 @@ public class SDBInterface
         // dbvisualrecords
         _warpaintPalettes = loader.LoadWarpaintPalettes();
         _visualRecord = loader.LoadVisualRecord();
+        _visualInfoGroupEntries = loader.LoadVisualInfoGroupEntries();
         _hardpoints = loader.LoadHardpoints();
         _visualRecordMeshes = loader.LoadVisualRecordMeshes();
 
@@ -689,6 +691,7 @@ public class SDBInterface
     // dbvisualrecords
     public static WarpaintPalette GetWarpaintPalette(uint id) => _warpaintPalettes.GetValueOrDefault(id);
     public static VisualRecord GetVisualRecord(uint id) => _visualRecord.GetValueOrDefault(id);
+    public static List<VisualInfoGroupEntry> GetVisualInfoGroupEntries(uint groupId) => _visualInfoGroupEntries.GetValueOrDefault(groupId);
     public static uint GetVisualRecordMesh(uint visualRecordId) => _visualRecordMeshes.GetValueOrDefault(visualRecordId);
 
     public static System.Numerics.Vector3? GetHardpoint(uint meshAssetId, string name)

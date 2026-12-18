@@ -215,12 +215,14 @@ public class EntityManager
             deployableEntity.Scoping = new ScopingComponent() { Range = deployableInfo.ScopeRange };
         }
 
-        if (deployableInfo.CollisionId == 0)
+        deployableEntity.SetVisualInfoGroupIndex(deployableInfo.VisualgroupIdx);
+        var collisionId = DeployableCollisionId(deployableInfo, deployableEntity);
+        if (collisionId == 0)
         {
             _logger.Warning("Deployable {typeId} info has no collision id, what do?", typeId);
         }
 
-        deployableEntity.Collision = new CollisionComponent() { HitboxCollisionId = deployableInfo.CollisionId, Scale = deployableInfo.Scale };
+        deployableEntity.Collision = new CollisionComponent() { HitboxCollisionId = collisionId, Scale = deployableInfo.Scale };
 
         _shard.Physics.CreateKineticEntity(deployableEntity);
         _shard.Physics.UpdateEntity(deployableEntity);
@@ -2289,6 +2291,32 @@ public class EntityManager
         }
 
         return Math.Max(1, (int)MathF.Round(info.StandardHealth * scaling.Health));
+    }
+
+    private static uint DeployableCollisionId(StaticDB.Records.dbcharacter.Deployable info, DeployableEntity entity)
+    {
+        var collisionId = info.CollisionId;
+        var visualRecordId = info.Visualrec;
+        if (visualRecordId == 0 && info.Visualgroup != 0)
+        {
+            var entries = SDBInterface.GetVisualInfoGroupEntries(info.Visualgroup)?.Where(entry => entry.SubgroupIndex == entity.VisualInfoGroupIndex).ToList();
+            if (entries is { Count: > 0 })
+            {
+                var entry = entries[(int)(PRNG.PRNG.UInt((uint)(entity.EntityId >> 32) ^ (uint)entity.EntityId) % (uint)entries.Count)];
+                visualRecordId = entry.VisualrecId;
+                if (collisionId == 0)
+                {
+                    collisionId = entry.CollisionOverrideId;
+                }
+            }
+        }
+
+        if (collisionId == 0)
+        {
+            collisionId = SDBInterface.GetVisualRecord(visualRecordId)?.HitboxCollisionId ?? 0;
+        }
+
+        return collisionId;
     }
 
     private static bool IsCharacterView(GssCharacterView view) =>
