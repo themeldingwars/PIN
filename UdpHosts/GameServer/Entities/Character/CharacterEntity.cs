@@ -47,6 +47,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     public const byte DefaultLevel = 1;
     public const uint DefaultEliteLevel = 0;
     public const uint TeleportLeadMs = 400;
+    public const float ClientStatEpsilon = 0.001f;
     public const byte VendorTerminalType = 7;
     public const uint CrystiteSdbId = 10;
     public const uint ClientPoseArrivalMs = 5;
@@ -1751,6 +1752,11 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
 
     public void SetCharacterStats(CharacterStatsData value)
     {
+        value.ItemAttributes = OrderStatsForClient(value.ItemAttributes, true);
+        value.WeaponA = OrderStatsForClient(value.WeaponA, true);
+        value.WeaponB = OrderStatsForClient(value.WeaponB, true);
+        value.AttributeCategories1 = OrderStatsForClient(value.AttributeCategories1, false);
+        value.AttributeCategories2 = OrderStatsForClient(value.AttributeCategories2, false);
         CharacterStats = value;
         Character_EquipmentView.CharacterStatsProp = CharacterStats;
 
@@ -3335,6 +3341,11 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         var items = string.Join(",", loadout.SlottedItems.OrderBy(pair => pair.Key).Select(pair => $"{(byte)pair.Key}={pair.Value}"));
         var modules = string.Join(",", loadout.SlotModules.OrderBy(pair => pair.Key).Select(pair => $"{(byte)pair.Key}=[{string.Join(" ", pair.Value)}]"));
         return $"{loadout.ChassisID}|{loadout.BackpackID}|{items}|{modules}|{string.Join(" ", loadout.Perks)}";
+    }
+
+    private static StatsData[] OrderStatsForClient(StatsData[] stats, bool omitNearZero)
+    {
+        return [.. (stats ?? []).Where(stat => !omitNearZero || MathF.Abs(stat.Value) > ClientStatEpsilon).OrderBy(stat => stat.Id)];
     }
 
     private static void BuildWeaponSlotDetails(ActiveWeaponDetails[,] cache, int index, uint weaponId, StatsData[] weaponAttributes, Dictionary<ushort, float> characterAttributes, CharacterLoadout scaling)
