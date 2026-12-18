@@ -18,6 +18,10 @@ public sealed class TakeoffStage : CrashDownStage
     private const long SoundTakeoffSecond = -941938502;
     private const long SoundTakeoffThird = 10814;
 
+    // Aero tells Fuller that 35 is back from Blackwater. A 1.6 video has it right after the return to Copacabana,
+    // nothing in the SDB points to it.
+    private const uint DialogFuller = 43817;
+
     public TakeoffStage()
         : base("takeoff")
     {
@@ -60,7 +64,7 @@ public sealed class TakeoffStage : CrashDownStage
             mission.Finish();
             foreach (var player in mission.Participants.ToList())
             {
-                InstanceTransfer.TryReturnToOpenWorld(player);
+                InstanceTransfer.TryReturnToOpenWorld(player, DialogFuller);
             }
         });
     }

@@ -23,6 +23,9 @@ public class NetworkPlayer : NetworkClient, INetworkPlayer
 {
     private const uint SpawnAfterLoadFallbackMs = 90000;
 
+    // A guess, so the line doesn't start while the HUD is still coming up
+    private const ulong ArrivalDialogDelayMs = 3_000;
+
     private static readonly PersonalFactionStance DefaultPlayerFactionStance = new(new PersonalFactionStanceData
     {
         Friendly = new PersonalFactionStanceBitfield { NumFactions = 50, Bitfield = [0x09, 0x0e, 0x5d, 0xff, 0x5f, 0x08, 0x00, 0x00] },
@@ -62,6 +65,9 @@ public class NetworkPlayer : NetworkClient, INetworkPlayer
     public InstanceTransfer.Pending PendingTransfer { get; set; }
     public InstanceTransfer.ReturnPoint ReturnPoint { get; set; }
     public Vector3? ArrivalPosition { get; set; }
+
+    /// <summary>A dialog script to play once the player spawned in the zone they move to, 0 for none.</summary>
+    public uint ArrivalDialog { get; set; }
     public bool CanReceiveGSS => (Status.Equals(IPlayer.PlayerStatus.Playing) || Status.Equals(IPlayer.PlayerStatus.Loading)) && NetClientStatus.Equals(ClientStatus.Connected);
 
     public void Init(IShard shard)
@@ -336,6 +342,14 @@ public class NetworkPlayer : NetworkClient, INetworkPlayer
         _awaitingSpawnSince = null;
         Logger.Information("Spawning {Character} after {Waited} ms because {Reason}", CharacterEntity, waited, _streamingComplete ? reason : "the client never reported streaming complete");
         Respawn();
+
+        if (ArrivalDialog != 0)
+        {
+            var dialog = ArrivalDialog;
+            var shard = AssignedShard;
+            ArrivalDialog = 0;
+            shard.Post(() => Systems.Dialog.DialogLines.Play(shard, this, dialog), ArrivalDialogDelayMs);
+        }
     }
 
     private uint ClosestOutpostId(Zone zone)
