@@ -590,6 +590,67 @@ public class Channel
     }
 
     /// <summary>
+    ///     Whether messages for the view wait for the next flush
+    /// </summary>
+    /// <param name="entityId">Id of the entity the view represents</param>
+    /// <param name="typecode">Typecode of the view</param>
+    public bool HasQueued(ulong entityId, byte typecode)
+    {
+        return _unreliable?.HasQueued(ViewSync.WireId(entityId, typecode)) ?? false;
+    }
+
+    /// <summary>
+    ///     Forgets the queued messages of views and controllers, see <see cref="ViewSync.Clear" />
+    /// </summary>
+    /// <param name="instanceId">Id of the instance the client leaves</param>
+    public void DropViews(ulong instanceId)
+    {
+        _unreliable?.DropViews(instanceId);
+    }
+
+    /// <summary>
+    ///     Whether the view's scope out waits for the end of the network tick, see <see cref="SendGssScopeOut" />
+    /// </summary>
+    /// <param name="entityId">Id of the entity the view represents</param>
+    /// <param name="typecode">Typecode of the view</param>
+    public bool IsScopingOut(ulong entityId, byte typecode)
+    {
+        var wireId = ViewSync.WireId(entityId, typecode);
+        lock (_heldBackLock)
+        {
+            return _heldBack.Exists(heldBack => heldBack.WireId == wireId);
+        }
+    }
+
+    /// <summary>
+    ///     Sends the reliable frames held back until the unreliable ones of the tick were out, see
+    ///     <see cref="SendGssScopeOut" />
+    /// </summary>
+    public void FlushHeldBack()
+    {
+        lock (_heldBackLock)
+        {
+            if (_reliable == null || _heldBack.Count == 0)
+            {
+                return;
+            }
+
+            foreach (var (_, frames) in _heldBack)
+            {
+                _reliable.Enqueue(frames);
+            }
+
+            _heldBack.Clear();
+            _heldBackRefIds.Clear();
+        }
+
+        if (_reliable.Pump(DateTime.UtcNow, _client.Send) is { } failure)
+        {
+            _client.Close($"{failure} on {Type}, {_reliable.InFlightCount} frames unacked");
+        }
+    }
+
+    /// <summary>
     ///     Write the 9 byte GSS header: the entity id in little endian with its low byte replaced by the
     ///     typecode, followed by the message id
     /// </summary>
@@ -785,39 +846,6 @@ public class Channel
         return Send(prefix, messageData, wireId, holdBack);
     }
 
-    /// <summary>
-    ///     Whether messages for the view wait for the next flush
-    /// </summary>
-    /// <param name="entityId">Id of the entity the view represents</param>
-    /// <param name="typecode">Typecode of the view</param>
-    public bool HasQueued(ulong entityId, byte typecode)
-    {
-        return _unreliable?.HasQueued(ViewSync.WireId(entityId, typecode)) ?? false;
-    }
-
-    /// <summary>
-    ///     Forgets the queued messages of views and controllers, see <see cref="ViewSync.Clear" />
-    /// </summary>
-    /// <param name="instanceId">Id of the instance the client leaves</param>
-    public void DropViews(ulong instanceId)
-    {
-        _unreliable?.DropViews(instanceId);
-    }
-
-    /// <summary>
-    ///     Whether the view's scope out waits for the end of the network tick, see <see cref="SendGssScopeOut" />
-    /// </summary>
-    /// <param name="entityId">Id of the entity the view represents</param>
-    /// <param name="typecode">Typecode of the view</param>
-    public bool IsScopingOut(ulong entityId, byte typecode)
-    {
-        var wireId = ViewSync.WireId(entityId, typecode);
-        lock (_heldBackLock)
-        {
-            return _heldBack.Exists(heldBack => heldBack.WireId == wireId);
-        }
-    }
-
     /// <returns>The ref id the view had before its scope out, if one was held back</returns>
     private ushort? CancelHeldBack(ulong wireId)
     {
@@ -825,34 +853,6 @@ public class Channel
         {
             _heldBack.RemoveAll(heldBack => heldBack.WireId == wireId);
             return _heldBackRefIds.Remove(wireId, out var refId) ? refId : null;
-        }
-    }
-
-    /// <summary>
-    ///     Sends the reliable frames held back until the unreliable ones of the tick were out, see
-    ///     <see cref="SendGssScopeOut" />
-    /// </summary>
-    public void FlushHeldBack()
-    {
-        lock (_heldBackLock)
-        {
-            if (_reliable == null || _heldBack.Count == 0)
-            {
-                return;
-            }
-
-            foreach (var (_, frames) in _heldBack)
-            {
-                _reliable.Enqueue(frames);
-            }
-
-            _heldBack.Clear();
-            _heldBackRefIds.Clear();
-        }
-
-        if (_reliable.Pump(DateTime.UtcNow, _client.Send) is { } failure)
-        {
-            _client.Close($"{failure} on {Type}, {_reliable.InFlightCount} frames unacked");
         }
     }
 
