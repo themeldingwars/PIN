@@ -73,7 +73,25 @@ public sealed partial class CharacterEntity
             return 0;
         }
 
-        var body = Array.Find(_appendagePools, pool => pool != null && pool.Hardpoint.Length == 0);
+        // The body takes nothing while the shield holds, the hit that breaks it doesn't carry over either. The 1.6
+        // replay only shows the boss's health standing still until the pool is at 0, what happened to the excess isn't
+        // recorded.
+        index = Array.FindIndex(_appendagePools, pool => pool is { IsShield: true, Health: > 0 });
+        if (index >= 0)
+        {
+            var pool = _appendagePools[index];
+            var damage = (int)MathF.Round(amount * AppendageMultiplier(pool.DamageResponse, damageType));
+            pool.Health = Math.Max(0, pool.Health - damage);
+            SyncAppendagePool(index);
+            if (pool.Health == 0)
+            {
+                DepleteAppendagePool(pool);
+            }
+
+            return 0;
+        }
+
+        var body = Array.Find(_appendagePools, pool => pool is { MaxHealth: 0 } && pool.Hardpoint.Length == 0);
         return body == null ? amount : (int)MathF.Round(amount * AppendageMultiplier(body.DamageResponse, damageType));
     }
 
