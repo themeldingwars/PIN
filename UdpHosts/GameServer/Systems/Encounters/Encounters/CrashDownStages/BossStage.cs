@@ -18,6 +18,10 @@ public sealed class BossStage : CrashDownStage
     private const ulong ChosenAfterMs = 11_000;
     private const ulong BossAfterMs = 15_000;
 
+    // Applies the shield 12564. The 1.6 replay has the shield on the boss 0.1 s after it spawned, and this ability isn't
+    // in any of its slots, so the server must have started it.
+    private const uint ShieldAbility = 40298;
+
     private CharacterEntity _boss;
 
     public BossStage()
@@ -84,6 +88,7 @@ public sealed class BossStage : CrashDownStage
             return;
         }
 
+        mission.Shard.Abilities.HandleActivateAbility(mission.Shard, _boss, ShieldAbility);
         mission.Shard.AI.MoveTo(_boss, mission.ApproachPoint(at, CrashDown.MoveRadius(mission.Monsters.Boss), target));
         mission.Sound(SoundBoss);
         mission.Sound(SoundBossSecond, 300);
