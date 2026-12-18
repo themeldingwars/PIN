@@ -49,6 +49,7 @@ public sealed class MeetStage : CrashDownStage
         mission.Shields?.SetForceShield(CrashDown.DoorShieldSlot, CrashDown.DoorShield);
         mission.Oilspill = mission.SpawnCrew(mission.Monsters.Oilspill, Content.Oilspill);
         mission.Rivers = mission.SpawnCrew(mission.Monsters.Rivers, Content.Rivers);
+        CrashDownRewards.Objective(mission);
         mission.Say(LineFreed);
         mission.Sound(CrashDown.SoundStinger);
         mission.Sound(SoundFreed, 400);
