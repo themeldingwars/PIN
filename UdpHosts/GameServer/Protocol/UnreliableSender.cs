@@ -24,10 +24,10 @@ internal sealed class UnreliableSender(ChannelType channel, int maxMessageSize)
     private const int _payloadOffset = _sequenceOffset + 2;
 
     private readonly object _lock = new();
-    private List<Pending> _pending = [];
-    private List<Pending> _sending = [];
     private readonly List<byte[]> _routed = [];
     private readonly HashSet<ulong> _routedViews = [];
+    private List<Pending> _pending = [];
+    private List<Pending> _sending = [];
     private ushort _nextSequence = 1;
 
     /// <summary>
