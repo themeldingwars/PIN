@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.IO;
 using Aero.Protocol;
 using Serilog.Core;
 using Serilog.Events;
@@ -73,7 +74,7 @@ public class GameServerSettings
     public MatrixVersion MatrixProtocolVersion { get; set; } = MatrixVersion.V26;
 
     /// <summary>
-    ///    Address to use to connect to RIN.InternalAPI for GRPC. If the connection fails, GRPC will not be used.
+    ///    Address of RIN.InternalAPI's GRPC endpoint. Every login gets authorized through it, so the server doesn't start without one.
     /// </summary>
     public string GrpcChannelAddress { get; set; } = "http://localhost:5201";
 
@@ -187,6 +188,67 @@ public class GameServerSettings
     ///    Frame rate cap for the physics debug renderer window.
     /// </summary>
     public int PhysicsDebugRendererFrameRate { get; set; } = 60;
+
+    /// <summary>
+    ///     Lists the settings the server can't run with, empty when there are none.
+    /// </summary>
+    public List<string> Validate()
+    {
+        var problems = new List<string>();
+
+        if (!IsHttpAddress(GrpcChannelAddress))
+        {
+            problems.Add($"GrpcChannelAddress '{GrpcChannelAddress}' isn't an http or https address of RIN.InternalAPI, which authorizes every login");
+        }
+
+        if (!File.Exists(StaticDBPath))
+        {
+            problems.Add($"StaticDBPath '{StaticDBPath}' doesn't point to the client's clientdb.sd2");
+        }
+
+        if (!Directory.Exists(MapsPath))
+        {
+            problems.Add($"MapsPath '{MapsPath}' doesn't point to the client's maps folder");
+        }
+
+        if (!Directory.Exists(AssetDBPath))
+        {
+            problems.Add($"AssetDBPath '{AssetDBPath}' doesn't point to the client's assetdb folder");
+        }
+
+        var contentPath = Path.GetFullPath(ContentPath, AppContext.BaseDirectory);
+        if (!Directory.Exists(contentPath))
+        {
+            problems.Add($"ContentPath '{ContentPath}' doesn't exist, looked in {contentPath}");
+        }
+
+        if (Port == 0)
+        {
+            problems.Add("Port is 0, the client needs a fixed port to connect to");
+        }
+
+        if (!string.IsNullOrWhiteSpace(HealthUrl) && !IsHttpAddress(HealthUrl))
+        {
+            problems.Add($"HealthUrl '{HealthUrl}' isn't an http or https address");
+        }
+
+        if (LogOutputs.HasFlag(LogOutput.Seq) && !IsHttpAddress(Logging.SeqServerUrl))
+        {
+            problems.Add($"Logging:SeqServerUrl '{Logging.SeqServerUrl}' isn't an http or https address, but the Seq output is on");
+        }
+
+        if (ClientTimeoutSeconds <= 0)
+        {
+            problems.Add($"ClientTimeoutSeconds is {ClientTimeoutSeconds}, it has to be more than 0 or every client gets dropped right away");
+        }
+
+        return problems;
+    }
+
+    private static bool IsHttpAddress(string address)
+    {
+        return Uri.TryCreate(address, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+    }
 
     /// <summary>
     ///     Log settings that only apply to a single sink

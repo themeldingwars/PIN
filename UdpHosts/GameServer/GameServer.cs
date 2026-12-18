@@ -160,11 +160,7 @@ internal class GameServer : PacketServer, IShardManager
 
         _ = ForgetClosedClientsAsync(ct);
         _ = CloseEmptyInstancesAsync(ct);
-
-        if (_settings.GrpcChannelAddress != string.Empty)
-        {
-            _ = ListenGrpcAsync(ct);
-        }
+        _ = ListenGrpcAsync(ct);
 
         _isReady = true;
         Logger.Information("Server is ready to accept connections.");

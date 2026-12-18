@@ -84,6 +84,7 @@ If you're coming from 1.2, keep in mind:
   - Export runtime metrics over OTLP and measure the shard's ticks per system, players, entities and traffic
   - `IgnoreLastZone` to always log in to the configured zone instead of the last one
   - Override any setting from the command line
+  - Stop at startup and list every setting the server can't run with, e.g. a missing SDB path or RIN.InternalAPI address
   - A physics debug window that shows what the server simulates
   - The MinimalSDB tool, it writes an SDB with only the tables PIN reads
 - StyleCop and the .NET analyzers for development
