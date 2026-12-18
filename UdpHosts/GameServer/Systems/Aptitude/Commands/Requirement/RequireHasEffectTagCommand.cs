@@ -17,7 +17,9 @@ public class RequireHasEffectTagCommand : Command, ICommand
     {
         Logger.Debug("[{Command} {CommandId}] EffectTag: {TagId}", nameof(RequireHasEffectTagCommand), Params.Id, Params.TagId);
         bool cmdResult = false;
-        var effectTagEffectIds = SDBInterface.GetStatusEffectTag(Params.TagId);
+
+        // Tag 44 is on no effect, the client counts 0 for it
+        var effectTagEffectIds = SDBInterface.GetStatusEffectTag(Params.TagId) ?? [];
 
         // The client tests the ability's self, never its targets. A station's checker targets the player but asks whether
         // the station is ready.
