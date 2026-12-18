@@ -13,10 +13,11 @@ namespace GameServer.Systems.Loot;
 /// </summary>
 public static class LootRoller
 {
-    // roll_mode 2 (RollAll) and 3 (RollOneByLevel) treat probability as a percentage, the other pick-one
-    // modes treat it as a weight.
+    // roll_mode 2 and 3 roll every entry with its probability as a percentage, the other modes pick one entry and
+    // treat it as a weight. What sets 3 apart from 2 isn't known, but it rolls everything: the ARES mission screens
+    // of the 2016-11-15 capture list gear, Crystite and once a locker together, all from mode 3 table 5654.
     public const byte RollAllMode = 2;
-    public const byte RollOneByLevelMode = 3;
+    public const byte RollEachMode = 3;
     public const byte RollByQualityMode = 4;
 
     private const int _chancePrecision = 10_000; // percentages are compared in basis points
@@ -90,7 +91,7 @@ public static class LootRoller
 
         if (entries.Count > 0)
         {
-            if (table.RollMode == RollAllMode)
+            if (table.RollMode is RollAllMode or RollEachMode)
             {
                 foreach (var entry in entries)
                 {
@@ -98,17 +99,6 @@ public static class LootRoller
                     {
                         Take(entry, context, rng, results, depth, path);
                     }
-                }
-            }
-            else if (table.RollMode == RollOneByLevelMode)
-            {
-                var hits = entries.Where(entry => rng.Next(_chancePrecision) < ScalePercent(entry.Probability)).ToList();
-
-                var winner = PickWeighted(hits, rng);
-
-                if (winner != null)
-                {
-                    Take(winner.Value, context, rng, results, depth, path);
                 }
             }
             else if (table.RollMode == RollByQualityMode && context.Quality >= 0)
