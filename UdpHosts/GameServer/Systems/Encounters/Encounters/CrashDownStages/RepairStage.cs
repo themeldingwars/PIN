@@ -1,7 +1,9 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using AeroMessages.GSS.Character.Event;
 using GameServer.Entities.Carryable;
+using GameServer.Protocol;
 using Shared.Content.Zones.Encounters;
 
 namespace GameServer.Systems.Encounters.Encounters.CrashDownStages;
@@ -26,6 +28,10 @@ public sealed class RepairStage : CrashDownStage
     private const uint LineRepaired = 38378;        // Oilspill: let's get this ship running. Aero: what the hell is that?
     private const long SoundRepaired = -1100731831;
     private const long SoundRepairedSecond = -4248210615;
+
+    // dbtutorials::TutorialChain, Carryable Items. A 1.6 video shows its card before the first part is picked up.
+    // Nothing in the captures sends one, the message only matches the client's unpacking, the value is a guess.
+    private const uint TutorialCarryable = 160;
     // In the solo 1.6 replay the first Chosen of a group came 8.4 s after its parts, the ones between at 11.4 s, the
     // last at 21.7 s
     private const ulong FirstChosenMs = 8_400;
@@ -52,6 +58,11 @@ public sealed class RepairStage : CrashDownStage
         _delivered = 0;
         _carrying = false;
         mission.Notify(NotifyCheckpoint);
+        foreach (var player in mission.Participants)
+        {
+            player.NetChannels[ChannelType.ReliableGss].SendMessage(new TutorialStateUpdateEvt { TutorialChainId = TutorialCarryable, EncounterId = mission.EntityId, Unk3 = 0 }, player.CharacterEntity.EntityId);
+        }
+
         mission.DropZone ??= mission.SpawnEffect(PfxDropZone, new Vector3(-14.15f, -80.17297f, 88.09f), 1346, 34542, 51617, 26710);
         var darkslipAt = mission.DarkslipAt;
         mission.PhaseTwoTimer.Set(v => v.hudtimer_timerProp = CrashDown.CountDown(darkslipAt));
