@@ -347,6 +347,7 @@ public class CustomDBInterface
     public static NPCDroidModeChangeCommandDef GetNPCDroidModeChangeCommandDef(uint id) => _nPCDroidModeChangeCommandDef.GetValueOrDefault(id);
     public static NPCEquipMonsterCommandDef GetNPCEquipMonsterCommandDef(uint id) => _nPCEquipMonsterCommandDef.GetValueOrDefault(id);
     public static NPCSpawnCommandDef GetNPCSpawnCommandDef(uint id) => _nPCSpawnCommandDef.GetValueOrDefault(id);
+    public static IEnumerable<NPCSpawnCommandDef> GetAllNPCSpawnCommandDefs() => _nPCSpawnCommandDef.Values;
     public static RequireTryingToMoveCommandDef GetRequireTryingToMoveCommandDef(uint id) => _requireTryingToMoveCommandDef.GetValueOrDefault(id);
     public static ResetTraumaCommandDef GetResetTraumaCommandDef(uint id) => _resetTraumaCommandDef.GetValueOrDefault(id);
     public static RestockAmmoCommandDef GetRestockAmmoCommandDef(uint id) => _restockAmmoCommandDef.GetValueOrDefault(id);

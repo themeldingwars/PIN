@@ -8877,7 +8877,8 @@
 	},
 	{
 		"id": 1110455,
-		"comment": "Triggered by Effect 9926  "
+		"comment": "Triggered by Effect 9926  ",
+		"effect_id": 9942
 	},
 	{
 		"id": 1110502,
@@ -8921,7 +8922,8 @@
 	},
 	{
 		"id": 1110918,
-		"comment": "Triggered by Effect 9653  "
+		"comment": "Triggered by Effect 9653  ",
+		"effect_id": 8857
 	},
 	{
 		"id": 1110950,
@@ -8929,87 +8931,108 @@
 	},
 	{
 		"id": 1110958,
-		"comment": "Triggered by Effect 9583  "
+		"comment": "Triggered by Effect 9583  ",
+		"effect_id": 8857
 	},
 	{
 		"id": 1110966,
-		"comment": "Triggered by Effect 9582  "
+		"comment": "Triggered by Effect 9582  ",
+		"effect_id": 8857
 	},
 	{
 		"id": 1110974,
-		"comment": "Triggered by Effect 9581  "
+		"comment": "Triggered by Effect 9581  ",
+		"effect_id": 8857
 	},
 	{
 		"id": 1110982,
-		"comment": "Triggered by Effect 9580  "
+		"comment": "Triggered by Effect 9580  ",
+		"effect_id": 8857
 	},
 	{
 		"id": 1110990,
-		"comment": "Triggered by Effect 9579  "
+		"comment": "Triggered by Effect 9579  ",
+		"effect_id": 8857
 	},
 	{
 		"id": 1110998,
-		"comment": "Triggered by Effect 9578  "
+		"comment": "Triggered by Effect 9578  ",
+		"effect_id": 8857
 	},
 	{
 		"id": 1111006,
-		"comment": "Triggered by Effect 9577  "
+		"comment": "Triggered by Effect 9577  ",
+		"effect_id": 8857
 	},
 	{
 		"id": 1111021,
-		"comment": "Triggered by Effect 9576  "
+		"comment": "Triggered by Effect 9576  ",
+		"effect_id": 8857
 	},
 	{
 		"id": 1111029,
-		"comment": "Triggered by Effect 9575  "
+		"comment": "Triggered by Effect 9575  ",
+		"effect_id": 8857
 	},
 	{
 		"id": 1111037,
-		"comment": "Triggered by Effect 9574  "
+		"comment": "Triggered by Effect 9574  ",
+		"effect_id": 8857
 	},
 	{
 		"id": 1111045,
-		"comment": "Triggered by Effect 9573  "
+		"comment": "Triggered by Effect 9573  ",
+		"effect_id": 8857
 	},
 	{
 		"id": 1111053,
-		"comment": "Triggered by Effect 9572  "
+		"comment": "Triggered by Effect 9572  ",
+		"effect_id": 8857
 	},
 	{
 		"id": 1111061,
-		"comment": "Triggered by Effect 9571  "
+		"comment": "Triggered by Effect 9571  ",
+		"effect_id": 8857
 	},
 	{
 		"id": 1111069,
-		"comment": "Triggered by Effect 9570  "
+		"comment": "Triggered by Effect 9570  ",
+		"effect_id": 8857
 	},
 	{
 		"id": 1111077,
-		"comment": "Triggered by Effect 9569  "
+		"comment": "Triggered by Effect 9569  ",
+		"effect_id": 8857
 	},
 	{
 		"id": 1111085,
-		"comment": "Triggered by Effect 9568  "
+		"comment": "Triggered by Effect 9568  ",
+		"effect_id": 8857
 	},
 	{
 		"id": 1111093,
-		"comment": "Triggered by Effect 9567  "
+		"comment": "Triggered by Effect 9567  ",
+		"effect_id": 8857
 	},
 	{
 		"id": 1111101,
-		"comment": "Triggered by Effect 9566  "
+		"comment": "Triggered by Effect 9566  ",
+		"effect_id": 8857
 	},
 	{
 		"id": 1111109,
-		"comment": "Triggered by Effect 9565  "
+		"comment": "Triggered by Effect 9565  ",
+		"effect_id": 8857
 	},
 	{
 		"id": 1111117,
-		"comment": "Triggered by Effect 9564  "
+		"comment": "Triggered by Effect 9564  ",
+		"effect_id": 8857
 	},
 	{
 		"id": 1111135,
-		"comment": "Triggered by Effect 9562  "
+		"comment": "Triggered by Effect 9562  ",
+		"effect_id": 8857
 	},
 	{
 		"id": 1111837,
@@ -9061,7 +9084,8 @@
 	},
 	{
 		"id": 1112673,
-		"comment": "Triggered by Effect 8856  "
+		"comment": "Triggered by Effect 8856  ",
+		"effect_id": 8857
 	},
 	{
 		"id": 1112708,
@@ -10155,15 +10179,18 @@
 	},
 	{
 		"id": 1150046,
-		"comment": "Triggered by Effect 2753  "
+		"comment": "Triggered by Effect 2753  ",
+		"effect_id": 2736
 	},
 	{
 		"id": 1150054,
-		"comment": "Triggered by Effect 2752  "
+		"comment": "Triggered by Effect 2752  ",
+		"effect_id": 2736
 	},
 	{
 		"id": 1150082,
-		"comment": "Triggered by Effect 2735  "
+		"comment": "Triggered by Effect 2735  ",
+		"effect_id": 2736
 	},
 	{
 		"id": 1150093,
@@ -12435,7 +12462,8 @@
 	},
 	{
 		"id": 1365599,
-		"comment": "Triggered by Effect 13814  "
+		"comment": "Triggered by Effect 13814  ",
+		"effect_id": 2736
 	},
 	{
 		"id": 1365609,

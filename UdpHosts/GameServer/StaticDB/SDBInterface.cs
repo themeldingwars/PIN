@@ -107,6 +107,9 @@ public class SDBInterface
     private static Dictionary<uint, Blueprints> _blueprints;
     private static Dictionary<uint, List<Blueprint_Items>> _blueprintItems;
     private static Dictionary<uint, List<BattleframeVisuals>> _battleframeVisuals;
+    private static Dictionary<uint, EmoteRecord> _emotes;
+    private static Dictionary<uint, VoiceSet> _voiceSets;
+    private static Dictionary<uint, List<uint>> _anetAnmdDeps;
     private static Dictionary<uint, List<MonsterSlot>> _monsterSlot;
     private static Dictionary<uint, List<BattleframeSlot>> _battleframeSlot;
     private static Dictionary<uint, List<BackpackSlot>> _backpackSlot;
@@ -408,6 +411,9 @@ public class SDBInterface
         _blueprints = loader.LoadBlueprints();
         _blueprintItems = loader.LoadBlueprintItems();
         _battleframeVisuals = loader.LoadBattleframeVisuals();
+        _emotes = loader.LoadEmotes();
+        _voiceSets = loader.LoadVoiceSets();
+        _anetAnmdDeps = loader.LoadAnetAnmdDeps();
         _monsterSlot = loader.LoadMonsterSlot();
         _battleframeSlot = loader.LoadBattleframeSlot();
         _backpackSlot = loader.LoadBackpackSlot();
@@ -731,6 +737,10 @@ public class SDBInterface
     public static Blueprints GetBlueprint(uint id) => _blueprints.GetValueOrDefault(id);
     public static List<Blueprint_Items> GetBlueprintItems(uint blueprintId) => _blueprintItems.GetValueOrDefault(blueprintId);
     public static List<BattleframeVisuals> GetBattleframeVisuals(uint id) => _battleframeVisuals.GetValueOrDefault(id);
+    public static EmoteRecord GetEmote(uint id) => _emotes.GetValueOrDefault(id);
+    public static IEnumerable<EmoteRecord> GetAllEmotes() => _emotes.Values;
+    public static VoiceSet GetVoiceSet(uint id) => _voiceSets.GetValueOrDefault(id);
+    public static List<uint> GetAnetsForAnmd(uint anmdAssetId) => _anetAnmdDeps.GetValueOrDefault(anmdAssetId);
     public static List<MonsterSlot> GetMonsterSlots(uint monsterId) => _monsterSlot.GetValueOrDefault(monsterId);
     public static List<BattleframeSlot> GetBattleframeSlots(uint battleframeId) => _battleframeSlot.GetValueOrDefault(battleframeId);
     public static List<BackpackSlot> GetBackpackSlots(uint backpackId) => _backpackSlot.GetValueOrDefault(backpackId);

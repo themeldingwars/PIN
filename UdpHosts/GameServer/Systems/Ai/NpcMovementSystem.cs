@@ -107,6 +107,59 @@ public sealed class NpcMovementSystem
     private const float _combatApproachHysteresis = 1.5f;
     private const float _nestReleaseDistance = 3f;
 
+    // Pets: a moving pet re-plans once the point it follows has drifted this far from the goal it is heading to, so
+    // it keeps up with a moving owner instead of arriving at a stale point and stopping.
+    private const float _petRegoalDistance = 1.5f;
+
+    // Pets: how far follow and warp points are projected onto the navmesh, and how far below an airborne owner the
+    // ground is looked for.
+    private const float _petSnapRadius = 4f;
+    private const float _petGroundProbe = 150f;
+
+    // Pets: the owner has to stay out of reach this long before the pet warps (a quick jet or jump doesn't count),
+    // a height gap this big with a grounded owner counts as out of reach (a cliff the pet can't path up), and after a
+    // warp, or a failed one, the pet waits this long before the next.
+    private const float _petWarpDelay = 1.5f;
+    private const float _petWarpHeight = 15f;
+    private const float _petWarpCooldown = 4f;
+    private const float _petWarpRetry = 1f;
+    private const float _petOwnerSettledSpeed = 2f;
+
+    // Pets: an owner this much higher than the pet is up a ledge or rock, and the pet heads up after it even within its
+    // rest radius. A pet trying to reach its owner that gets no closer (by _petStuckProgress) for _petStuckDelay
+    // (the path can't climb there, or leads nowhere) warps up to the owner, like the 1962 pets jumping to theirs.
+    private const float _petLedgeHeight = 2.5f;
+    private const float _petStuckProgress = 0.5f;
+    private const float _petStuckDelay = 3f;
+
+    // Pets of a seated owner (vehicle, turret): the pet keeps this much farther off than usual, so it neither stands
+    // nor strolls inside the vehicle's body. A vehicle's velocity only updates with its driver's input, so one with no
+    // input for this long counts as standing.
+    private const float _petSeatClearance = 2.5f;
+    private const uint _petVehicleInputStaleMs = 500;
+
+    // Pets: a pet within its rest radius keeps strolling about, pausing _petWanderMin.._petWanderMax seconds between
+    // strolls, each to a random spot within this fraction of the rest radius around the owner, at least
+    // _petWanderMinFromOwner from the owner and _petWanderMinStep from where it stands.
+    private const float _petWanderMin = 0.3f;
+
+    // Pets: an owner faster than this is walking somewhere; a pet farther than its slot + _petAlongSlack walks along.
+    private const float _petOwnerWalkingSpeed = 1f;
+    private const float _petAlongSlack = 1.5f;
+    private const float _petWanderMax = 1.5f;
+    private const float _petWanderRadiusFraction = 0.85f;
+    private const float _petWanderMinFromOwner = 2f;
+    private const float _petWanderMinStep = 3f;
+    private const float _petWanderHalfArc = MathF.PI * 0.45f;
+    private const float _petWanderSnap = 1f;
+    private const float _petWanderRetry = 1.5f;
+
+    // Pets: a resting pet turns to face its owner once its facing is off by more than this.
+    private const float _petFaceToleranceDegrees = 45f;
+
+    // Pets: one answering an emote turns to face the emoter squarely.
+    private const float _petFaceEmoteToleranceDegrees = 8f;
+
     private static readonly float _bipedMinNormalZ = MathF.Cos(75f * MathF.PI / 180f);
 
     private readonly IShard _shard;
@@ -123,6 +176,67 @@ public sealed class NpcMovementSystem
     {
         _shard = shard;
         _logger = Log.Logger.ForContext<NpcMovementSystem>();
+    }
+
+    /// <summary>
+    ///     Where a freshly summoned pet appears: <paramref name="distance" /> from the owner, diagonally behind the owner's
+    ///     facing on the pet's side, projected onto the navmesh when there is one.
+    /// </summary>
+    /// <param name="owner">The pet's owner.</param>
+    /// <param name="distance">How far from the owner the slot is.</param>
+    /// <param name="side">1 for the owner's right, -1 for the left.</param>
+    /// <param name="nav">The navmesh to project onto, or null.</param>
+    /// <returns>The slot position.</returns>
+    public static Vector3 PetSlot(CharacterEntity owner, float distance, int side, NavMeshService? nav)
+    {
+        var aim = owner.AimDirection;
+        var forward = new Vector3(aim.X, aim.Y, 0f);
+        forward = forward.LengthSquared() > 0.0001f ? Vector3.Normalize(forward) : Vector3.UnitY;
+
+        // Z-up: the owner's right is the facing turned clockwise.
+        var right = new Vector3(forward.Y, -forward.X, 0f);
+        var offset = Vector3.Normalize((-forward) + (right * side)) * distance;
+        var slot = owner.Position + offset;
+
+        if (nav != null && nav.FindNearestPoly(slot, _petSnapRadius, out _, out var onMesh) && MathF.Abs(onMesh.Z - owner.Position.Z) < _petSnapRadius)
+        {
+            return onMesh;
+        }
+
+        return slot;
+    }
+
+    /// <summary>
+    ///     Where a pet following its owner stops: <paramref name="distance" /> from the owner on the line toward the pet,
+    ///     so the pet comes up behind a walking owner on its own side instead of running around it. A pet standing on the
+    ///     owner falls back to <paramref name="side" />. Projected onto the navmesh near the owner when there is one.
+    /// </summary>
+    /// <param name="pet">The pet's position.</param>
+    /// <param name="owner">The owner's ground position.</param>
+    /// <param name="distance">How far from the owner the pet stops.</param>
+    /// <param name="side">1 for the owner's right (+X), -1 for the left, when the pet has no direction of its own.</param>
+    /// <param name="nav">The navmesh to project onto, or null.</param>
+    /// <returns>The point to head for.</returns>
+    public static Vector3 PetFollowPoint(Vector3 pet, Vector3 owner, float distance, int side, NavMeshService? nav)
+    {
+        var away = new Vector3(pet.X - owner.X, pet.Y - owner.Y, 0f);
+        away = away.LengthSquared() > 0.01f ? Vector3.Normalize(away) : new Vector3(side, 0f, 0f);
+        var point = owner + (away * distance);
+
+        if (nav != null)
+        {
+            if (nav.FindNearestPoly(point, _petSnapRadius, out _, out var onMesh) && MathF.Abs(onMesh.Z - owner.Z) < _petSnapRadius)
+            {
+                return onMesh;
+            }
+
+            if (nav.FindNearestPoly(owner, _petSnapRadius, out _, out var nearOwner))
+            {
+                return nearOwner;
+            }
+        }
+
+        return point;
     }
 
     public void Tick(double deltaTimeMs, ulong currentTime, CancellationToken ct)
@@ -185,6 +299,11 @@ public sealed class NpcMovementSystem
             {
                 comp.Walk = false;
                 TickCombat(npc, comp, dt);
+            }
+            else if (comp.HasPetFollow)
+            {
+                // The gait (comp.Walk / comp.Sprint) is set by the pet's own walk/run/sprint hysteresis.
+                TickPetFollow(npc, comp, dt);
             }
             else if (comp.HasTarget)
             {
@@ -338,6 +457,30 @@ public sealed class NpcMovementSystem
         }
     }
 
+    /// <summary>
+    ///     Puts an NPC into pet follow mode behind <paramref name="ownerId" />.
+    /// </summary>
+    /// <param name="npc">The pet.</param>
+    /// <param name="ownerId">The owner's entity id.</param>
+    /// <param name="settings">How the pet trails its owner.</param>
+    /// <param name="passive">True to keep the pet out of combat.</param>
+    public void PetFollow(CharacterEntity npc, ulong ownerId, PetFollowSettings settings, bool passive = true)
+    {
+        if (npc.NpcMovement is { } comp)
+        {
+            var speeds = _shard.AI.Pets.Animations.SpeedsOf(npc.StaticInfo.CharacterTypeId) ?? PetSpeeds.Fallback;
+            comp.SetPetFollow(ownerId, settings, speeds, _rand.Next(2) == 0 ? -1 : 1, passive);
+        }
+    }
+
+    // Owners in these states are off the ground (or in a vehicle): the pet follows the ground below and never warps.
+    private static bool IsPetOwnerAirborne(CharacterEntity owner)
+    {
+        return owner.MovementStateContainer.Movestate is Movestate.Falling or Movestate.Jetpack or Movestate.JetpackSprint
+            or Movestate.Glider or Movestate.GliderThrusters or Movestate.GliderStalling or Movestate.KnockdownFalling
+            or Movestate.Occupant;
+    }
+
     private static bool IsSlow(CharacterEntity npc)
     {
         return npc.Velocity.LengthSquared() < 0.04f;
@@ -407,7 +550,7 @@ public sealed class NpcMovementSystem
         {
             movestate = Movestate.Standing;
         }
-        else if (comp.Walk || effectiveSpeed < comp.Speeds.Run)
+        else if (comp.Walk || effectiveSpeed < comp.RunStateSpeed)
         {
             // Walk gait forces the Walking animation even at Normal speed; below run speed also reads Walking.
             movestate = Movestate.Walking;
@@ -576,6 +719,294 @@ public sealed class NpcMovementSystem
             // Target gone or dead: stop in place, keep the id for automatic re-acquisition on respawn.
             StopNpc(npc, comp);
         }
+    }
+
+    /// <summary>
+    ///     Pet follow pre-pass. A pet within <c>ResumeDistance</c> of its owner keeps strolling from one random spot
+    ///     within that radius to the next, pausing briefly to face the owner in between.
+    ///     Once the owner gets farther the pet heads for a spot <c>SlotDistance</c> from the owner
+    ///     on the side it is already on (so it trails behind a walking owner without circling), walking, running or
+    ///     sprinting with the distance, at the speeds its model is animated for. Where the owner is airborne (jumping,
+    ///     jetting, gliding) the pet follows the ground below. A pet the owner has left more than <c>WarpDistance</c>
+    ///     behind for a while is put back behind the owner, but only once the owner stands on navigable ground again,
+    ///     so it never lands in mid-air.
+    /// </summary>
+    /// <param name="npc">The pet.</param>
+    /// <param name="comp">The pet's movement component.</param>
+    /// <param name="dt">The timestep, in seconds.</param>
+    private void TickPetFollow(CharacterEntity npc, NpcMovementComponent comp, float dt)
+    {
+        comp.DecrementPetTimers(dt);
+        if (!_shard.Entities.TryGetValue(comp.PetOwnerId, out var entity) || entity is not CharacterEntity owner)
+        {
+            // Owner gone: hold still, PetService despawns the pet.
+            if (comp.IsMoving)
+            {
+                StopNpc(npc, comp);
+            }
+
+            return;
+        }
+
+        var settings = comp.PetSettings;
+        var nav = NavigationOf(npc, comp).Mesh;
+
+        // A rising or falling owner counts as airborne whatever its movestate says (an NPC owner, or a state the
+        // client hasn't sent yet), so a warp never catches it mid-jump.
+        var anchor = PetAnchorOf(owner);
+        var ownerAirborne = anchor.Airborne;
+        var ground = ownerAirborne || anchor.Seated ? GroundBelow(anchor) : anchor.Position;
+        var distance = HorizontalDistance(npc.Position, ground);
+        var height = MathF.Abs(npc.Position.Z - ground.Z);
+        var slotDistance = settings.SlotDistance + (anchor.Seated ? _petSeatClearance : 0f);
+        comp.PetOwnerSpeed = new Vector2(anchor.Velocity.X, anchor.Velocity.Y).Length();
+
+        var far = distance > settings.WarpDistance || (height > _petWarpHeight && distance > settings.ResumeDistance);
+        var above = !ownerAirborne && ground.Z - npc.Position.Z > _petLedgeHeight;
+        var needsOwner = distance > settings.ResumeDistance || above;
+        var stuck = comp.UpdatePetProgress(needsOwner && !ownerAirborne, distance + height, dt, _petStuckProgress) >= _petStuckDelay;
+        if ((comp.UpdatePetFarTime(far, dt) >= _petWarpDelay || stuck) && !ownerAirborne && comp.PetWarpCooldown <= 0f
+            && TryWarpPet(npc, comp, anchor, slotDistance, nav))
+        {
+            return;
+        }
+
+        comp.PetGait = settings.NextGait(comp.PetGait, distance);
+        comp.Walk = comp.PetGait == PetGait.Walk;
+        comp.Sprint = comp.PetGait == PetGait.Sprint;
+
+        if (comp.IsMoving)
+        {
+            // A stroll runs to its own spot unless the owner walks off meanwhile, or it gets stuck (its time is up).
+            if (comp.PetWandering && !needsOwner)
+            {
+                if (comp.PetWanderTimer <= 0f)
+                {
+                    StopNpc(npc, comp);
+                    comp.PetWandering = false;
+                    comp.ResetPetWanderTimer(NextPetWander());
+                }
+
+                return;
+            }
+
+            comp.PetWandering = false;
+            comp.ResetPetWanderTimer(NextPetWander());
+            var goal = PetFollowPoint(npc.Position, ground, slotDistance, comp.PetSide, nav);
+            comp.UpdateDestination(goal);
+            if (comp.HasRequestedGoal && HorizontalDistance(comp.RequestedGoal, goal) > _petRegoalDistance)
+            {
+                comp.ResetRepathTimer(0f);
+            }
+
+            return;
+        }
+
+        if (comp.PetWandering)
+        {
+            comp.PetWandering = false;
+            comp.ResetPetWanderTimer(NextPetWander());
+        }
+
+        if (needsOwner)
+        {
+            comp.SetDestination(PetFollowPoint(npc.Position, ground, slotDistance, comp.PetSide, nav));
+            comp.ResetPetWanderTimer(NextPetWander());
+            return;
+        }
+
+        // Resting: keep an eye on whoever it answers an emote of, else on the owner.
+        if (comp.PetLookTimer > 0f && _shard.Entities.TryGetValue(comp.PetLookAtId, out var lookAt))
+        {
+            comp.ResetPetWanderTimer(MathF.Max(comp.PetWanderTimer, comp.PetLookTimer + _petWanderMin));
+            FacePet(npc, lookAt.Position, _petFaceEmoteToleranceDegrees);
+            return;
+        }
+
+        FacePet(npc, anchor.Position, _petFaceToleranceDegrees);
+
+        // Near its owner the pet keeps strolling about within its rest radius, unless the owner is in the air (where
+        // there's no ground to stroll around). A walking owner it walks along with instead, staying at its slot.
+        if (ownerAirborne)
+        {
+            comp.ResetPetWanderTimer(MathF.Max(comp.PetWanderTimer, _petWanderMin));
+            return;
+        }
+
+        if (comp.PetOwnerSpeed > _petOwnerWalkingSpeed)
+        {
+            comp.ResetPetWanderTimer(MathF.Max(comp.PetWanderTimer, _petWanderMin));
+            if (distance > slotDistance + _petAlongSlack)
+            {
+                comp.SetDestination(PetFollowPoint(npc.Position, ground, slotDistance, comp.PetSide, nav));
+            }
+
+            return;
+        }
+
+        if (comp.PetWanderTimer > 0f)
+        {
+            return;
+        }
+
+        // No spot this time (a cramped ledge): look again shortly.
+        comp.ResetPetWanderTimer(_petWanderRetry);
+        if (TryPetWanderSpot(npc, ground, settings, anchor.Seated ? _petSeatClearance : 0f, nav, out var spot))
+        {
+            // The timer now bounds the stroll: twice the walk plus a little, in case the pet gets stuck.
+            comp.PetWandering = true;
+            comp.ResetPetWanderTimer((2f * HorizontalDistance(npc.Position, spot) / MathF.Max(0.5f, comp.PetSpeeds.Walk)) + 2f);
+            comp.SetDestination(spot);
+        }
+    }
+
+    private float NextPetWander() => _petWanderMin + ((_petWanderMax - _petWanderMin) * _rand.NextSingle());
+
+    // A random spot on the navmesh within the rest radius around the owner, clear of the owner, far enough from the pet
+    // to be worth the walk, and on the pet's side of the owner (within 81 degrees of it) so the stroll doesn't run
+    // through the owner.
+    private bool TryPetWanderSpot(CharacterEntity npc, Vector3 owner, PetFollowSettings settings, float clearance, NavMeshService? nav, out Vector3 spot)
+    {
+        spot = default;
+        if (nav == null)
+        {
+            return false;
+        }
+
+        // Sampled here rather than with Detour's random point, which picks among the polygons touching the circle
+        // and on large polygons mostly lands outside it.
+        var minFromOwner = _petWanderMinFromOwner + clearance;
+        var radius = MathF.Max(settings.ResumeDistance * _petWanderRadiusFraction, minFromOwner + 1f);
+        var side = new Vector2(npc.Position.X - owner.X, npc.Position.Y - owner.Y);
+        var baseAngle = side.LengthSquared() > 0.01f ? MathF.Atan2(side.Y, side.X) : _rand.NextSingle() * MathF.Tau;
+        for (var attempt = 0; attempt < 10; attempt++)
+        {
+            var angle = baseAngle + (((_rand.NextSingle() * 2f) - 1f) * _petWanderHalfArc);
+            var reach = minFromOwner + (_rand.NextSingle() * (radius - minFromOwner));
+            var candidate = owner + new Vector3(MathF.Cos(angle) * reach, MathF.Sin(angle) * reach, 0f);
+            if (nav.FindNearestPoly(candidate, _petWanderSnap, out _, out spot)
+                && HorizontalDistance(spot, candidate) < _petWanderSnap
+                && HorizontalDistance(spot, owner) is var fromOwner && fromOwner >= minFromOwner && fromOwner <= radius
+                && HorizontalDistance(spot, npc.Position) >= _petWanderMinStep
+                && MathF.Abs(spot.Z - owner.Z) < _petSnapRadius)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // The ground under an airborne or seated owner, or the owner's own position when nothing is below within range.
+    // The probe skips the vehicle (or turret) a seated owner sits in.
+    private Vector3 GroundBelow(PetAnchor anchor)
+    {
+        var hit = _shard.Physics.SegmentRayCast(anchor.Position, anchor.Position - new Vector3(0f, 0f, _petGroundProbe), anchor.BodyId, ignoreNpcs: true);
+        return hit.Hit ? hit.HitPosition : anchor.Position;
+    }
+
+    /// <summary>
+    ///     Where a pet's owner is for following: the owner itself, or, while it sits in a vehicle or turret, the thing
+    ///     it sits in (a passenger's own position isn't kept up). A seated owner counts as grounded unless its vehicle
+    ///     rises or falls, so the pet strolls around a parked vehicle and can warp back to one that drove off.
+    /// </summary>
+    /// <param name="owner">The pet's owner.</param>
+    /// <returns>Where the owner is.</returns>
+    private PetAnchor PetAnchorOf(CharacterEntity owner)
+    {
+        if (owner.AttachedToEntity is VehicleEntity vehicle)
+        {
+            var fresh = ShardTime.Since(_shard.CurrentTime, vehicle.LastInputTime) < _petVehicleInputStaleMs;
+            var velocity = fresh ? vehicle.Velocity : Vector3.Zero;
+            return new PetAnchor(vehicle.Position, velocity, vehicle.AimDirection, vehicle.EntityId, true, MathF.Abs(velocity.Z) > _petOwnerSettledSpeed);
+        }
+
+        if (owner.AttachedToEntity is { } seat)
+        {
+            return new PetAnchor(seat.Position, Vector3.Zero, owner.AimDirection, seat.EntityId, true, false);
+        }
+
+        var airborne = IsPetOwnerAirborne(owner) || MathF.Abs(owner.Velocity.Z) > _petOwnerSettledSpeed;
+        return new PetAnchor(owner.Position, owner.Velocity, owner.AimDirection, owner.EntityId, false, airborne);
+    }
+
+    /// <summary>
+    ///     Puts a pet back <c>SlotDistance</c> behind its grounded owner (opposite the way the owner is moving, or
+    ///     facing when standing), on the navmesh, and stops it there. Returns false, leaving the pet be, when there is no
+    ///     navigable spot there, e.g. the owner stands on a rooftop or a vehicle.
+    /// </summary>
+    /// <param name="npc">The pet.</param>
+    /// <param name="comp">The pet's movement component.</param>
+    /// <param name="owner">Where the pet's owner is (its vehicle when seated).</param>
+    /// <param name="slotDistance">How far behind the owner to put the pet.</param>
+    /// <param name="nav">The pet's navmesh.</param>
+    /// <returns>Whether the pet was put back.</returns>
+    private bool TryWarpPet(CharacterEntity npc, NpcMovementComponent comp, PetAnchor owner, float slotDistance, NavMeshService? nav)
+    {
+        var moving = new Vector3(owner.Velocity.X, owner.Velocity.Y, 0f);
+        var aim = new Vector3(owner.Facing.X, owner.Facing.Y, 0f);
+        var ahead = moving.LengthSquared() > 1f ? moving : aim.LengthSquared() > 0.0001f ? aim : Vector3.UnitY;
+        var behind = owner.Position - (Vector3.Normalize(ahead) * slotDistance);
+
+        Vector3 spot;
+        if (nav == null)
+        {
+            spot = behind;
+        }
+        else if (!(nav.FindNearestPoly(behind, _petSnapRadius, out _, out spot) && MathF.Abs(spot.Z - owner.Position.Z) < _petSnapRadius)
+                 && !(nav.FindNearestPoly(owner.Position, _petSnapRadius, out _, out spot) && MathF.Abs(spot.Z - owner.Position.Z) < _petSnapRadius))
+        {
+            comp.ResetPetWarpCooldown(_petWarpRetry);
+            return false;
+        }
+
+        _logger.Debug("[Pet] npc={EntityId} warps {Distance:F1} m back to its owner {OwnerId}", npc.EntityId, HorizontalDistance(npc.Position, owner.Position), owner.BodyId);
+
+        StopNpc(npc, comp);
+        _shard.Physics.TeleportNpc(npc, spot);
+        var facing = CreateBipedOrientation(npc, owner.Position - spot);
+        npc.Orientation = facing;
+        _shard.Physics.SetNpcOrientation(npc, facing);
+        comp.PetGait = PetGait.Walk;
+        comp.PetWandering = false;
+        comp.UpdatePetFarTime(false, 0f);
+        comp.ResetPetProgress();
+        comp.ResetPetWarpCooldown(_petWarpCooldown);
+
+        if (comp.CrowdAgent != null)
+        {
+            comp.Navigation!.Crowd.Teleport(comp.CrowdAgent, spot);
+        }
+
+        return true;
+    }
+
+    /// <summary>Turns a holding pet toward its owner (or whoever it answers an emote of) once its facing is noticeably off.</summary>
+    /// <param name="npc">The pet.</param>
+    /// <param name="target">The position to face.</param>
+    /// <param name="toleranceDegrees">How far off the facing may be before the pet turns.</param>
+    private void FacePet(CharacterEntity npc, Vector3 target, float toleranceDegrees)
+    {
+        var toOwner = new Vector3(target.X - npc.Position.X, target.Y - npc.Position.Y, 0f);
+        if (toOwner.LengthSquared() < 0.04f || !IsSlow(npc))
+        {
+            return;
+        }
+
+        // CreateBipedOrientation's yaw turns +Y with X mirrored (as EntityManager.SpawnCharacter reads a facing back).
+        var rotated = Vector3.Transform(Vector3.UnitY, npc.Orientation);
+        var current = new Vector3(-rotated.X, rotated.Y, 0f);
+        var wanted = Vector3.Normalize(toOwner);
+        if (current.LengthSquared() > 0.0001f
+            && Vector3.Dot(Vector3.Normalize(current), wanted) > MathF.Cos(toleranceDegrees * MathF.PI / 180f))
+        {
+            return;
+        }
+
+        var facing = CreateBipedOrientation(npc, toOwner);
+        npc.Orientation = facing;
+        npc.AimDirection = wanted;
+        _shard.Physics.SetNpcOrientation(npc, facing);
     }
 
     /// <summary>
@@ -1385,4 +1816,13 @@ public sealed class NpcMovementSystem
         public DtCrowdAgent? Agent;
         public Vector3 Desired;
     }
+
+    /// <summary>Where a pet's owner is, for following (see <see cref="PetAnchorOf" />).</summary>
+    /// <param name="Position">The owner's position, or its vehicle's.</param>
+    /// <param name="Velocity">How fast that moves.</param>
+    /// <param name="Facing">Which way the owner (or vehicle) looks.</param>
+    /// <param name="BodyId">The entity the ground probe skips: the owner, or what it sits in.</param>
+    /// <param name="Seated">The owner sits in a vehicle or turret.</param>
+    /// <param name="Airborne">The owner (or its vehicle) is off the ground.</param>
+    private readonly record struct PetAnchor(Vector3 Position, Vector3 Velocity, Vector3 Facing, ulong BodyId, bool Seated, bool Airborne);
 }

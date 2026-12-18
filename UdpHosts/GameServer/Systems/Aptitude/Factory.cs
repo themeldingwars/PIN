@@ -268,8 +268,8 @@ public class Factory
             //     return new RequireProjectileSlopeCommand(SDBInterface.GetRequireProjectileSlopeCommandDef(commandId));
             // case CommandType.CreateSpawnPoint:
             //     return new CreateSpawnPointCommand(CustomDBInterface.GetCreateSpawnPointCommandDef(commandId));
-            // case CommandType.TargetCharacterNPCs:
-            //     return new TargetCharacterNPCsCommand(CustomDBInterface.GetTargetCharacterNPCsCommandDef(commandId));
+            case CommandType.TargetCharacterNPCs:
+                return new TargetCharacterNPCsCommand(CustomDBInterface.GetTargetCharacterNPCsCommandDef(commandId));
             // case CommandType.NPCBehaviorChange:
             //     return new NPCBehaviorChangeCommand(CustomDBInterface.GetNPCBehaviorChangeCommandDef(commandId));
             // case CommandType.RequireAimMode:
@@ -381,8 +381,8 @@ public class Factory
             //     return new AbilitySlottedCommand(CustomDBInterface.GetAbilitySlottedCommandDef(commandId));
             case CommandType.LoadRegisterFromResource:
                 return new LoadRegisterFromResourceCommand(SDBInterface.GetLoadRegisterFromResourceCommandDef(commandId));
-            // case CommandType.SetLookAtTarget:
-            //     return new SetLookAtTargetCommand(CustomDBInterface.GetSetLookAtTargetCommandDef(commandId));
+            case CommandType.SetLookAtTarget:
+                return new SetLookAtTargetCommand(CustomDBInterface.GetSetLookAtTargetCommandDef(commandId));
             case CommandType.EncounterSpawn:
                 return new EncounterSpawnCommand(CustomDBInterface.GetEncounterSpawnCommandDef(commandId));
             // case CommandType.MatchMakingQueue:
