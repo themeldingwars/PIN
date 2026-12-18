@@ -1476,56 +1476,6 @@ public class EntityManager
         _queuedScopeIn.Enqueue(new ScopeInRequest { Player = player, Entity = entity });
     }
 
-    // The client takes a checksum without a ref id as a mismatch and keeps asking, live sent both unreliable.
-    // Views the server doesn't track get a keyframe instead, so the checksum pass picks them up again.
-    private static void SendViewChecksum(INetworkClient client, ulong entityId, byte typecode, uint checksum, ushort clientRefId)
-    {
-        var channel = client.NetChannels[ChannelType.UnreliableGss];
-        if (client.Views.TryGetRefId(entityId, typecode, out var refId) && clientRefId != refId)
-        {
-            channel.SendGssRefIdAssign(entityId, typecode, refId);
-        }
-
-        channel.SendChecksum(entityId, typecode, checksum);
-    }
-
-    private void SendViewChecksums()
-    {
-        var now = Environment.TickCount64;
-        _viewChecksums.Clear();
-        foreach (var client in _shard.Clients.Values)
-        {
-            if (!client.CanReceiveGSS)
-            {
-                continue;
-            }
-
-            foreach (var view in client.Views.Silent(now))
-            {
-                // The client still has the view, e.g. after a keyframe request for an entity out of its scope
-                if (!_scopedPlayersByEntity.TryGetValue(view.EntityId, out var players) || !players.Contains(client))
-                {
-                    client.NetChannels[ChannelType.ReliableGss].SendScopeOut(view.EntityId, view.Typecode);
-                    continue;
-                }
-
-                // The update goes out with the next flush, a checksum of it now would arrive first
-                if (view.View.GetPackedChangesSize() > 0)
-                {
-                    continue;
-                }
-
-                if (!_viewChecksums.TryGetValue(view.View, out var checksum))
-                {
-                    checksum = view.View.SerializeToChecksum();
-                    _viewChecksums[view.View] = checksum;
-                }
-
-                client.NetChannels[ChannelType.UnreliableGss].SendChecksum(view.EntityId, view.Typecode, checksum);
-            }
-        }
-    }
-
     public void ScopeIn(INetworkPlayer player, IEntity entity)
     {
         // Avoid sending messages if player is not in the appropriate state
@@ -2312,6 +2262,19 @@ public class EntityManager
         }
     }
 
+    // The client takes a checksum without a ref id as a mismatch and keeps asking, live sent both unreliable.
+    // Views the server doesn't track get a keyframe instead, so the checksum pass picks them up again.
+    private static void SendViewChecksum(INetworkClient client, ulong entityId, byte typecode, uint checksum, ushort clientRefId)
+    {
+        var channel = client.NetChannels[ChannelType.UnreliableGss];
+        if (client.Views.TryGetRefId(entityId, typecode, out var refId) && clientRefId != refId)
+        {
+            channel.SendGssRefIdAssign(entityId, typecode, refId);
+        }
+
+        channel.SendChecksum(entityId, typecode, checksum);
+    }
+
     private static int ScaledDeployableHealth(StaticDB.Records.dbcharacter.Deployable info, CharacterEntity owner)
     {
         if (owner == null || info.ScalingTableId == 0 || info.StandardHealth <= 0f || SDBInterface.GetMonsterScaling(owner.EffectiveLevel) is not { } scaling)
@@ -2328,6 +2291,43 @@ public class EntityManager
             or GssCharacterView.CombatView
             or GssCharacterView.MovementView
             or GssCharacterView.TinyObjectView;
+
+    private void SendViewChecksums()
+    {
+        var now = Environment.TickCount64;
+        _viewChecksums.Clear();
+        foreach (var client in _shard.Clients.Values)
+        {
+            if (!client.CanReceiveGSS)
+            {
+                continue;
+            }
+
+            foreach (var view in client.Views.Silent(now))
+            {
+                // The client still has the view, e.g. after a keyframe request for an entity out of its scope
+                if (!_scopedPlayersByEntity.TryGetValue(view.EntityId, out var players) || !players.Contains(client))
+                {
+                    client.NetChannels[ChannelType.ReliableGss].SendScopeOut(view.EntityId, view.Typecode);
+                    continue;
+                }
+
+                // The update goes out with the next flush, a checksum of it now would arrive first
+                if (view.View.GetPackedChangesSize() > 0)
+                {
+                    continue;
+                }
+
+                if (!_viewChecksums.TryGetValue(view.View, out var checksum))
+                {
+                    checksum = view.View.SerializeToChecksum();
+                    _viewChecksums[view.View] = checksum;
+                }
+
+                client.NetChannels[ChannelType.UnreliableGss].SendChecksum(view.EntityId, view.Typecode, checksum);
+            }
+        }
+    }
 
     private void SpawnContentDeployable(ZoneDeployable deployable)
     {
