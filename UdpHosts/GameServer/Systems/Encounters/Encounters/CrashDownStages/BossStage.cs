@@ -89,6 +89,7 @@ public sealed class BossStage : CrashDownStage
         }
 
         mission.Shard.Abilities.HandleActivateAbility(mission.Shard, _boss, ShieldAbility);
+        CrashDownRewards.Objective(mission);
         mission.Shard.AI.MoveTo(_boss, mission.ApproachPoint(at, CrashDown.MoveRadius(mission.Monsters.Boss), target));
         mission.Sound(SoundBoss);
         mission.Sound(SoundBossSecond, 300);

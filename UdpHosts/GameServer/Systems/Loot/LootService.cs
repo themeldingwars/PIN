@@ -149,7 +149,7 @@ public class LootService
     /// the items, and powerups are left out since there's nothing to pick up.
     /// </summary>
     /// <returns>The lines for <see cref="DisplayRewards"/>, one per item that made it into the inventory.</returns>
-    public List<RewardInfoData> GrantRewards(IPlayer player, uint lootTableId, int level)
+    public List<RewardInfoData> GrantRewards(IPlayer player, uint lootTableId, int level, uint skipSdbId = 0)
     {
         var context = new LootRollContext { Level = level, RequiredLevelWindow = _rules.RequiredLevelWindow, RequiredLevelBelow = _rules.RequiredLevelBelow };
         var rewards = new List<RewardInfoData>();
@@ -164,6 +164,11 @@ public class LootService
                 continue;
             }
 
+            if (result.SdbId == skipSdbId)
+            {
+                continue;
+            }
+
             if (AddToInventory(player, rootItem, result.Quantity, () => LootRoller.RollModule(result.SdbId, level, _rng), out var item))
             {
                 rewards.Add(item);
@@ -171,6 +176,21 @@ public class LootService
         }
 
         return rewards;
+    }
+
+    /// <summary>
+    /// Puts a fixed amount of one item into the inventory for a reward screen, a resource gets the player's boost.
+    /// </summary>
+    /// <returns>The line for <see cref="DisplayRewards"/>, or null when nothing made it into the inventory.</returns>
+    public RewardInfoData? GrantReward(IPlayer player, uint sdbId, uint quantity, int level)
+    {
+        var rootItem = SDBInterface.GetRootItem(sdbId);
+        if (rootItem == null || quantity == 0)
+        {
+            return null;
+        }
+
+        return AddToInventory(player, rootItem, quantity, () => LootRoller.RollModule(sdbId, level, _rng), out var item) ? item : null;
     }
 
     public bool CollectLoot(INetworkClient client, IPlayer player, EntityId lootObjectView, uint lootIndex, uint requestedSdbId)
