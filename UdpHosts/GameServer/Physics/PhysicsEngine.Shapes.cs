@@ -182,9 +182,27 @@ public partial class PhysicsEngine
                             continue;
                         }
 
-                        shapeId = Simulation.Shapes.Add(new Triangle(triangle.Vertex0 * scale, triangle.Vertex1 * scale, triangle.Vertex2 * scale));
                         pose.Position = shapeDef.Origin * scale;
-                        break;
+                        var v0 = triangle.Vertex0 * scale;
+                        var v1 = triangle.Vertex1 * scale;
+                        var v2 = triangle.Vertex2 * scale;
+                        foreach (var (faceShape, face) in new[] { (new Triangle(v0, v2, v1), MeshFace.Front), (new Triangle(v0, v1, v2), MeshFace.Back) })
+                        {
+                            var faceId = Simulation.Shapes.Add(faceShape);
+                            builder.AddForKinematic(faceId, pose, 1);
+                            result.Add(childIndex++, new ActivePoseShapeData()
+                            {
+                                DamageMod = shapeDef.DamageMod,
+                                HitTagType = shapeDef.HitTagType,
+                                Material = shapeDef.Material,
+                                Name = shapeDef.Name,
+                                ShapeFlags = shapeDef.Flags,
+                                ShapeId = faceId,
+                                Face = face,
+                            });
+                        }
+
+                        continue;
                     case BoxShapeDef box:
                         shapeId = Simulation.Shapes.Add(new Box(box.Extents.X * scale, box.Extents.Y * scale, box.Extents.Z * scale));
                         pose.Position = shapeDef.Origin * scale;
