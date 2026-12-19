@@ -55,6 +55,18 @@ public sealed class WanderParams
 }
 
 /// <summary>
+///     Pet follow parameters, the TestElfPet family's names (<c>maxDist</c>, <c>runToWalkDist</c>, <c>walkToRunDist</c>,
+///     <c>despawnDist</c>). Pets that declare none use the defaults in <see cref="PetFollowSettings" />.
+/// </summary>
+public sealed class PetParams
+{
+    public float? MaxDist { get; set; }
+    public float? RunToWalkDist { get; set; }
+    public float? WalkToRunDist { get; set; }
+    public float? DespawnDist { get; set; }
+}
+
+/// <summary>
 ///     A behavior resolved into its shared parameter blocks by <see cref="BehaviorResolver" />. Unknown parameter
 ///     names are ignored here (they remain on the source <see cref="ParsedBehavior" />).
 /// </summary>
@@ -73,6 +85,7 @@ public sealed class ResolvedBehavior
     public Spacing Spacing { get; } = new();
     public Perception Perception { get; } = new();
     public WanderParams Wander { get; } = new();
+    public PetParams Pet { get; } = new();
     public IReadOnlyList<AbilityMove> Abilities { get; }
     public bool HoldsNest { get; set; }
     public bool ScopesIn { get; set; }

@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Numerics;
+using DotRecast.Core.Numerics;
 using DotRecast.Detour;
 using DotRecast.Detour.Crowd;
 using GameServer.Entities.Character;
@@ -193,6 +194,38 @@ public sealed class CrowdNavigationService
     public void ResetGoal(DtCrowdAgent agent)
     {
         _crowd?.ResetMoveTarget(agent);
+    }
+
+    /// <summary>
+    ///     Moves an agent to a new place outright, for an NPC that was teleported. <see cref="SyncPose" /> is not
+    ///     enough for that: the crowd advances <c>npos</c> along the agent's path corridor every update, and a
+    ///     corridor still rooted in the old polygon keeps dragging the agent (and the steering it hands out) back
+    ///     towards where the NPC was. Here the corridor is re-rooted at the new polygon, the goal dropped, and the
+    ///     agent's velocities and neighbourhood cleared.
+    /// </summary>
+    /// <param name="agent">The agent to move.</param>
+    /// <param name="position">The NPC's new world position.</param>
+    /// <returns>False when the position is not on the mesh (the agent is left as it was).</returns>
+    public bool Teleport(DtCrowdAgent agent, Vector3 position)
+    {
+        if (_crowd == null || !_navMesh.FindNearestPoly(position, _settings.CrowdMaxMeshGap, out var polyRef, out var onMesh))
+        {
+            return false;
+        }
+
+        _crowd.ResetMoveTarget(agent);
+        var pos = NavMeshService.ToRc(onMesh);
+        agent.corridor.Reset(polyRef, pos);
+        agent.boundary.Reset();
+        agent.npos = pos;
+        agent.vel = RcVec3f.Zero;
+        agent.dvel = RcVec3f.Zero;
+        agent.nvel = RcVec3f.Zero;
+        agent.nneis = 0;
+        agent.partial = false;
+        agent.topologyOptTime = 0f;
+        agent.state = DtCrowdAgentState.DT_CROWDAGENT_STATE_WALKING;
+        return true;
     }
 
     /// <summary>

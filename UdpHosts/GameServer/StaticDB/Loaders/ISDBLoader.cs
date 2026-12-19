@@ -98,6 +98,9 @@ public interface ISDBLoader
     Dictionary<uint, Blueprints> LoadBlueprints();
     Dictionary<uint, List<Blueprint_Items>> LoadBlueprintItems();
     Dictionary<uint, List<BattleframeVisuals>> LoadBattleframeVisuals();
+    Dictionary<uint, EmoteRecord> LoadEmotes();
+    Dictionary<uint, VoiceSet> LoadVoiceSets();
+    Dictionary<uint, List<uint>> LoadAnetAnmdDeps();
     Dictionary<uint, List<MonsterSlot>> LoadMonsterSlot();
     Dictionary<uint, List<BattleframeSlot>> LoadBattleframeSlot();
     Dictionary<uint, List<BackpackSlot>> LoadBackpackSlot();

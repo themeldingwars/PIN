@@ -49,6 +49,7 @@ public partial class PhysicsEngine
     ///     This ensures we don't store duplicates of the same shapes, well, except for the actual primitives used... :thinking:
     /// </summary>
     private readonly Dictionary<AssetCompoundKey, CompoundCacheEntry> _compoundCache = [];
+    private readonly Dictionary<BodySize, TypedIndex> _bodySizeShapes = [];
 
     private readonly Dictionary<TypedIndex, Dictionary<int, ActivePoseShapeData>> _poseCompoundData = [];
 
@@ -243,6 +244,38 @@ public partial class PhysicsEngine
         };
 
         return (entry, result);
+    }
+
+    /// <summary>
+    ///     An upright capsule of <paramref name="size" /> standing on the origin, for a dynamic character whose pose type
+    ///     names no collision (or whose pose file is missing), like most pets. The generic fallback sphere is centred
+    ///     on the origin instead, which holds the character's feet 0.9 m above the ground: it floats for clients and
+    ///     its ground probe never reaches the floor, so it moves with air control only.
+    /// </summary>
+    /// <param name="size">The character's body size.</param>
+    /// <returns>The shape.</returns>
+    public TypedIndex GetBodySizeShape(BodySize size)
+    {
+        if (_bodySizeShapes.TryGetValue(size, out var cached))
+        {
+            return cached;
+        }
+
+        var radius = System.MathF.Max(0.1f, size.Radius);
+        var length = System.MathF.Max(0f, size.Height - (2f * radius));
+        var capsule = Simulation.Shapes.Add(new Capsule(radius, length));
+        QuaternionEx.GetQuaternionBetweenNormalizedVectors(Vector3.UnitY, Vector3.UnitZ, out Quaternion rotateYToZ);
+
+        var builder = new CompoundBuilder(BufferPool, Simulation.Shapes, 1);
+        builder.AddForKinematic(capsule, new RigidPose(Vector3.Zero, rotateYToZ), 1);
+        builder.BuildKinematicCompound(out var children, out _);
+        builder.Dispose();
+
+        // Bottom of the capsule at the origin, i.e. at the character's feet.
+        children[0].LocalPosition = new Vector3(0f, 0f, radius + (length / 2f));
+        var shape = Simulation.Shapes.Add(new Compound(children));
+        _bodySizeShapes[size] = shape;
+        return shape;
     }
 
     public TypedIndex GetAssetShape(uint assetId, Vector3 offset, float scale = 1f)
