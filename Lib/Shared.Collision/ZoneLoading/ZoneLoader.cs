@@ -32,7 +32,7 @@ public class ZoneLoader
     /// </summary>
     public ZoneSpatialIndex SpatialIndex { get; } = new ZoneSpatialIndex();
 
-    public long? LoadZone(uint zoneId, bool forceReload = false)
+    public long? LoadZone(uint zoneId, bool forceReload = false, bool splitNewEden = true)
     {
         var stopwatch = Stopwatch.StartNew();
 
@@ -53,7 +53,7 @@ public class ZoneLoader
             return null;
         }
 
-        var chunkRefs = ChunkOriginCalculator.ExtractChunks(zone, zoneId);
+        var chunkRefs = ChunkOriginCalculator.ExtractChunks(zone, zoneId, splitNewEden);
 
         _logger.Information($"Zone {{ZoneId}} ({{ZoneName}}): References {{Count}} {(chunkRefs.Length == 1 ? "chunk" : "chunks")}", zoneId, zone.Name, chunkRefs.Length);
 

@@ -8,6 +8,7 @@ public struct PhysicsEngineSettings
     public string CachePath = string.Empty;
     public bool LoadMapsCollision;
     public bool ForceReload = false;
+    public bool SplitNewEden = true;
     public bool EnableDebugPipe = false;
     public bool IsDebugPipeClient = false;
 

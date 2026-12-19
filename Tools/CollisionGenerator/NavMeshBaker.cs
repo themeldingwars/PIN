@@ -25,7 +25,7 @@ public static class NavMeshBaker
 {
     private static readonly ILogger _logger = Log.ForContext(typeof(NavMeshBaker));
 
-    public static void Bake(uint zoneId, string mapsPath, string cachePath, bool force, int jobs, IReadOnlySet<string> excluded, bool movementBlockers, IReadOnlyList<NavMeshBuildParams> agents, bool objYUp = false, bool exportInputObj = false)
+    public static void Bake(uint zoneId, string mapsPath, string cachePath, bool force, int jobs, IReadOnlySet<string> excluded, bool movementBlockers, bool splitNewEden, IReadOnlyList<NavMeshBuildParams> agents, bool objYUp = false, bool exportInputObj = false)
     {
         var zoneFilePath = Path.Combine(mapsPath, $"{zoneId}.zone");
         if (!File.Exists(zoneFilePath))
@@ -42,7 +42,7 @@ public static class NavMeshBaker
             return;
         }
 
-        var chunkRefs = ChunkOriginCalculator.ExtractChunks(zone, zoneId);
+        var chunkRefs = ChunkOriginCalculator.ExtractChunks(zone, zoneId, splitNewEden);
         _logger.Information("Zone {ZoneId}: {Count} chunks", zoneId, chunkRefs.Length);
 
         var navmeshDir = Path.Combine(cachePath, "navmesh");

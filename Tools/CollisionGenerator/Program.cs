@@ -62,6 +62,9 @@ public class Options
     [Option("climbers", Required = false, HelpText = "Also bake the climber navmesh, for the server's NavMeshClimbers setting")]
     public bool Climbers { get; set; }
 
+    [Option("no-split-new-eden", Required = false, HelpText = "Set this if you want the server collision and navmesh for Coral Forest and Sertao to cover both zones simultaneously")]
+    public bool NoSplitNewEden { get; set; }
+
     [Option('j', "jobs", Required = false, Default = 0, HelpText = "Number of parallel jobs (default: CPU count - 2)")]
     public int Jobs { get; set; }
 
@@ -236,7 +239,7 @@ internal static class Program
         if (opts.ZoneId.HasValue && !opts.SelfTest)
         {
             Logger.Information("=== ZONE PHASE: Loading zone {ZoneId} ===", opts.ZoneId.Value);
-            ProcessSingleZone(opts.ZoneId.Value, opts.MapsPath!, opts.CachePath, reuseChunks, jobs);
+            ProcessSingleZone(opts.ZoneId.Value, opts.MapsPath!, opts.CachePath, reuseChunks, jobs, !opts.NoSplitNewEden);
         }
 
         zoneTime = stopwatch.Elapsed;
@@ -281,7 +284,7 @@ internal static class Program
             if (opts.NavMesh)
             {
                 Logger.Information("=== NAVMESH PHASE: Baking zone {ZoneId} ===", opts.ZoneId.Value);
-                NavMeshBaker.Bake(opts.ZoneId.Value, opts.MapsPath!, opts.CachePath, opts.Force, jobs, PathingExclusions.Load(opts.SdbPath), opts.MovementBlockers, NavMeshBuildParams.Enabled(opts.Flyers, opts.Climbers), opts.ObjYUp, opts.InputObj);
+                NavMeshBaker.Bake(opts.ZoneId.Value, opts.MapsPath!, opts.CachePath, opts.Force, jobs, PathingExclusions.Load(opts.SdbPath), opts.MovementBlockers, !opts.NoSplitNewEden, NavMeshBuildParams.Enabled(opts.Flyers, opts.Climbers), opts.ObjYUp, opts.InputObj);
             }
 
             if (opts.SelfTest)
@@ -461,7 +464,7 @@ Examples:
         }
     }
 
-    private static void ProcessSingleZone(uint zoneId, string mapsPath, string cachePath, bool reuse, int jobs)
+    private static void ProcessSingleZone(uint zoneId, string mapsPath, string cachePath, bool reuse, int jobs, bool splitNewEden)
     {
         Logger.Information("Loading zone: {ZoneId}", zoneId);
 
@@ -484,7 +487,7 @@ Examples:
                 return;
             }
 
-            var chunkRefs = ChunkOriginCalculator.ExtractChunks(zone, zoneId);
+            var chunkRefs = ChunkOriginCalculator.ExtractChunks(zone, zoneId, splitNewEden);
             Logger.Information("Zone {ZoneId}: found {Count} chunks to process", zoneId, chunkRefs.Length);
 
             var chunkNames = chunkRefs.Select(ref_ => ref_.Name).Distinct().ToArray();

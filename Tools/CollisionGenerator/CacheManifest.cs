@@ -7,6 +7,7 @@ using System.Linq;
 using System.Text.Json;
 using Shared.Collision.Cache;
 using Shared.Collision.Navigation;
+using Shared.Collision.ZoneLoading;
 
 namespace CollisionGenerator;
 
@@ -44,6 +45,11 @@ public sealed record CacheManifest(
         if (opts.MovementBlockers)
         {
             navMeshParamsHash += ":blockers";
+        }
+
+        if (opts.ZoneId.HasValue && NewEdenSplit.Applies(opts.ZoneId.Value) && !opts.NoSplitNewEden)
+        {
+            navMeshParamsHash += ":splitneweden1";
         }
 
         return new CacheManifest(

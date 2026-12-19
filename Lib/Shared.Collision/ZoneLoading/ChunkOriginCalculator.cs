@@ -9,7 +9,7 @@ public static class ChunkOriginCalculator
     private const uint _coralForestZoneId = 448;
     private const uint _sertaoZoneId = 1030;
 
-    public static ZoneChunkRef[] ExtractChunks(Zone zone, uint zoneId)
+    public static ZoneChunkRef[] ExtractChunks(Zone zone, uint zoneId, bool splitNewEden = true)
     {
         var chunkRefs = new List<ZoneChunkRef>();
 
@@ -31,6 +31,11 @@ public static class ChunkOriginCalculator
             // The first range decides the cube face and the origins of every reference
             foreach (var reference in refs.Concat(refs2))
             {
+                if (splitNewEden && !NewEdenSplit.Keeps(zoneId, reference.X, reference.Y))
+                {
+                    continue;
+                }
+
                 var origin = CalculateOrigin(maxCoordX, maxCoordY, centerIndexX, centerIndexY, reference.X, reference.Y);
                 string chunkName = $"{range.CubeFace}_{reference.X:D4}_{reference.Y:D4}";
                 chunkRefs.Add(new ZoneChunkRef { Name = chunkName, Origin = origin });

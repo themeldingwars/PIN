@@ -142,6 +142,8 @@ public class GameServerSettings
     /// </summary>
     public bool ForceReloadZone { get; set; }
 
+    public bool SplitNewEden { get; set; } = true;
+
     /// <summary>
     ///    Seconds without a datagram from a client before the server drops its connection.
     /// </summary>

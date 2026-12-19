@@ -155,7 +155,7 @@ public partial class PhysicsEngine
     {
         AssertSimulationThread();
 
-        var ts = _zoneLoader.LoadZone(zoneId, _settings.ForceReload);
+        var ts = _zoneLoader.LoadZone(zoneId, _settings.ForceReload, _settings.SplitNewEden);
         if (ts.HasValue)
         {
             ZoneFileTimestamp = ts.Value;
