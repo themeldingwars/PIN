@@ -23,7 +23,8 @@ namespace GameServer.Systems.Ai;
 ///     - it carries the dismiss marker,
 ///     the last two after a short grace so the data's own remove chain (with its despawn effect) can run first.
 ///     It also has pets answer emotes: when a player emotes near a pet whose model can play that emote, the pet turns to
-///     them and does it back (see <see cref="OnEmote" />).
+///     them and does it back (see <see cref="OnEmote" />), and keeps the Merch's mood in step with its owner's crystite
+///     (see <see cref="MerchMood" />).
 /// </summary>
 public sealed class PetService
 {
@@ -157,7 +158,10 @@ public sealed class PetService
     /// <param name="source">The owner effect that spawned the pet, if any; the pet goes away when it ends.</param>
     public void Register(CharacterEntity pet, CharacterEntity owner, EffectState? source)
     {
-        _pets[pet.EntityId] = new PetRecord(pet, owner.EntityId, source);
+        _pets[pet.EntityId] = new PetRecord(pet, owner.EntityId, source)
+        {
+            MoodCheckAt = pet.StaticInfo.CharacterTypeId == MerchMood.MerchMonsterId ? _shard.CurrentTimeLong + MerchMood.FirstCheckMs : 0,
+        };
         if (pet.NpcMovement is { } comp)
         {
             var combat = comp.Behavior.OffensiveResolved != null;
@@ -248,6 +252,7 @@ public sealed class PetService
 
         TickReactions(now);
         TickAnswering(now);
+        TickMoods(now);
 
         _drop.Clear();
         foreach (var (id, record) in _pets)
@@ -373,6 +378,42 @@ public sealed class PetService
         }
     }
 
+    private void TickMoods(ulong now)
+    {
+        foreach (var record in _pets.Values)
+        {
+            if (record.MoodCheckAt == 0 || now < record.MoodCheckAt)
+            {
+                continue;
+            }
+
+            record.MoodCheckAt = now + MerchMood.CheckIntervalMs;
+            if (!record.Pet.IsAlive
+                || !_shard.Entities.TryGetValue(record.OwnerId, out var entity)
+                || entity is not CharacterEntity { Player: { Inventory: { } inventory } })
+            {
+                continue;
+            }
+
+            var state = MerchMood.StateFor(inventory.GetResourceQuantity(CharacterEntity.CrystiteSdbId));
+            if (state == record.MoodState)
+            {
+                continue;
+            }
+
+            var evil = MerchMood.IsEvil(state);
+            var lookChanges = record.MoodState == 0 || MerchMood.IsEvil(record.MoodState) != evil;
+            record.MoodState = state;
+            _shard.Abilities.HandleActivateAbility(_shard, record.Pet, MerchMood.StateAbility(state));
+            if (lookChanges)
+            {
+                _shard.Abilities.HandleActivateAbility(_shard, record.Pet, MerchMood.AppearanceAbility(evil));
+            }
+
+            _logger.Debug("[Pet] {Pet} of {OwnerId}: mood state {State}{Look}", record.Pet, record.OwnerId, state, lookChanges ? evil ? ", evil" : ", good" : string.Empty);
+        }
+    }
+
     private void ReleaseAfterAnswer(NpcMovementComponent comp)
     {
         comp.SetPetLook(0, 0f);
@@ -446,5 +487,9 @@ public sealed class PetService
         public ulong AnsweringId { get; set; }
         public ushort AnsweringEmote { get; set; }
         public ulong AnsweringUntil { get; set; }
+
+        // Merch only: when to look at the owner's crystite next (0 for other pets), and the mood state shown (0 = none yet).
+        public ulong MoodCheckAt { get; set; }
+        public byte MoodState { get; set; }
     }
 }

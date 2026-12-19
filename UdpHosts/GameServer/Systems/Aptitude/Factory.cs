@@ -413,8 +413,8 @@ public class Factory
             //     return new RewardAssistCommand(CustomDBInterface.GetRewardAssistCommandDef(commandId));
             // case CommandType.DeployableUpgrade:
             //     return new DeployableUpgradeCommand(CustomDBInterface.GetDeployableUpgradeCommandDef(commandId));
-            // case CommandType.NPCEquipMonster:
-            //     return new NPCEquipMonsterCommand(CustomDBInterface.GetNPCEquipMonsterCommandDef(commandId));
+            case CommandType.NPCEquipMonster:
+                return new NPCEquipMonsterCommand(CustomDBInterface.GetNPCEquipMonsterCommandDef(commandId));
             case CommandType.RequireArmy:
                 return new RequireArmyCommand(SDBInterface.GetRequireArmyCommandDef(commandId));
             // case CommandType.SetHostility:

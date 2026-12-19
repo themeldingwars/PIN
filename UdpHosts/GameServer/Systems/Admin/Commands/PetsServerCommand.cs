@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Linq;
 using System.Numerics;
 using System.Text;
+using GameServer.Entities.Character;
 using GameServer.StaticDB;
 using GameServer.Systems.Ai;
 using GameServer.Systems.Ai.Behavior;
@@ -167,6 +168,16 @@ public class PetsServerCommand : ServerCommand
             ? string.Create(CultureInfo.InvariantCulture, $"Anim speeds: walk {s.Walk:0.0}, run {s.Run:0.0}, sprint {s.Sprint:0.0} m/s")
             : "Anim speeds: none in its anim data (fallback used)");
         text.AppendLine(emotes.Count > 0 ? $"Emotes it answers: {string.Join(", ", emotes.Order())}" : "Emotes it answers: none");
+        if (pet.MonsterId == MerchMood.MerchMonsterId)
+        {
+            text.AppendLine(MerchMood.Rules);
+            if (context.SourcePlayer?.Inventory is { } inventory)
+            {
+                var crystite = inventory.GetResourceQuantity(CharacterEntity.CrystiteSdbId);
+                text.AppendLine($"With your {crystite} crystite it is {MerchMood.Describe(MerchMood.StateFor(crystite))}. Change it with /crystite <amount>.");
+            }
+        }
+
         text.Append(pet.ItemId != 0
             ? $"Summon: /pets summon {NumberOf(pet)}, or /createitem {pet.ItemId} and use it"
             : pet.AbilityId != 0
@@ -276,9 +287,22 @@ public class PetsServerCommand : ServerCommand
             var owner = context.Shard.Entities.TryGetValue(ownerId, out var entity) ? entity : null;
             var distance = owner != null ? string.Create(CultureInfo.InvariantCulture, $", {Vector3.Distance(pet.Position, owner.Position):0.0} m from owner") : string.Empty;
             var name = PetCatalog.All.FirstOrDefault(p => p.MonsterId == pet.StaticInfo.CharacterTypeId)?.Name ?? $"Monster {pet.StaticInfo.CharacterTypeId}";
-            text.AppendLine($"{name} ({pet.EntityId}) of {owner?.ToString() ?? ownerId.ToString(CultureInfo.InvariantCulture)}{distance}");
+            var mood = pet.StaticInfo.CharacterTypeId == MerchMood.MerchMonsterId ? MerchMoodNow(pet) : string.Empty;
+            text.AppendLine($"{name} ({pet.EntityId}) of {owner?.ToString() ?? ownerId.ToString(CultureInfo.InvariantCulture)}{distance}{mood}");
         }
 
         SourceFeedback(text.ToString().TrimEnd(), context);
+    }
+
+    private static string MerchMoodNow(CharacterEntity merch)
+    {
+        var state = MerchMood.ShownState(merch);
+        if (state == 0)
+        {
+            return ", mood not set yet";
+        }
+
+        var look = MerchMood.LooksEvil(merch) ? "Flesh Reaper look" : "Merch look";
+        return $", {MerchMood.MoodName(state)} (state {state}), {look}";
     }
 }
