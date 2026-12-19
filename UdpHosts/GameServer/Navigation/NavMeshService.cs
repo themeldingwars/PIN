@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Numerics;
 using DotRecast.Core;
 using DotRecast.Core.Numerics;
@@ -17,10 +18,17 @@ public sealed class NavMeshService
     private readonly ILogger _logger;
     private readonly DtQueryDefaultFilter _filter = new();
     private readonly RcVec3f _searchExt = new(200, 200, 200);
+
+    // A lookup in the 200 m box takes about 4 ms on zone 1003, a path search itself a tenth of that
+    private readonly RcVec3f _nearExt = new(8, 8, 8);
     private readonly RcRand _rand = new();
     private readonly object _lock = new();
     private DtNavMesh? _navMesh;
     private DtNavMeshQuery? _query;
+
+    // Area per tile and polygon, see AreaOf
+    private int[][] _areas = [];
+    private int[] _areaSizes = [];
 
     public NavMeshService(ILogger logger)
     {
@@ -101,13 +109,16 @@ public sealed class NavMeshService
                 }
             }
 
+            BuildAreas();
             IsLoaded = true;
             _logger.Information(
-                "NavMesh loaded: zone={ZoneId} agentRadius={Radius} tiles={Tiles} detailTris={DetailTris} from {Path}",
+                "NavMesh loaded: zone={ZoneId} agentRadius={Radius} tiles={Tiles} detailTris={DetailTris} areas={Areas} largest={Largest} polys from {Path}",
                 zoneId,
                 parameters.AgentRadius,
                 tileCount,
                 metadata.DetailTriCount,
+                _areaSizes.Length,
+                _areaSizes.Length > 0 ? _areaSizes.Max() : 0,
                 navPath);
             return true;
         }
@@ -199,6 +210,12 @@ public sealed class NavMeshService
 
     public bool FindNearestPoly(Vector3 position, float maxRadius, out long polyRef, out Vector3 closestPoint)
     {
+        return FindNearestPoly(position, maxRadius, -1, out polyRef, out closestPoint);
+    }
+
+    /// <summary>The closest polygon of one area, any area for -1.</summary>
+    public bool FindNearestPoly(Vector3 position, float maxRadius, int area, out long polyRef, out Vector3 closestPoint)
+    {
         polyRef = 0;
         closestPoint = position;
         if (!IsLoaded)
@@ -210,7 +227,8 @@ public sealed class NavMeshService
         {
             var rc = ToRc(position);
             var ext = new RcVec3f(maxRadius, maxRadius, maxRadius);
-            if (_query!.FindNearestPoly(rc, ext, _filter, out polyRef, out var nearest, out _).Failed() || polyRef == 0)
+            IDtQueryFilter filter = area < 0 ? _filter : new AreaFilter(this, area);
+            if (_query!.FindNearestPoly(rc, ext, filter, out polyRef, out var nearest, out _).Failed() || polyRef == 0)
             {
                 return false;
             }
@@ -246,12 +264,16 @@ public sealed class NavMeshService
             var rcFrom = ToRc(from);
             var rcTo = ToRc(to);
 
-            if (_query!.FindNearestPoly(rcFrom, _searchExt, _filter, out var startRef, out _, out _).Failed() || startRef == 0)
+            var startRef = NearestRef(rcFrom);
+            var endRef = NearestRef(rcTo);
+            if (startRef == 0 || endRef == 0)
             {
                 return null;
             }
 
-            if (_query.FindNearestPoly(rcTo, _searchExt, _filter, out var endRef, out _, out _).Failed() || endRef == 0)
+            // A search for a goal it can't reach runs through every polygon of the area before it fails, tens of
+            // thousands on the game thread
+            if (AreaOf(startRef) != AreaOf(endRef))
             {
                 return null;
             }
@@ -276,6 +298,33 @@ public sealed class NavMeshService
 
             return result;
         }
+    }
+
+    /// <summary>
+    ///     The connected part of the mesh the polygon is in, -1 for none. The zones have no off-mesh links, so every link
+    ///     goes both ways and two polygons of one area always reach each other.
+    /// </summary>
+    public int AreaOf(long polyRef)
+    {
+        if (polyRef == 0)
+        {
+            return -1;
+        }
+
+        DtDetour.DecodePolyId(polyRef, out _, out var tile, out var poly);
+        return tile < _areas.Length && poly < _areas[tile].Length ? _areas[tile][poly] : -1;
+    }
+
+    /// <summary>The area's number of polygons, 0 for none.</summary>
+    public int AreaSize(int area)
+    {
+        return area >= 0 && area < _areaSizes.Length ? _areaSizes[area] : 0;
+    }
+
+    /// <summary>The area of the closest polygon, -1 when there is none within the radius.</summary>
+    public int AreaAt(Vector3 position, float maxRadius)
+    {
+        return FindNearestPoly(position, maxRadius, out var polyRef, out _) ? AreaOf(polyRef) : -1;
     }
 
     public bool IsWalkable(Vector3 position)
@@ -333,19 +382,21 @@ public sealed class NavMeshService
         {
             var rcFrom = ToRc(from);
             var rcTo = ToRc(to);
-            if (_query!.FindNearestPoly(rcFrom, _searchExt, _filter, out var startRef, out _, out _).Failed() || startRef == 0)
+            var startRef = NearestRef(rcFrom);
+            if (startRef == 0)
             {
                 return false;
             }
 
             var path = new long[64];
-            if (_query.Raycast(startRef, rcFrom, rcTo, _filter, out var t, out var hitPos, path, out _, 64).Failed())
+            // Detour hands back the wall's normal, not where the ray hit it
+            if (_query.Raycast(startRef, rcFrom, rcTo, _filter, out var t, out _, path, out _, 64).Failed())
             {
                 return false;
             }
 
             hitT = t;
-            hitPoint = FromRc(hitPos);
+            hitPoint = t < 1f ? Vector3.Lerp(from, to, t) : to;
             return t < 1f;
         }
     }
@@ -369,6 +420,80 @@ public sealed class NavMeshService
             }
 
             return null;
+        }
+    }
+
+    // The closest polygon nearby, or in the wide box when there is none. Callers hold the lock.
+    private long NearestRef(RcVec3f position)
+    {
+        if (_query!.FindNearestPoly(position, _nearExt, _filter, out var polyRef, out _, out _).Succeeded() && polyRef != 0)
+        {
+            return polyRef;
+        }
+
+        return _query.FindNearestPoly(position, _searchExt, _filter, out polyRef, out _, out _).Succeeded() ? polyRef : 0;
+    }
+
+    // Flood fill over the polygon links, each separate part of the mesh gets its own number
+    private void BuildAreas()
+    {
+        var mesh = _navMesh!;
+        var areas = new int[mesh.GetMaxTiles()][];
+        for (var t = 0; t < areas.Length; t++)
+        {
+            var count = mesh.GetTile(t)?.data?.header?.polyCount ?? 0;
+            areas[t] = new int[count];
+            Array.Fill(areas[t], -1);
+        }
+
+        var sizes = new List<int>();
+        var open = new Stack<(int Tile, int Poly)>();
+        for (var t = 0; t < areas.Length; t++)
+        {
+            for (var p = 0; p < areas[t].Length; p++)
+            {
+                if (areas[t][p] >= 0)
+                {
+                    continue;
+                }
+
+                var area = sizes.Count;
+                var size = 0;
+                areas[t][p] = area;
+                open.Push((t, p));
+                while (open.TryPop(out var current))
+                {
+                    size++;
+                    var tile = mesh.GetTile(current.Tile);
+                    for (var l = tile.data.polys[current.Poly].firstLink; l != DtDetour.DT_NULL_LINK; l = tile.links[l].next)
+                    {
+                        DtDetour.DecodePolyId(tile.links[l].refs, out _, out var nt, out var np);
+                        if (nt < areas.Length && np < areas[nt].Length && areas[nt][np] < 0)
+                        {
+                            areas[nt][np] = area;
+                            open.Push((nt, np));
+                        }
+                    }
+                }
+
+                sizes.Add(size);
+            }
+        }
+
+        _areas = areas;
+        _areaSizes = sizes.ToArray();
+    }
+
+    private sealed class AreaFilter(NavMeshService mesh, int area) : IDtQueryFilter
+    {
+        public bool PassFilter(long refs, DtMeshTile tile, DtPoly poly)
+        {
+            return mesh._filter.PassFilter(refs, tile, poly) && mesh.AreaOf(refs) == area;
+        }
+
+        public float GetCost(RcVec3f pa, RcVec3f pb, long prevRef, DtMeshTile prevTile, DtPoly prevPoly, long curRef, DtMeshTile curTile, DtPoly curPoly, long nextRef, DtMeshTile nextTile, DtPoly nextPoly)
+        {
+            return mesh._filter.GetCost(pa, pb, prevRef, prevTile, prevPoly, curRef, curTile, curPoly, nextRef, nextTile, nextPoly);
         }
     }
 }

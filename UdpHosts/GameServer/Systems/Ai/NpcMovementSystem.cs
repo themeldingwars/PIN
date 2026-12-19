@@ -591,8 +591,7 @@ public sealed class NpcMovementSystem
     /// <param name="dt">The timestep, in seconds.</param>
     private void TickCombat(CharacterEntity npc, NpcMovementComponent comp, float dt)
     {
-        if (!(_shard.Entities.TryGetValue(comp.CombatTargetId, out var entity) &&
-              entity is CharacterEntity { IsAlive: true } target))
+        if (CombatTarget.Find(_shard, comp.CombatTargetId) is not { } target)
         {
             return;
         }
@@ -627,7 +626,8 @@ public sealed class NpcMovementSystem
             comp.ReleaseNest();
         }
 
-        var distance = HorizontalDistance(npc.Position, target.Position);
+        var reach = CombatTarget.ReachPoint(target, npc.Position);
+        var distance = HorizontalDistance(npc.Position, reach);
         if (comp.CombatMinDist > 0f && distance < comp.CombatMinDist)
         {
             // Too close: back away along the target->npc line to re-establish the standoff band.
@@ -649,20 +649,20 @@ public sealed class NpcMovementSystem
         {
             // Out of standoff range (beyond the hysteresis band): close in (keep the stored destination fresh for the
             // periodic repath).
-            comp.UpdateDestination(target.Position);
+            comp.UpdateDestination(reach);
             if (!comp.IsMoving)
             {
-                comp.SetDestination(target.Position);
+                comp.SetDestination(reach);
             }
         }
         else if (!comp.CombatHasLos)
         {
             // In range but the target is behind cover: flank toward it (the navmesh routes around the obstruction) to
             // regain line of sight. The body stays facing the target via CombatFacing.
-            comp.UpdateDestination(target.Position);
+            comp.UpdateDestination(reach);
             if (!comp.IsMoving)
             {
-                comp.SetDestination(target.Position);
+                comp.SetDestination(reach);
             }
         }
         else if (comp.IsMoving)
@@ -750,14 +750,13 @@ public sealed class NpcMovementSystem
     /// <param name="comp">The NPC's movement component (holds the combat target id).</param>
     private void AimAtCombatTarget(CharacterEntity npc, NpcMovementComponent comp)
     {
-        if (!(_shard.Entities.TryGetValue(comp.CombatTargetId, out var entity) &&
-              entity is CharacterEntity { IsAlive: true } target))
+        if (CombatTarget.Find(_shard, comp.CombatTargetId) is not { } target)
         {
             return;
         }
 
         var muzzle = new Vector3(npc.Position.X, npc.Position.Y, npc.Position.Z + npc.AimHeights.Muzzle);
-        var chest = new Vector3(target.Position.X, target.Position.Y, target.Position.Z + target.AimHeights.Torso);
+        var chest = CombatTarget.AimPoint(target);
         var aim = chest - muzzle;
         if (aim.LengthSquared() <= 0.0001f)
         {

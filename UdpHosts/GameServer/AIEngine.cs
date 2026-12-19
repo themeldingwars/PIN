@@ -1,6 +1,7 @@
 ﻿using System.Collections.Generic;
 using System.Numerics;
 using System.Threading;
+using GameServer.Entities;
 using GameServer.Entities.Character;
 using GameServer.Systems.Ai;
 
@@ -37,6 +38,13 @@ public class AIEngine
     public void Follow(CharacterEntity npc, ulong targetId, float leashRadius = NpcMovementSystem.FollowDefaultRadius)
     {
         _movement.Follow(npc, targetId, leashRadius);
+    }
+
+    // The encounter's target for the NPC, fought before anyone in reach, after it got to the approach spot by way of the
+    // via point. Null clears it.
+    public void Attack(CharacterEntity npc, IEntity target, Vector3? approach = null, Vector3? via = null)
+    {
+        npc.NpcMovement?.SetObjective(target?.EntityId ?? 0, approach, via);
     }
 
     public void ClearTarget(CharacterEntity npc)
