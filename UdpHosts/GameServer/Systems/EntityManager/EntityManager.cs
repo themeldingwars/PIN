@@ -78,12 +78,17 @@ public class EntityManager
         return _scopedPlayersByEntity.TryGetValue(entityId, out var players) && players.Contains(player);
     }
 
-    public CharacterEntity SpawnCharacter(uint typeId, Vector3 position, CharacterEntity owner = null, bool canBleedout = false, byte level = CharacterEntity.DefaultLevel, bool hidden = false, WarpaintPalettes? warpaint = null, Quaternion? orientation = null)
+    public CharacterEntity SpawnCharacter(uint typeId, Vector3 position, CharacterEntity owner = null, bool canBleedout = false, byte level = CharacterEntity.DefaultLevel, bool hidden = false, WarpaintPalettes? warpaint = null, Quaternion? orientation = null, float maxMoveRadius = 0f)
     {
         var characterEntity = new CharacterEntity(_shard, _shard.GetNextGuid(), owner);
 
         characterEntity.SetHidden(hidden);
         characterEntity.LoadMonster(typeId, level, warpaint);
+        if (maxMoveRadius > 0f)
+        {
+            characterEntity.LimitMoveRadius(maxMoveRadius);
+        }
+
         characterEntity.CanBleedout = canBleedout;
 
         // Players see a monster from its CharInfo's scope range, 150 m for most of them, otherwise from the default 100 m
