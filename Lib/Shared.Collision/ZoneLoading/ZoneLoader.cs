@@ -16,14 +16,17 @@ public class ZoneLoader
     private readonly ThreadDispatcher _dispatcher;
     private readonly string _mapsPath;
     private readonly string _cachePath;
+    private readonly SharedChunkStore? _sharedChunks;
+    private readonly List<string> _sharedKeys = [];
 
-    public ZoneLoader(Simulation simulation, BufferPool pool, ThreadDispatcher dispatcher, string mapsPath, string cachePath)
+    public ZoneLoader(Simulation simulation, BufferPool pool, ThreadDispatcher dispatcher, string mapsPath, string cachePath, SharedChunkStore? sharedChunks = null)
     {
         _simulation = simulation;
         _pool = pool;
         _dispatcher = dispatcher;
         _mapsPath = mapsPath;
         _cachePath = cachePath;
+        _sharedChunks = sharedChunks;
     }
 
     /// <summary>
@@ -74,7 +77,16 @@ public class ZoneLoader
                 _logger.Warning("Could not read subchunk bounds for chunk {ChunkName}: {Message}", chunkRef.Name, e.Message);
             }
 
-            var statics = ChunkProcessor.ProcessChunk(chunkPath, _cachePath, _simulation, _pool, _dispatcher, forceReload);
+            StaticDescription[] statics;
+            if (_sharedChunks != null)
+            {
+                statics = _sharedChunks.Acquire(chunkPath, _cachePath, _simulation, _dispatcher, forceReload, out var key);
+                _sharedKeys.Add(key);
+            }
+            else
+            {
+                statics = ChunkProcessor.ProcessChunk(chunkPath, _cachePath, _simulation, _pool, _dispatcher, forceReload);
+            }
 
             if (statics.Length == 0)
             {
@@ -96,5 +108,15 @@ public class ZoneLoader
         _logger.Information("Zone {ZoneId}: Loaded successfully in {Duration}. Total statics: {Count}", zoneId, stopwatch.Elapsed, _simulation.Statics.Count);
 
         return new DateTimeOffset(zone.TimeStamp).ToUnixTimeMilliseconds();
+    }
+
+    public void ReleaseSharedChunks()
+    {
+        foreach (var key in _sharedKeys)
+        {
+            _sharedChunks?.Release(key);
+        }
+
+        _sharedKeys.Clear();
     }
 }

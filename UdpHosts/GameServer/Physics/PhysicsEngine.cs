@@ -114,7 +114,7 @@ public partial class PhysicsEngine
 
         _fallbackShape = Simulation.Shapes.Add(new Sphere(0.9f));
 
-        _zoneLoader = new ZoneLoader(Simulation, BufferPool, ThreadDispatcher, _settings.MapsPath, _settings.CachePath);
+        _zoneLoader = new ZoneLoader(Simulation, BufferPool, ThreadDispatcher, _settings.MapsPath, _settings.CachePath, _settings.ShareChunks ? SharedChunks : null);
         _rigidBodyLoader = new RigidBodyLoader(Simulation, BufferPool, ThreadDispatcher, _settings.AssetDBPath, _settings.CachePath);
         PoseLoader = new PoseLoader.PoseLoader(_settings.AssetDBPath);
 
@@ -141,6 +141,8 @@ public partial class PhysicsEngine
         StopVehicleCoast,
     }
 
+    public static SharedChunkStore SharedChunks { get; } = new(pool => Simulation.Create(pool, new NarrowPhaseCallbacks(), new PoseIntegratorCallbacks(Vector3.Zero), new SolveDescription(1, 1), initialAllocationSizes: new SimulationAllocationSizes(1, 1, 1, 64, 1, 1, 1)));
+
     public long? ZoneFileTimestamp { get; private set; }
 
     public Simulation Simulation { get; protected set; }
@@ -150,6 +152,11 @@ public partial class PhysicsEngine
     public PoseLoader.PoseLoader PoseLoader { get; private set; }
     private DebugProjectileHitCallbacks? DebugProjectileHitCallbacks { get; set; }
     private bool HasUnhittableBodies => _hitboxlessEntityIds.Count != 0 || _unhittableStateEntityIds.Count != 0;
+
+    public void ReleaseSharedChunks()
+    {
+        _zoneLoader.ReleaseSharedChunks();
+    }
 
     public void LoadZone(uint zoneId)
     {

@@ -84,6 +84,7 @@ public class Shard : IShard
                 CachePath = Settings.CachePath,
                 ForceReload = Settings.ForceReloadZone,
                 SplitNewEden = Settings.SplitNewEden,
+                ShareChunks = Settings.ShareChunkCollision,
                 EnablePhysicsDebugRenderer = Settings.EnablePhysicsDebugRenderer,
                 PhysicsDebugRendererFrameRate = Settings.PhysicsDebugRendererFrameRate,
                 PhysicsDebugRendererShowConstraints = false,

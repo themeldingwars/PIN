@@ -9,6 +9,7 @@ public struct PhysicsEngineSettings
     public bool LoadMapsCollision;
     public bool ForceReload = false;
     public bool SplitNewEden = true;
+    public bool ShareChunks = true;
     public bool EnableDebugPipe = false;
     public bool IsDebugPipeClient = false;
 
