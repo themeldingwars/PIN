@@ -57,6 +57,8 @@ public partial class PhysicsEngine
     private const float _vehicleGroundProbe = 0.4f;
     private const float _vehicleMaxRideHeight = 2f;
     private const float _vehicleUprightRate = 4f;
+    private const float _vehicleFootprintInset = 0.8f;
+    private const float _vehicleMinGroundNormalZ = 0.5f;
     private const float _hoverStiffness = 5f;
     private const float _hoverMaxSpeed = 5f;
     private const float _rewindLogRadius = 10f;
@@ -1317,16 +1319,19 @@ public partial class PhysicsEngine
         return delta.LengthSquared() <= radius * radius;
     }
 
-    private static Quaternion Upright(Quaternion orientation, float amount)
+    private static Quaternion Upright(Quaternion orientation, Vector3 up, float amount)
     {
-        var forward = Vector3.Transform(Vector3.UnitY, orientation);
-        if ((forward.X * forward.X) + (forward.Y * forward.Y) <= 1e-6f)
+        var heading = Vector3.Transform(Vector3.UnitY, orientation);
+        if (up.Z <= 1e-3f || (heading.X * heading.X) + (heading.Y * heading.Y) <= 1e-6f)
         {
             return orientation;
         }
 
-        var level = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.Atan2(-forward.X, forward.Y));
-        return Quaternion.Normalize(Quaternion.Slerp(orientation, level, amount));
+        var forward = Vector3.Normalize(new Vector3(heading.X, heading.Y, -((up.X * heading.X) + (up.Y * heading.Y)) / up.Z));
+        var right = Vector3.Normalize(Vector3.Cross(forward, up));
+        var basis = new Matrix4x4(right.X, right.Y, right.Z, 0f, forward.X, forward.Y, forward.Z, 0f, up.X, up.Y, up.Z, 0f, 0f, 0f, 0f, 1f);
+        var target = Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(basis));
+        return Quaternion.Normalize(Quaternion.Slerp(orientation, target, amount));
     }
 
     private static Quaternion ToBodyOrientation(Quaternion orientation)
@@ -1600,7 +1605,15 @@ public partial class PhysicsEngine
         var mover = Simulation.Bodies.Add(description);
         _moverBodies[vehicle.EntityId] = mover;
         _moverToEntity[mover] = vehicle.EntityId;
-        _coastingVehicles[vehicle.EntityId] = new VehicleCoastState { Vehicle = vehicle, Shape = shape, Box = box, RideHeight = rideHeight };
+        _coastingVehicles[vehicle.EntityId] = new VehicleCoastState
+        {
+            Vehicle = vehicle,
+            Shape = shape,
+            Box = box,
+            RideHeight = rideHeight,
+            FootprintMin = new Vector2(bounds.Min.X, bounds.Min.Y) * _vehicleFootprintInset,
+            FootprintMax = new Vector2(bounds.Max.X, bounds.Max.Y) * _vehicleFootprintInset,
+        };
         _logger.Debug("Vehicle {Entity} coasts from {Position} at {Velocity}, riding {RideHeight} m up", vehicle.EntityId, hit.Pose.Position, vehicle.Velocity, rideHeight);
     }
 
@@ -1637,7 +1650,8 @@ public partial class PhysicsEngine
             var ground = SegmentRayCast(position + new Vector3(0f, 0f, _vehicleGroundProbe), position - new Vector3(0f, 0f, state.RideHeight + _vehicleGroundProbe), entityId, ignoreNpcs: true, passThrough: _entityIdToBody.Keys);
             state.Grounded = ground.Hit;
             body.Velocity.Angular = Vector3.Zero;
-            body.Pose.Orientation = ToBodyOrientation(Upright(Quaternion.Inverse(body.Pose.Orientation), 1f - MathF.Exp(-_vehicleUprightRate * dt)));
+            var up = VehicleGroundNormal(entityId, state, body.Pose, ground);
+            body.Pose.Orientation = Upright(body.Pose.Orientation, up, 1f - MathF.Exp(-_vehicleUprightRate * dt));
             if (state.Grounded)
             {
                 var keep = MathF.Exp(-_vehicleCoastDamping * dt);
@@ -1647,6 +1661,53 @@ public partial class PhysicsEngine
 
             body.Awake = true;
         }
+    }
+
+    private Vector3 VehicleGroundNormal(ulong entityId, VehicleCoastState state, RigidPose pose, SegmentRaycastHit centre)
+    {
+        var min = state.FootprintMin;
+        var max = state.FootprintMax;
+        var reach = MathF.Max(max.X - min.X, max.Y - min.Y) * 0.5f;
+        Span<Vector2> corners = [new(min.X, min.Y), new(max.X, min.Y), new(max.X, max.Y), new(min.X, max.Y)];
+        Span<Vector3> points = stackalloc Vector3[4];
+        Span<bool> hits = stackalloc bool[4];
+        var count = 0;
+        for (var i = 0; i < 4; i++)
+        {
+            var corner = pose.Position + Vector3.Transform(new Vector3(corners[i], 0f), pose.Orientation);
+            var from = new Vector3(corner.X, corner.Y, pose.Position.Z + reach + _vehicleGroundProbe);
+            var to = new Vector3(corner.X, corner.Y, pose.Position.Z - state.RideHeight - _vehicleGroundProbe - reach);
+            var hit = SegmentRayCast(from, to, entityId, ignoreNpcs: true, passThrough: _entityIdToBody.Keys);
+            hits[i] = hit.Hit;
+            points[i] = hit.HitPosition;
+            count += hit.Hit ? 1 : 0;
+        }
+
+        var normal = Vector3.Zero;
+        if (count == 4)
+        {
+            normal = Vector3.Cross(points[2] - points[0], points[3] - points[1]);
+        }
+        else if (count == 3)
+        {
+            var missing = hits.IndexOf(false);
+            var a = points[(missing + 1) % 4];
+            var b = points[(missing + 2) % 4];
+            var c = points[(missing + 3) % 4];
+            normal = Vector3.Cross(b - a, c - a);
+        }
+        else if (centre.Hit)
+        {
+            normal = centre.Normal;
+        }
+
+        if (normal.LengthSquared() <= 1e-6f)
+        {
+            return Vector3.UnitZ;
+        }
+
+        normal = Vector3.Normalize(normal.Z < 0f ? -normal : normal);
+        return normal.Z < _vehicleMinGroundNormalZ ? Vector3.UnitZ : normal;
     }
 
     private void SyncCoastingVehicles(ulong currentTime)
@@ -2518,6 +2579,8 @@ public partial class PhysicsEngine
         public bool Grounded;
         public float SettledSeconds;
         public float RideHeight;
+        public Vector2 FootprintMin;
+        public Vector2 FootprintMax;
     }
 
     private sealed class NpcMotorState
