@@ -1931,23 +1931,33 @@
 	},
 	{
 		"id": 265466,
-		"comment": "Triggered by Ability 34840 "
+		"comment": "Triggered by Ability 34840, clearing the Merch anim states before a new one: Merch_AnimState1",
+		"remove_from_self": true,
+		"effect_id": 2694
 	},
 	{
 		"id": 265467,
-		"comment": "Triggered by Ability 34840 "
+		"comment": "Triggered by Ability 34840, clearing the Merch anim states before a new one: Merch_AnimState2",
+		"remove_from_self": true,
+		"effect_id": 2695
 	},
 	{
 		"id": 265468,
-		"comment": "Triggered by Ability 34840 "
+		"comment": "Triggered by Ability 34840, clearing the Merch anim states before a new one: Merch_AnimState3",
+		"remove_from_self": true,
+		"effect_id": 2696
 	},
 	{
 		"id": 265469,
-		"comment": "Triggered by Ability 34840 "
+		"comment": "Triggered by Ability 34840, clearing the Merch anim states before a new one: Merch_AnimState4",
+		"remove_from_self": true,
+		"effect_id": 2697
 	},
 	{
 		"id": 265470,
-		"comment": "Triggered by Ability 34840 "
+		"comment": "Triggered by Ability 34840, clearing the Merch anim states before a new one: Merch_AnimState5",
+		"remove_from_self": true,
+		"effect_id": 2698
 	},
 	{
 		"id": 265612,
