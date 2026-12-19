@@ -9,29 +9,76 @@ namespace Shared.Collision.Navigation;
 /// </summary>
 public sealed record NavMeshBuildParams
 {
-    /// <summary>For agents up to about 1 m wide, the bake the server always had.</summary>
+    public const int DropLinkArea = 5;
+    public const int DropLinkFlag = 2;
+
     public static readonly NavMeshBuildParams Default = new();
 
-    /// <summary>
-    ///     Brontodons and other big creatures. Eroded by 2 m, so their paths keep clear of walls and gaps a body this wide
-    ///     doesn't fit through. The cells are twice the size, a large agent doesn't need the detail and the bake is 4x cheaper.
-    /// </summary>
+    public static readonly NavMeshBuildParams Medium = new()
+    {
+        Name = "medium",
+        AgentHeight = 3f,
+        AgentRadius = 0.75f,
+    };
+
     public static readonly NavMeshBuildParams Large = new()
     {
         Name = "large",
-        CellSize = 0.5f,
         AgentHeight = 4f,
-        AgentRadius = 2f,
+        AgentRadius = 1.25f,
     };
 
-    /// <summary>Every agent size that gets baked, the default first.</summary>
-    public static readonly IReadOnlyList<NavMeshBuildParams> All = [Default, Large];
+    public static readonly NavMeshBuildParams Huge = new()
+    {
+        Name = "huge",
+        CellSize = 0.5f,
+        AgentHeight = 6f,
+        AgentRadius = 2f,
+        AgentMaxClimb = 1.5f,
+    };
+
+    public static readonly NavMeshBuildParams Giant = new()
+    {
+        Name = "giant",
+        CellSize = 1f,
+        AgentHeight = 8f,
+        AgentRadius = 4.5f,
+        AgentMaxClimb = 1.5f,
+    };
+
+    public static readonly NavMeshBuildParams Flyer = new()
+    {
+        Name = "flyer",
+        Kind = NavMeshAgentKind.Flyer,
+        CellSize = 0.5f,
+        AgentHeight = 5f,
+        AgentRadius = 1f,
+        AgentMaxClimb = 4f,
+        WalkableSlopeAngle = 60f,
+        DropLinkMaxHeight = 12f,
+    };
+
+    public static readonly NavMeshBuildParams Climber = new()
+    {
+        Name = "climber",
+        Kind = NavMeshAgentKind.Climber,
+        AgentRadius = 0.75f,
+        AgentMaxClimb = 2f,
+        WalkableSlopeAngle = 80f,
+    };
+
+    /// <summary>Every agent size that gets baked, the default first and then by radius.</summary>
+    public static readonly IReadOnlyList<NavMeshBuildParams> All = [Default, Medium, Large, Huge, Giant, Flyer, Climber];
+
+    public NavMeshAgentKind Kind { get; init; }
+
+    public float DropLinkMaxHeight { get; init; } = 5f;
 
     /// <summary>Goes into the file names, empty for the default so its files keep the zone id alone.</summary>
     public string Name { get; init; } = string.Empty;
 
-    /// <summary>Navmesh tile size in world units. Must divide the 512-unit chunk size evenly (16 sub-chunk tiles per chunk).</summary>
-    public float TileSize { get; init; } = 128f;
+    /// <summary>Navmesh tile size in world units, the size of a sub-chunk: 8 by 8 tiles per 512-unit chunk.</summary>
+    public float TileSize { get; init; } = 64f;
 
     /// <summary>Size of xz-plane cells in the Recast heightfield.</summary>
     public float CellSize { get; init; } = 0.25f;
@@ -82,6 +129,11 @@ public sealed record NavMeshBuildParams
     /// <summary>Radial segment count used when tessellating cylinder/capsule/sphere shapes.</summary>
     public int PrimitiveRadialSegments { get; init; } = 16;
 
+    public static IReadOnlyList<NavMeshBuildParams> Enabled(bool flyers, bool climbers)
+    {
+        return [.. All.Where(agent => agent.Kind == NavMeshAgentKind.Walker || (agent.Kind == NavMeshAgentKind.Flyer && flyers) || (agent.Kind == NavMeshAgentKind.Climber && climbers))];
+    }
+
     /// <summary>The file name without extension, e.g. <c>448</c> or <c>448.large</c>.</summary>
     public string FileStem(uint zoneId)
     {
@@ -110,6 +162,12 @@ public sealed record NavMeshBuildParams
             hash = Mix(hash, EdgeMaxLen);
             hash = Mix(hash, EdgeMaxError);
             hash = Mix(hash, TileSize);
+            if (DropLinkMaxHeight > 0f)
+            {
+                hash = Mix(hash, DropLinkMaxHeight);
+                hash = (hash * 31) + DropLinkFlag;
+            }
+
             hash = Mix(hash, DetailSampleDist);
             hash = Mix(hash, DetailSampleMaxError);
             hash = (hash * 31) + MaxVertsPerPoly;

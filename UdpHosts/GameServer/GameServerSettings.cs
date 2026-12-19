@@ -160,18 +160,26 @@ public class GameServerSettings
     /// <summary>
     ///    How strongly crowd agents push apart from neighbours that are not on a collision course.
     /// </summary>
-    public float CrowdSeparationWeight { get; set; } = 0f;
-
-    /// <summary>
-    ///    Largest per-tick positional correction (world units) copied from the crowd's de-overlap resolution onto
-    ///    the physics body.
-    /// </summary>
-    public float CrowdSeparationNudge { get; set; }
+    public float CrowdSeparationWeight { get; set; } = 1f;
 
     /// <summary>
     ///    How far an NPC may stand from the walkable navmesh and still be driven by the crowd.
     /// </summary>
     public float CrowdMaxMeshGap { get; set; } = 5f;
+
+    public bool CrowdObstacles { get; set; } = true;
+
+    public bool NavMeshBodyHeightCap { get; set; } = true;
+
+    public bool NavMeshStreaming { get; set; } = true;
+
+    public bool NavMeshFlyers { get; set; }
+
+    public bool NavMeshClimbers { get; set; }
+
+    public bool NavMeshDropLinks { get; set; } = true;
+
+    public float NavMeshUnloadSeconds { get; set; } = 60f;
 
     /// <summary>
     ///    Detailed per-step crowd diagnostics: the periodic "Crowd step" cadence line and the per-NPC "steer"

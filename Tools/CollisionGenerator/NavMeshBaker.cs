@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Numerics;
+using System.Threading;
 using System.Threading.Tasks;
 using BepuPhysics;
 using BepuPhysics.Collidables;
@@ -14,6 +15,7 @@ using DotRecast.Detour;
 using DotRecast.Detour.Io;
 using FauFau.Formats;
 using Serilog;
+using Shared.Collision.Cache;
 using Shared.Collision.Navigation;
 using Shared.Collision.ZoneLoading;
 
@@ -23,18 +25,8 @@ public static class NavMeshBaker
 {
     private static readonly ILogger _logger = Log.ForContext(typeof(NavMeshBaker));
 
-    public static void Bake(uint zoneId, string mapsPath, string cachePath, bool force, int jobs, bool objYUp = false, bool exportInputObj = false)
+    public static void Bake(uint zoneId, string mapsPath, string cachePath, bool force, int jobs, IReadOnlySet<string> excluded, bool movementBlockers, IReadOnlyList<NavMeshBuildParams> agents, bool objYUp = false, bool exportInputObj = false)
     {
-        var navmeshDir = Path.Combine(cachePath, "navmesh");
-        var agents = NavMeshBuildParams.All
-            .Where(agent => force || NavMeshMetadata.Load(navmeshDir, agent.FileStem(zoneId))?.IsCurrentFor(agent) != true)
-            .ToList();
-        if (agents.Count == 0)
-        {
-            _logger.Information("Every navmesh of zone {ZoneId} is current, nothing to bake", zoneId);
-            return;
-        }
-
         var zoneFilePath = Path.Combine(mapsPath, $"{zoneId}.zone");
         if (!File.Exists(zoneFilePath))
         {
@@ -53,179 +45,403 @@ public static class NavMeshBaker
         var chunkRefs = ChunkOriginCalculator.ExtractChunks(zone, zoneId);
         _logger.Information("Zone {ZoneId}: {Count} chunks", zoneId, chunkRefs.Length);
 
+        var navmeshDir = Path.Combine(cachePath, "navmesh");
         Directory.CreateDirectory(navmeshDir);
 
-        var inputDir = Path.Combine(navmeshDir, "input");
-        if (exportInputObj)
-        {
-            Directory.CreateDirectory(inputDir);
-        }
+        var headers = PrepareTriangles(chunkRefs, mapsPath, cachePath, force, jobs, movementBlockers, objYUp, exportInputObj);
 
-        // Chunks are independent, so they are triangulated in parallel and joined in zone order, which keeps the input
-        // of the bake the same as when they were done one by one.
-        var chunkVertices = new float[chunkRefs.Length][];
-        var chunkAudits = new Dictionary<int, WindingCounts>[chunkRefs.Length];
-        Parallel.For(0, chunkRefs.Length, new ParallelOptions { MaxDegreeOfParallelism = jobs }, chunkIndex =>
-        {
-            var chunkRef = chunkRefs[chunkIndex];
-            var gtchunkPath = Path.Combine(mapsPath, "chunks", $"{chunkRef.Name}.gtchunk");
-            if (!File.Exists(gtchunkPath))
-            {
-                _logger.Warning("Chunk file not found: {Path}", gtchunkPath);
-                return;
-            }
-
-            var pool = new BufferPool();
-            var disp = new ThreadDispatcher(1);
-            var sim = Simulation.Create(pool, new NarrowPhaseCallbacks(), new PoseIntegratorCallbacks(new Vector3(0, 0, -8)), new SolveDescription(8, 1));
-
-            try
-            {
-                var statics = ChunkProcessor.ProcessChunk(gtchunkPath, cachePath, sim, pool, disp, true);
-                _logger.Information("Chunk {Name}: {Count} statics", chunkRef.Name, statics.Length);
-
-                var triangulator = new ShapeTriangulator(sim.Shapes, NavMeshBuildParams.Default.PrimitiveRadialSegments);
-                var triangles = new List<NavTriangle>();
-                var audit = new Dictionary<int, WindingCounts>();
-                for (int i = 0; i < statics.Length; i++)
-                {
-                    var s = statics[i];
-                    s.Pose.Position += chunkRef.Origin;
-                    var before = triangles.Count;
-                    triangulator.Triangulate(in s, triangles);
-                    AccumulateWindingAudit(audit, s.Shape.Type, triangles, before, triangles.Count);
-                }
-
-                chunkAudits[chunkIndex] = audit;
-                if (triangles.Count > 0)
-                {
-                    if (exportInputObj)
-                    {
-                        ExportInputObj(triangles, Path.Combine(inputDir, $"{chunkRef.Name}.obj"), objYUp);
-                    }
-
-                    chunkVertices[chunkIndex] = NavMeshTileBuilder.ToRecastVertices(triangles);
-                }
-            }
-            finally
-            {
-                sim.Dispose();
-                pool.Clear();
-                disp.Dispose();
-            }
-        });
-
-        var audit = MergeWindingAudits(chunkAudits);
-        var geom = NavMeshTileBuilder.CreateGeometry(chunkVertices, jobs);
-        _logger.Information("Total triangles: {Count}", geom?.TriangleCount ?? 0);
-        if (geom == null)
+        var builders = agents.Select(agent => new NavMeshTileBuilder(agent)).ToArray();
+        var pad = builders.Max(builder => builder.BorderWidth) + agents.Max(agent => agent.CellSize);
+        var sources = chunkRefs
+            .Where(chunkRef => headers.ContainsKey(chunkRef.Name))
+            .Select(chunkRef => new NavMeshSource(chunkRef.Name, chunkRef.Origin, headers[chunkRef.Name]));
+        var layout = NavMeshZoneLayout.Create(sources, pad, excluded);
+        if (layout == null)
         {
             _logger.Warning("No triangles to bake — aborting.");
             return;
         }
 
-        // Recast's bounds are in Y-up, swapped back to world Z-up
-        var worldMin = geom.GetMeshBoundsMin();
-        var worldMax = geom.GetMeshBoundsMax();
+        _logger.Information("Total triangles: {Count}", layout.TriangleCount);
         _logger.Information(
-            "World bounds: Min=({Mnx},{Mny},{Mnz}) Max=({Mxx},{Mxy},{Mxz})",
-            worldMin.X,
-            worldMin.Z,
-            worldMin.Y,
-            worldMax.X,
-            worldMax.Z,
-            worldMax.Y);
+            "Bake grid: {CellsX}x{CellsY} chunk cells from ({MinX},{MinY}), {Cells} with geometry, heights {HeightMin} to {HeightMax}",
+            layout.CellsX,
+            layout.CellsY,
+            layout.GridMin.X,
+            layout.GridMin.Y,
+            layout.Cells.Length,
+            layout.HeightMin,
+            layout.HeightMax);
 
-        foreach (var agent in agents)
+        int excludedCells = layout.Cells.Count(cell => cell.Excluded);
+        if (excludedCells > 0)
         {
-            BakeAgent(zoneId, navmeshDir, geom, audit, agent, jobs, objYUp);
+            _logger.Information("{Count} chunk cell(s) are excluded from pathing and get no navmesh", excludedCells);
+        }
+
+        var audit = MergeWindingAudits(layout.Sources.Select(source => source.Header.Audit));
+        LogWindingAudit(audit, agents[0].WalkableSlopeAngle);
+
+        var rebuilt = BakeCells(zoneId, cachePath, layout, agents, builders, pad, force, jobs);
+        for (int i = 0; i < agents.Count; i++)
+        {
+            Assemble(zoneId, cachePath, navmeshDir, layout, agents[i], rebuilt[i] > 0 || force, objYUp);
         }
     }
 
-    public static void SelfTest(uint zoneId, string cachePath)
+    public static void SelfTest(uint zoneId, string cachePath, IReadOnlyList<NavMeshBuildParams> agents)
     {
-        foreach (var agent in NavMeshBuildParams.All)
+        foreach (var agent in agents)
         {
             SelfTest(Path.Combine(cachePath, "navmesh", $"{agent.FileStem(zoneId)}.nav"));
         }
     }
 
-    private static void BakeAgent(uint zoneId, string navmeshDir, NavMeshInputGeometry geom, Dictionary<int, WindingCounts> audit, NavMeshBuildParams builderParams, int jobs, bool objYUp)
+    private static Dictionary<string, NavTriangleHeader> PrepareTriangles(ZoneChunkRef[] chunkRefs, string mapsPath, string cachePath, bool force, int jobs, bool movementBlockers, bool objYUp, bool exportInputObj)
     {
-        var stem = builderParams.FileStem(zoneId);
-        _logger.Information("Baking {Stem}.nav for agents of radius {Radius} and height {Height}", stem, builderParams.AgentRadius, builderParams.AgentHeight);
-
-        var builder = new NavMeshTileBuilder(builderParams);
-        var buildResult = builder.Build(geom, jobs);
-        var tiles = buildResult.Tiles;
-        _logger.Information("Built {Count} navmesh tiles (grid: {Gw}x{Gh})", tiles.Count, buildResult.GridWidth, buildResult.GridHeight);
-
-        LogWindingAudit(audit, builderParams.WalkableSlopeAngle, buildResult);
-        if (tiles.Count == 0)
+        var radialSegments = NavMeshBuildParams.Default.PrimitiveRadialSegments;
+        var inputDir = Path.Combine(cachePath, "navmesh", "input");
+        if (exportInputObj)
         {
-            _logger.Error(
-                "No navmesh tiles produced from {Triangles} triangles ({Walkable} walkable, {UpRejected} rejected for winding, {Steep} steep) - aborting.",
-                geom.TriangleCount,
-                buildResult.WalkableTriangles,
-                buildResult.UpFacingRejectedTriangles,
-                buildResult.SteepTriangles);
+            Directory.CreateDirectory(inputDir);
+        }
+
+        var headers = new Dictionary<string, NavTriangleHeader>();
+        var pending = new List<ZoneChunkRef>();
+        var costs = new List<long>();
+        foreach (var chunkRef in chunkRefs.DistinctBy(chunkRef => chunkRef.Name))
+        {
+            var source = new FileInfo(ChunkCache.GetCachePath(cachePath, chunkRef.Name));
+            var gtchunk = new FileInfo(Path.Combine(mapsPath, "chunks", $"{chunkRef.Name}.gtchunk"));
+            if (!source.Exists && !gtchunk.Exists)
+            {
+                _logger.Warning("Chunk file not found: {Path}", gtchunk.FullName);
+                continue;
+            }
+
+            var wantsObj = exportInputObj && !File.Exists(Path.Combine(inputDir, $"{chunkRef.Name}.obj"));
+            if (!force && !wantsObj && source.Exists)
+            {
+                var header = NavTriangleCache.ReadHeader(NavTriangleCache.GetCachePath(cachePath, chunkRef.Name));
+                if (header != null && header.IsCurrentFor(radialSegments, movementBlockers, source.Length, source.LastWriteTimeUtc.Ticks))
+                {
+                    headers[chunkRef.Name] = header;
+                    continue;
+                }
+            }
+
+            pending.Add(chunkRef);
+            costs.Add(source.Exists ? MemoryBudget.TriangulationBytes(source.Length) : MemoryBudget.ChunkBytes(gtchunk.Length));
+        }
+
+        _logger.Information("Triangles: {Current} chunk(s) current, {Pending} to triangulate", headers.Count, pending.Count);
+        MemoryBudget.Check("Triangulation", costs, jobs);
+
+        var built = new NavTriangleHeader[pending.Count];
+        Parallel.For(0, pending.Count, new ParallelOptions { MaxDegreeOfParallelism = jobs }, index =>
+        {
+            var chunkRef = pending[index];
+            try
+            {
+                built[index] = BuildTriangles(chunkRef, mapsPath, cachePath, radialSegments, movementBlockers, exportInputObj ? Path.Combine(inputDir, $"{chunkRef.Name}.obj") : null, objYUp);
+            }
+            catch (Exception e)
+            {
+                _logger.Error(e, "Failed to triangulate chunk {Name}", chunkRef.Name);
+            }
+        });
+
+        for (int i = 0; i < pending.Count; i++)
+        {
+            if (built[i] != null)
+            {
+                headers[pending[i].Name] = built[i];
+            }
+        }
+
+        return headers;
+    }
+
+    private static NavTriangleHeader BuildTriangles(ZoneChunkRef chunkRef, string mapsPath, string cachePath, int radialSegments, bool movementBlockers, string objPath, bool objYUp)
+    {
+        var gtchunkPath = Path.Combine(mapsPath, "chunks", $"{chunkRef.Name}.gtchunk");
+        var pool = new BufferPool();
+        var disp = new ThreadDispatcher(1);
+        var sim = Simulation.Create(pool, new NarrowPhaseCallbacks(), new PoseIntegratorCallbacks(new Vector3(0, 0, -8)), new SolveDescription(8, 1));
+
+        try
+        {
+            var statics = ChunkProcessor.ProcessChunk(gtchunkPath, cachePath, sim, pool, disp, false);
+            var source = new FileInfo(ChunkCache.GetCachePath(cachePath, chunkRef.Name));
+            var triangulator = new ShapeTriangulator(sim.Shapes, radialSegments);
+            var triangles = new List<NavTriangle>();
+            using var writer = new NavTriangleWriter(NavTriangleCache.GetCachePath(cachePath, chunkRef.Name), radialSegments, movementBlockers, source.Length, source.LastWriteTimeUtc.Ticks);
+            using var obj = objPath == null ? null : new InputObjWriter(objPath, chunkRef.Origin, objYUp);
+            for (int i = 0; i < statics.Length; i++)
+            {
+                triangles.Clear();
+                triangulator.Triangulate(in statics[i], triangles);
+                writer.Add(statics[i].Shape.Type, triangles);
+                obj?.Add(triangles);
+            }
+
+            var blockers = movementBlockers && File.Exists(gtchunkPath) ? ChunkProcessor.LoadMovementBlockers(gtchunkPath, sim, pool, disp) : [];
+            for (int i = 0; i < blockers.Length; i++)
+            {
+                triangles.Clear();
+                triangulator.Triangulate(in blockers[i], triangles);
+                for (int j = 0; j < triangles.Count; j++)
+                {
+                    var triangle = triangles[j];
+                    if (Vector3.Cross(triangle.B - triangle.A, triangle.C - triangle.A).Z < 0f)
+                    {
+                        triangles[j] = new NavTriangle(triangle.A, triangle.C, triangle.B);
+                    }
+                }
+
+                writer.Add(NavTriangleCache.BlockerShapeType, triangles);
+                obj?.Add(triangles);
+            }
+
+            var header = writer.Finish();
+            _logger.Information("Chunk {Name}: {Count} statics, {Blockers} movement blockers, {Triangles} triangles", chunkRef.Name, statics.Length, blockers.Length, header.TriangleCount);
+            return header;
+        }
+        finally
+        {
+            sim.Dispose();
+            pool.Clear();
+            disp.Dispose();
+        }
+    }
+
+    private static int[] BakeCells(uint zoneId, string cachePath, NavMeshZoneLayout layout, IReadOnlyList<NavMeshBuildParams> agents, NavMeshTileBuilder[] builders, float pad, bool force, int jobs)
+    {
+        var tilesPerSide = (int)(NavTriangleCache.ChunkSize / agents[0].TileSize);
+        var gridMin = new RcVec3f(layout.GridMin.X, layout.HeightMin, layout.GridMin.Y);
+        var gridMax = new RcVec3f(
+            layout.GridMin.X + (layout.CellsX * NavTriangleCache.ChunkSize),
+            layout.HeightMax,
+            layout.GridMin.Y + (layout.CellsY * NavTriangleCache.ChunkSize));
+
+        var pending = new List<(NavMeshCell Cell, long[] Stamps, bool[] Stale, long Columns)>();
+        var rebuilt = new int[agents.Count];
+        foreach (var cell in layout.Cells)
+        {
+            var stamps = new long[agents.Count];
+            var stale = new bool[agents.Count];
+            long columns = 0;
+            for (int i = 0; i < agents.Count; i++)
+            {
+                stamps[i] = layout.CellStamp(cell, agents[i]);
+                var path = NavTileCache.GetCachePath(cachePath, agents[i].FileStem(zoneId), cell.X, cell.Y);
+                stale[i] = force || NavTileCache.ReadHeader(path)?.Stamp != stamps[i];
+                if (stale[i])
+                {
+                    long side = builders[i].TileCells + (2 * builders.Where((_, other) => NavMeshTileBuilder.SharesVoxels(agents[other], agents[i])).Max(builder => builder.BorderCells));
+                    columns = Math.Max(columns, side * side);
+                    rebuilt[i]++;
+                }
+            }
+
+            if (columns > 0)
+            {
+                pending.Add((cell, stamps, stale, columns));
+            }
+        }
+
+        var costs = pending.Select(work => MemoryBudget.CellBytes(work.Cell.EstimatedTriangles, work.Columns)).ToList();
+        var options = new ParallelOptions
+        {
+            MaxDegreeOfParallelism = jobs,
+            TaskScheduler = new ConcurrentExclusiveSchedulerPair(TaskScheduler.Default, jobs).ConcurrentScheduler,
+        };
+
+        _logger.Information("Tiles: {Current} chunk cell(s) current, {Pending} to build", layout.Cells.Length - pending.Count, pending.Count);
+        MemoryBudget.Check("Tile build", costs, jobs);
+
+        int done = 0;
+        Parallel.ForEach(pending.OrderByDescending(work => work.Cell.EstimatedTriangles), options, work =>
+        {
+            var cell = work.Cell;
+            try
+            {
+                var min = cell.Min - new Vector2(pad);
+                var max = cell.Min + new Vector2(NavTriangleCache.ChunkSize + pad);
+                var vertices = new float[Math.Max(1, cell.EstimatedTriangles) * 9];
+                int filled = 0;
+                foreach (var index in cell.Excluded ? [] : cell.Sources)
+                {
+                    var source = layout.Sources[index];
+                    filled = NavTriangleCache.Read(NavTriangleCache.GetCachePath(cachePath, source.Name), source.Origin, min, max, ref vertices, filled);
+                }
+
+                var geom = filled == 0 ? null : new NavMeshInputGeometry(vertices, filled / 9, 1);
+                var summary = new List<string>();
+                foreach (var group in Enumerable.Range(0, agents.Count).Where(i => work.Stale[i]).GroupBy(i => Enumerable.Range(0, agents.Count).First(first => NavMeshTileBuilder.SharesVoxels(agents[first], agents[i]))))
+                {
+                    var members = group.ToArray();
+                    try
+                    {
+                        var tiles = geom == null
+                            ? members.Select(_ => new List<DtMeshData>()).ToArray()
+                            : NavMeshTileBuilder.BuildTiles(members.Select(i => builders[i]).ToArray(), geom, gridMin, gridMax, cell.X * tilesPerSide, cell.Y * tilesPerSide, tilesPerSide, options);
+                        for (int k = 0; k < members.Length; k++)
+                        {
+                            var stem = agents[members[k]].FileStem(zoneId);
+                            var header = NavTileCache.Save(NavTileCache.GetCachePath(cachePath, stem, cell.X, cell.Y), work.Stamps[members[k]], tiles[k]);
+                            summary.Add($"{stem} {header.TileCount} tiles {header.PolyCount} polys");
+                        }
+                    }
+                    catch (Exception e)
+                    {
+                        var stems = string.Join(", ", members.Select(i => agents[i].FileStem(zoneId)));
+                        _logger.Error(e, "Failed to build the navmesh {Stems} of cell ({X},{Y})", stems, cell.X, cell.Y);
+                        summary.Add($"{stems} failed");
+                    }
+                }
+
+                _logger.Information(
+                    "Cell ({X},{Y}): {Summary} from {Triangles} triangles ({Done}/{Total})",
+                    cell.X,
+                    cell.Y,
+                    string.Join(", ", summary),
+                    filled / 9,
+                    Interlocked.Increment(ref done),
+                    pending.Count);
+            }
+            catch (Exception e)
+            {
+                _logger.Error(e, "Failed to build the navmesh of cell ({X},{Y})", cell.X, cell.Y);
+            }
+        });
+
+        return rebuilt;
+    }
+
+    private static void Assemble(uint zoneId, string cachePath, string navmeshDir, NavMeshZoneLayout layout, NavMeshBuildParams agent, bool rebuilt, bool objYUp)
+    {
+        var stem = agent.FileStem(zoneId);
+        var navPath = Path.Combine(navmeshDir, $"{stem}.nav");
+        var tilesPerSide = (int)(NavTriangleCache.ChunkSize / agent.TileSize);
+
+        var inputStamp = NavStamp.Mix(NavStamp.Start, layout.Cells.Length);
+        var cellPaths = new List<string>();
+        long cacheLength = 0;
+        int maxPolys = 0;
+        foreach (var cell in layout.Cells)
+        {
+            var stamp = layout.CellStamp(cell, agent);
+            var path = NavTileCache.GetCachePath(cachePath, stem, cell.X, cell.Y);
+            var header = NavTileCache.ReadHeader(path);
+            if (header?.Stamp != stamp)
+            {
+                _logger.Error("The tiles of cell ({X},{Y}) are missing for {Stem} - aborting.", cell.X, cell.Y, stem);
+                return;
+            }
+
+            inputStamp = NavStamp.Mix(inputStamp, stamp);
+            if (header.TileCount > 0)
+            {
+                cellPaths.Add(path);
+                cacheLength += new FileInfo(path).Length;
+                maxPolys = Math.Max(maxPolys, header.MaxPolys);
+            }
+        }
+
+        var existing = NavMeshMetadata.Load(navmeshDir, stem);
+        var islandsPath = NavIslands.PathFor(navmeshDir, stem);
+        if (!rebuilt && File.Exists(navPath) && existing?.IsCurrentFor(agent) == true && existing.InputStamp == inputStamp && NavIslands.StampOf(islandsPath) == inputStamp)
+        {
+            _logger.Information("{Stem}.nav is current, nothing to assemble", stem);
             return;
         }
 
-        int maxTiles = NextPow2(buildResult.GridWidth * buildResult.GridHeight);
+        if (cellPaths.Count == 0)
+        {
+            _logger.Error("No navmesh tiles produced for {Stem} from {Triangles} triangles - aborting.", stem, layout.TriangleCount);
+            return;
+        }
+
+        _logger.Information("Assembling {Stem}.nav for agents of radius {Radius} and height {Height}", stem, agent.AgentRadius, agent.AgentHeight);
+        MemoryBudget.Check("Assembly", [MemoryBudget.AssemblyBytes(cacheLength)], 1);
 
         var navMesh = new DtNavMesh();
         var meshParams = new DtNavMeshParams
         {
-            orig = buildResult.GridOrigin,
-            tileWidth = builderParams.TileSize,
-            tileHeight = builderParams.TileSize,
-            maxTiles = maxTiles,
-            maxPolys = buildResult.MaxPolys,
+            orig = new RcVec3f(layout.GridMin.X, layout.HeightMin, layout.GridMin.Y),
+            tileWidth = agent.TileSize,
+            tileHeight = agent.TileSize,
+            maxTiles = NextPow2(layout.CellsX * layout.CellsY * tilesPerSide * tilesPerSide),
+            maxPolys = maxPolys,
         };
 
-        if (navMesh.Init(meshParams, 6).Failed())
+        if (navMesh.Init(meshParams, agent.MaxVertsPerPoly).Failed())
         {
             _logger.Error("Failed to init DtNavMesh");
             return;
         }
 
+        int tileCount = 0;
         int totalPolys = 0;
-        foreach (var (tx, tz, data) in tiles)
+        int detailTris = 0;
+        foreach (var path in cellPaths)
         {
-            if (navMesh.AddTile(data, 0, 0, out _).Failed())
+            foreach (var data in NavTileCache.Load(path, agent.MaxVertsPerPoly))
             {
-                _logger.Error("Failed to add tile ({Tx},{Tz}) to DtNavMesh", tx, tz);
-                return;
-            }
+                if (navMesh.AddTile(data, 0, 0, out _).Failed())
+                {
+                    _logger.Error("Failed to add tile ({Tx},{Tz}) to DtNavMesh", data.header.x, data.header.y);
+                    return;
+                }
 
-            totalPolys += data.header.polyCount;
-            _logger.Information("Tile ({Tx},{Tz}): {Polys} polys, {Verts} verts", tx, tz, data.header.polyCount, data.header.vertCount);
+                tileCount++;
+                totalPolys += data.header.polyCount;
+                detailTris += data.header.detailTriCount;
+            }
         }
 
-        var navPath = Path.Combine(navmeshDir, $"{stem}.nav");
         using (var fs = File.Create(navPath))
         using (var bw = new BinaryWriter(fs))
         {
             new DtMeshSetWriter().Write(bw, navMesh, RcByteOrder.LITTLE_ENDIAN, false);
         }
 
-        _logger.Information("Navmesh written: {Path} ({Tiles} tiles, {Polys} polys, {DetailTris} detail tris)", navPath, tiles.Count, totalPolys, buildResult.DetailTriCount);
+        _logger.Information("Navmesh written: {Path} ({Tiles} tiles, {Polys} polys, {DetailTris} detail tris)", navPath, tileCount, totalPolys, detailTris);
+
+        var islands = NavIslands.Build(navMesh, agent.ComputeHash(), inputStamp);
+        islands.Save(islandsPath);
+        _logger.Information(
+            "Islands written: {Path} ({Islands} islands, the largest {Largest} of {Polys} polys, {Drops} drop connections between islands)",
+            islandsPath,
+            islands.Count,
+            islands.Count == 0 ? 0 : islands.PolyCounts.Max(),
+            islands.PolyCounts.Sum(),
+            islands.Drops.Length);
 
         var metadata = new NavMeshMetadata
         {
-            ParamsHash = builderParams.ComputeHash(),
+            ParamsHash = agent.ComputeHash(),
+            InputStamp = inputStamp,
             ZoneId = zoneId,
-            TileCount = tiles.Count,
+            TileCount = tileCount,
             PolyCount = totalPolys,
-            DetailTriCount = buildResult.DetailTriCount,
+            DetailTriCount = detailTris,
+            OriginX = meshParams.orig.X,
+            OriginY = meshParams.orig.Y,
+            OriginZ = meshParams.orig.Z,
+            TileSize = agent.TileSize,
+            MaxTiles = meshParams.maxTiles,
+            MaxPolys = meshParams.maxPolys,
+            CellsX = layout.CellsX,
+            CellsY = layout.CellsY,
             BuiltUtc = DateTime.UtcNow,
         };
 
         metadata.Save(navmeshDir, stem);
         _logger.Information("Navmesh metadata written: {Path} (params hash {Hash})", NavMeshMetadata.PathFor(navmeshDir, stem), metadata.ParamsHash);
 
-        ExportObj(tiles.ToList(), Path.Combine(navmeshDir, $"{stem}.obj"), objYUp);
+        ExportObj(navMesh, Path.Combine(navmeshDir, $"{stem}.obj"), objYUp);
     }
 
     private static void SelfTest(string navPath)
@@ -320,21 +536,27 @@ public static class NavMeshBaker
     ///     surface, so the result looks like what Recast's editor draws; falls back to fan-triangulating
     ///     the coarse polygons for tiles that have no detail triangles.
     /// </summary>
-    private static void ExportObj(List<(int TileX, int TileZ, DtMeshData Data)> tiles, string objPath, bool yUp)
+    private static void ExportObj(DtNavMesh navMesh, string objPath, bool yUp)
     {
-        var sb = new System.Text.StringBuilder();
-        sb.AppendLine(yUp ? "# Navmesh OBJ export (Recast space, Y-up)" : "# Navmesh OBJ export (world space, Z-up)");
+        using var sb = new StreamWriter(objPath);
+        sb.WriteLine(yUp ? "# Navmesh OBJ export (Recast space, Y-up)" : "# Navmesh OBJ export (world space, Z-up)");
         int vertexOffset = 0;
         int detailTriangles = 0;
         int polyTriangles = 0;
-        foreach (var (_, _, data) in tiles)
+        for (int tileIndex = 0; tileIndex < navMesh.GetMaxTiles(); tileIndex++)
         {
+            var data = navMesh.GetTile(tileIndex)?.data;
+            if (data?.header == null)
+            {
+                continue;
+            }
+
             var verts = data.verts;
             for (int i = 0; i < data.header.vertCount; i++)
             {
                 if (yUp)
                 {
-                    sb.AppendLine($"v {verts[i * 3]:F3} {verts[(i * 3) + 1]:F3} {verts[(i * 3) + 2]:F3}");
+                    sb.WriteLine($"v {verts[i * 3]:F3} {verts[(i * 3) + 1]:F3} {verts[(i * 3) + 2]:F3}");
                 }
                 else
                 {
@@ -342,7 +564,7 @@ public static class NavMeshBaker
                     float x = verts[i * 3];
                     float worldZ = verts[(i * 3) + 1];
                     float worldY = verts[(i * 3) + 2];
-                    sb.AppendLine($"v {x:F3} {worldY:F3} {worldZ:F3}");
+                    sb.WriteLine($"v {x:F3} {worldY:F3} {worldZ:F3}");
                 }
             }
 
@@ -353,14 +575,14 @@ public static class NavMeshBaker
                 var dv = data.detailVerts;
                 if (yUp)
                 {
-                    sb.AppendLine($"v {dv[i * 3]:F3} {dv[(i * 3) + 1]:F3} {dv[(i * 3) + 2]:F3}");
+                    sb.WriteLine($"v {dv[i * 3]:F3} {dv[(i * 3) + 1]:F3} {dv[(i * 3) + 2]:F3}");
                 }
                 else
                 {
                     float x = dv[i * 3];
                     float worldZ = dv[(i * 3) + 1];
                     float worldY = dv[(i * 3) + 2];
-                    sb.AppendLine($"v {x:F3} {worldY:F3} {worldZ:F3}");
+                    sb.WriteLine($"v {x:F3} {worldY:F3} {worldZ:F3}");
                 }
             }
 
@@ -387,7 +609,7 @@ public static class NavMeshBaker
                         }
 
                         // OBJ vertex indices are 1-based
-                        sb.AppendLine($"f {indices[0] + 1} {indices[1] + 1} {indices[2] + 1}");
+                        sb.WriteLine($"f {indices[0] + 1} {indices[1] + 1} {indices[2] + 1}");
                         detailTriangles++;
                     }
 
@@ -396,7 +618,7 @@ public static class NavMeshBaker
 
                 for (int j = 2; j < poly.vertCount; j++)
                 {
-                    sb.AppendLine($"f {poly.verts[0] + vertexOffset + 1} {poly.verts[j - 1] + vertexOffset + 1} {poly.verts[j] + vertexOffset + 1}");
+                    sb.WriteLine($"f {poly.verts[0] + vertexOffset + 1} {poly.verts[j - 1] + vertexOffset + 1} {poly.verts[j] + vertexOffset + 1}");
                     polyTriangles++;
                 }
             }
@@ -404,135 +626,44 @@ public static class NavMeshBaker
             vertexOffset += data.header.vertCount + data.header.detailVertCount;
         }
 
-        File.WriteAllText(objPath, sb.ToString());
         _logger.Information("OBJ export: {Path} ({Detail} detail tris, {Polys} polygon tris)", objPath, detailTriangles, polyTriangles);
     }
 
-    private static void ExportInputObj(IReadOnlyList<NavTriangle> triangles, string objPath, bool yUp)
+    private static Dictionary<int, NavWindingCounts> MergeWindingAudits(IEnumerable<Dictionary<int, NavWindingCounts>> chunkAudits)
     {
-        var sb = new System.Text.StringBuilder();
-        sb.AppendLine(yUp ? "# Input geometry OBJ (Recast space, Y-up)" : "# Input geometry OBJ (world space, Z-up)");
-        int idx = 1;
-        foreach (var tri in triangles)
-        {
-            if (yUp)
-            {
-                sb.AppendLine($"v {tri.A.X:F3} {tri.A.Z:F3} {tri.A.Y:F3}");
-                sb.AppendLine($"v {tri.B.X:F3} {tri.B.Z:F3} {tri.B.Y:F3}");
-                sb.AppendLine($"v {tri.C.X:F3} {tri.C.Z:F3} {tri.C.Y:F3}");
-            }
-            else
-            {
-                sb.AppendLine($"v {tri.A.X:F3} {tri.A.Y:F3} {tri.A.Z:F3}");
-                sb.AppendLine($"v {tri.B.X:F3} {tri.B.Y:F3} {tri.B.Z:F3}");
-                sb.AppendLine($"v {tri.C.X:F3} {tri.C.Y:F3} {tri.C.Z:F3}");
-            }
-
-            sb.AppendLine($"f {idx} {idx + 1} {idx + 2}");
-            idx += 3;
-        }
-
-        File.WriteAllText(objPath, sb.ToString());
-        _logger.Information("Input OBJ export: {Path} ({Count} tris)", objPath, triangles.Count);
-    }
-
-    /// <summary>
-    ///     Buckets the triangles a static contributed by the sign of their world-space normal's Z
-    ///     component. The bake accepts FacingDown and rejects FacingUp (see NavMeshTileBuilder's
-    ///     world Z-up → Recast Y-up axis swap), so FacingUp is the count of surfaces that should be
-    ///     walkable but are not.
-    /// </summary>
-    private static void AccumulateWindingAudit(
-        Dictionary<int, WindingCounts> audit,
-        int shapeTypeId,
-        List<NavTriangle> triangles,
-        int start,
-        int end)
-    {
-        if (!audit.TryGetValue(shapeTypeId, out var counts))
-        {
-            counts = new WindingCounts();
-            audit[shapeTypeId] = counts;
-        }
-
-        for (int i = start; i < end; i++)
-        {
-            var tri = triangles[i];
-            var normal = Vector3.Cross(tri.B - tri.A, tri.C - tri.A);
-            var length = normal.Length();
-            if (length < 1e-9f)
-            {
-                continue;
-            }
-
-            counts.Total++;
-            var upness = normal.Z / length;
-
-            // Only classify surfaces flat enough to walk on; walls and cliffs are neither up nor down.
-            if (MathF.Abs(upness) <= 0.7071f)
-            {
-                counts.Steep++;
-            }
-            else if (upness > 0f)
-            {
-                counts.FacingUp++;
-            }
-            else
-            {
-                counts.FacingDown++;
-            }
-        }
-    }
-
-    private static Dictionary<int, WindingCounts> MergeWindingAudits(Dictionary<int, WindingCounts>[] chunkAudits)
-    {
-        var merged = new Dictionary<int, WindingCounts>();
+        var merged = new Dictionary<int, NavWindingCounts>();
         foreach (var chunkAudit in chunkAudits)
         {
-            if (chunkAudit == null)
-            {
-                continue;
-            }
-
             foreach (var (typeId, counts) in chunkAudit)
             {
-                if (!merged.TryGetValue(typeId, out var total))
-                {
-                    total = new WindingCounts();
-                    merged[typeId] = total;
-                }
-
+                merged.TryGetValue(typeId, out var total);
                 total.Total += counts.Total;
                 total.FacingUp += counts.FacingUp;
                 total.FacingDown += counts.FacingDown;
                 total.Steep += counts.Steep;
+                merged[typeId] = total;
             }
         }
 
         return merged;
     }
 
-    private static void LogWindingAudit(Dictionary<int, WindingCounts> audit, float slopeThreshold, NavMeshBuildResult result)
+    private static void LogWindingAudit(Dictionary<int, NavWindingCounts> audit, float slopeThreshold)
     {
-        _logger.Information(
-            "Recast walkability of the {Total} input triangles: {Walkable} accepted, {UpRejected} rejected with an upward-facing normal, {Steep} rejected as too steep",
-            result.WalkableTriangles + result.UpFacingRejectedTriangles + result.SteepTriangles,
-            result.WalkableTriangles,
-            result.UpFacingRejectedTriangles,
-            result.SteepTriangles);
-
-        if (result.WalkableTriangles == 0)
+        long walkable = audit.Values.Sum(counts => (long)counts.FacingDown);
+        long upFacing = audit.Values.Sum(counts => (long)counts.FacingUp);
+        if (walkable == 0)
         {
             _logger.Error(
                 "ZERO walkable triangles — the input winding convention does not match the bake's. No navmesh will be produced.");
         }
 
-        if (result.UpFacingRejectedTriangles > result.WalkableTriangles)
+        if (upFacing > walkable)
         {
             _logger.Warning(
                 "More surfaces were rejected for facing up ({Up}) than accepted ({Accepted}) — the bake is generating navmesh on undersides rather than tops.",
-                result.UpFacingRejectedTriangles,
-                result.WalkableTriangles);
+                upFacing,
+                walkable);
         }
 
         _logger.Information("Winding audit by shape type (walkable slope limit {Slope:F0} degrees):", slopeThreshold);
@@ -550,6 +681,11 @@ public static class NavMeshBaker
 
     private static string ShapeTypeName(int typeId)
     {
+        if (typeId == NavTriangleCache.BlockerShapeType)
+        {
+            return "Blocker";
+        }
+
         if (typeId == Mesh.Id)
         {
             return "Mesh";
@@ -609,11 +745,41 @@ public static class NavMeshBaker
         return p;
     }
 
-    private sealed class WindingCounts
+    private sealed class InputObjWriter : IDisposable
     {
-        public int Total;
-        public int FacingUp;
-        public int FacingDown;
-        public int Steep;
+        private readonly StreamWriter _writer;
+        private readonly Vector3 _origin;
+        private readonly bool _yUp;
+        private int _index = 1;
+
+        public InputObjWriter(string objPath, Vector3 origin, bool yUp)
+        {
+            _writer = new StreamWriter(objPath);
+            _origin = origin;
+            _yUp = yUp;
+            _writer.WriteLine(yUp ? "# Input geometry OBJ (Recast space, Y-up)" : "# Input geometry OBJ (world space, Z-up)");
+        }
+
+        public void Add(List<NavTriangle> triangles)
+        {
+            foreach (var tri in triangles)
+            {
+                WriteVertex(tri.A + _origin);
+                WriteVertex(tri.B + _origin);
+                WriteVertex(tri.C + _origin);
+                _writer.WriteLine($"f {_index} {_index + 1} {_index + 2}");
+                _index += 3;
+            }
+        }
+
+        public void Dispose()
+        {
+            _writer.Dispose();
+        }
+
+        private void WriteVertex(Vector3 v)
+        {
+            _writer.WriteLine(_yUp ? $"v {v.X:F3} {v.Z:F3} {v.Y:F3}" : $"v {v.X:F3} {v.Y:F3} {v.Z:F3}");
+        }
     }
 }

@@ -2,7 +2,9 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Numerics;
+using DotRecast.Core.Numerics;
 using DotRecast.Detour;
 using DotRecast.Detour.Crowd;
 using GameServer.Entities.Character;
@@ -34,6 +36,7 @@ public sealed class CrowdNavigationService
 
     // How far a goal is snapped onto the mesh. A goal off the mesh has no poly to route to.
     private const float _goalSnapRadius = 5f;
+    private const float _goalSnapHeight = 30f;
 
     // Below this distance the crowd's own integration is already tracking the body, so re-syncing would only
     // fight the snap the crowd just performed.
@@ -43,6 +46,28 @@ public sealed class CrowdNavigationService
     // than this steers as if it had this radius.
     private const float _maxAgentRadius = 8f;
 
+    private const float _plannedSpeedLimit = 1.5f;
+    private const float _minPushSpeed = 0.3f;
+    private const float _reachableSnapRadius = 15f;
+    private const int _dropFilterType = 0;
+    private const int _noDropFilterType = 1;
+    private const float _yieldRadius = 0.05f;
+    private const float _jamOverlapShare = 0.9f;
+    private const float _slotShareRadius = 1f;
+    private const float _slotSpacing = 2.4f;
+    private const float _slotAngle = 2.3999631f;
+    private const int _spareSlots = 8;
+    private const float _slotMoveGain = 0.5f;
+    private const float _parkedSlack = 3f;
+    private const float _collisionQueryReach = 8f;
+    private const float _obstacleMeshGap = 2f;
+    private const float _minObstacleRadius = 0.3f;
+    private const int _pathQueueSize = 128;
+    private const int _pathIterationsPerUpdate = 2000;
+    private const int _pathIterationsPerRequest = 1000;
+    private const float _goalSlideDistance = 8f;
+    private const float _goalSlideTolerance = 0.5f;
+
     // Crowd steps between Debug-level cadence logs
     private const int _logCadenceTicks = 100;
 
@@ -51,14 +76,22 @@ public sealed class CrowdNavigationService
     private readonly GameServerSettings _settings;
     private readonly ILogger _logger;
     private readonly DtQueryDefaultFilter _queryFilter = new();
+    private readonly DtQueryDefaultFilter _noDropFilter = new(0xffff, NavMeshBuildParams.DropLinkFlag, [.. Enumerable.Repeat(1f, 64)]);
     private readonly Dictionary<ulong, DtCrowdAgent> _agents = [];
     private readonly List<ulong> _staleScratch = [];
     private readonly HashSet<ulong> _refusedNotice = [];
+    private readonly Dictionary<ulong, DtCrowdAgent> _obstacles = [];
+    private readonly HashSet<ulong> _obstaclesSeen = [];
+    private readonly Dictionary<int, (Vector3 Goal, int Index, DtCrowdAgent Agent)> _slots = [];
+    private readonly HashSet<int> _slotsTaken = [];
+    private readonly Dictionary<int, float> _yielding = [];
+    private readonly long[] _slotVisited = new long[16];
 
     private Vector3[] _preUpdatePos = [];
-    private Vector3[] _deoverlap = [];
+    private Vector3[] _planned = [];
 
     private DtCrowd? _crowd;
+    private DtNavMeshQuery? _slideQuery;
     private int _updateCount;
     private double _cadenceMs;
 
@@ -68,12 +101,15 @@ public sealed class CrowdNavigationService
         _agent = agent;
         _settings = settings;
         _logger = Log.Logger.ForContext<CrowdNavigationService>();
+        _queryFilter.SetExcludeFlags(settings.NavMeshDropLinks ? 0 : NavMeshBuildParams.DropLinkFlag);
     }
 
     /// <summary>True when the crowd is switched on and the zone has a navmesh to run it on.</summary>
     public bool IsEnabled => _settings.CrowdNavigation && _navMesh.IsLoaded;
 
     public int AgentCount => _agents.Count;
+
+    public int ObstacleCount => _obstacles.Count;
 
     /// <summary>
     ///     Returns the NPC's crowd agent, creating it on first use.
@@ -84,7 +120,7 @@ public sealed class CrowdNavigationService
     /// <param name="maxSpeed">The NPC's current target speed.</param>
     /// <param name="maxAcceleration">The NPC's maximum acceleration.</param>
     /// <returns>The agent, or null when the crowd is unavailable and the caller should steer itself.</returns>
-    public DtCrowdAgent? AcquireAgent(ulong entityId, Vector3 position, BodySize body, float maxSpeed, float maxAcceleration)
+    public DtCrowdAgent? AcquireAgent(ulong entityId, Vector3 position, BodySize body, float maxSpeed, float maxAcceleration, bool dropLinks = true)
     {
         if (!IsEnabled)
         {
@@ -117,7 +153,9 @@ public sealed class CrowdNavigationService
             return null;
         }
 
-        var agent = _crowd!.AddAgent(NavMeshService.ToRc(onMesh), BuildParams(Math.Clamp(body.Radius, _agent.AgentRadius, _maxAgentRadius), Math.Max(body.Height, _agent.AgentHeight), maxSpeed, maxAcceleration));
+        var option = BuildParams(Math.Clamp(body.Radius, _agent.AgentRadius, _maxAgentRadius), Math.Max(body.Height, _agent.AgentHeight), maxSpeed, maxAcceleration);
+        option.queryFilterType = dropLinks ? _dropFilterType : _noDropFilterType;
+        var agent = _crowd!.AddAgent(NavMeshService.ToRc(onMesh), option);
         if (agent == null)
         {
             return null;
@@ -137,6 +175,8 @@ public sealed class CrowdNavigationService
             return;
         }
 
+        _slots.Remove(agent.idx);
+        _yielding.Remove(agent.idx);
         _crowd.RemoveAgent(agent);
     }
 
@@ -175,27 +215,255 @@ public sealed class CrowdNavigationService
     /// <param name="agent">The agent to re-target.</param>
     /// <param name="goal">The world-space goal.</param>
     /// <returns>True when a goal was submitted; false when the goal is not on the mesh at all.</returns>
-    public bool RequestGoal(DtCrowdAgent agent, Vector3 goal)
+    public bool RequestGoal(DtCrowdAgent agent, Vector3 goal, out Vector3 assigned)
     {
+        assigned = goal;
         if (_crowd == null)
         {
             return false;
         }
 
-        if (!_navMesh.FindNearestPoly(goal, _goalSnapRadius, out var polyRef, out _))
+        _navMesh.RequireRoute(NavMeshService.FromRc(agent.npos), goal);
+        if (!_navMesh.FindNearestPoly(goal, _goalSnapRadius, _goalSnapHeight, out var polyRef, out var onMesh))
         {
+            _slots.Remove(agent.idx);
             _crowd.ResetMoveTarget(agent);
             return false;
         }
 
-        return _crowd.RequestMoveTarget(agent, polyRef, NavMeshService.ToRc(goal));
+        int ownArea = _navMesh.AreaOf(agent.corridor.GetFirstPoly());
+        bool dropLinks = agent.option.queryFilterType == _dropFilterType;
+        if (!_navMesh.CanReach(ownArea, _navMesh.AreaOf(polyRef), dropLinks) && _navMesh.FindNearestReachable(goal, _reachableSnapRadius, ownArea, dropLinks, out var reachRef, out var reachPoint))
+        {
+            polyRef = reachRef;
+            onMesh = reachPoint;
+        }
+
+        var slot = PickSlot(agent, goal);
+        _slots[agent.idx] = (goal, slot, agent);
+        var target = SlotPoint(agent, NavMeshService.ToRc(onMesh), slot, ref polyRef);
+        assigned = NavMeshService.FromRc(target);
+        if (TrySlideGoal(agent, target))
+        {
+            return true;
+        }
+
+        return _crowd.RequestMoveTarget(agent, polyRef, target);
+    }
+
+    public void SyncObstacle(ulong entityId, Vector3 position, Vector3 velocity, float radius, float height)
+    {
+        if (!IsEnabled || !TryEnsureCrowd() || !_obstaclesSeen.Add(entityId))
+        {
+            return;
+        }
+
+        if (!_navMesh.FindNearestPoly(position, MathF.Max(radius, _obstacleMeshGap), out _, out var onMesh))
+        {
+            _obstaclesSeen.Remove(entityId);
+            return;
+        }
+
+        if (!_obstacles.TryGetValue(entityId, out var agent))
+        {
+            radius = Math.Clamp(radius, _minObstacleRadius, _maxAgentRadius);
+            agent = _crowd!.AddAgent(NavMeshService.ToRc(onMesh), new DtCrowdAgentParams
+            {
+                radius = radius,
+                height = MathF.Max(height, 0.5f),
+                maxAcceleration = 0f,
+                maxSpeed = 0f,
+                collisionQueryRange = radius,
+                pathOptimizationRange = 0f,
+                separationWeight = 0f,
+                updateFlags = 0,
+                obstacleAvoidanceType = _obstacleAvoidanceType,
+                queryFilterType = 0,
+            });
+            if (agent == null)
+            {
+                _obstaclesSeen.Remove(entityId);
+                return;
+            }
+
+            _obstacles[entityId] = agent;
+        }
+
+        agent.npos = NavMeshService.ToRc(onMesh);
+        agent.vel = new RcVec3f(velocity.X, 0f, velocity.Y);
+    }
+
+    public void EndObstacleSync()
+    {
+        if (_obstacles.Count > 0)
+        {
+            _staleScratch.Clear();
+            foreach (var (entityId, _) in _obstacles)
+            {
+                if (!_obstaclesSeen.Contains(entityId))
+                {
+                    _staleScratch.Add(entityId);
+                }
+            }
+
+            foreach (var entityId in _staleScratch)
+            {
+                _crowd!.RemoveAgent(_obstacles[entityId]);
+                _obstacles.Remove(entityId);
+            }
+        }
+
+        _obstaclesSeen.Clear();
+    }
+
+    public bool HasRoute(DtCrowdAgent agent)
+    {
+        return agent.state != DtCrowdAgentState.DT_CROWDAGENT_STATE_INVALID
+            && agent.targetState is not (DtMoveRequestState.DT_CROWDAGENT_TARGET_NONE or DtMoveRequestState.DT_CROWDAGENT_TARGET_FAILED);
     }
 
     /// <summary>Clears an agent's goal so it stands still but stays registered as an obstacle for the others.</summary>
     /// <param name="agent">The agent to clear.</param>
-    public void ResetGoal(DtCrowdAgent agent)
+    public bool IsYielding(DtCrowdAgent agent)
     {
+        return _yielding.ContainsKey(agent.idx);
+    }
+
+    public bool TryYield(DtCrowdAgent agent)
+    {
+        if (_yielding.ContainsKey(agent.idx))
+        {
+            return true;
+        }
+
+        for (int i = 0; i < agent.nneis; i++)
+        {
+            var other = agent.neis[i].agent;
+            if (_yielding.ContainsKey(other.idx) || other.targetState != DtMoveRequestState.DT_CROWDAGENT_TARGET_VALID)
+            {
+                continue;
+            }
+
+            var reach = (agent.option.radius + other.option.radius) * _jamOverlapShare;
+            if (FlatDistanceSquared(agent.npos, other.npos) < reach * reach)
+            {
+                _yielding[agent.idx] = agent.option.radius;
+                agent.option.radius = _yieldRadius;
+                agent.option.maxSpeed = 0f;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public bool CanEndYield(DtCrowdAgent agent)
+    {
+        if (_crowd == null || !_yielding.TryGetValue(agent.idx, out var radius))
+        {
+            return true;
+        }
+
+        foreach (var other in _crowd.GetActiveAgents())
+        {
+            if (other.idx == agent.idx || _yielding.ContainsKey(other.idx) || other.targetState != DtMoveRequestState.DT_CROWDAGENT_TARGET_VALID)
+            {
+                continue;
+            }
+
+            var reach = radius + other.option.radius;
+            if (FlatDistanceSquared(agent.npos, other.npos) < reach * reach)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    public void EndYield(DtCrowdAgent agent)
+    {
+        if (_yielding.Remove(agent.idx, out var radius))
+        {
+            agent.option.radius = radius;
+        }
+    }
+
+    public void ResetGoal(DtCrowdAgent agent, bool keepSlot = false)
+    {
+        EndYield(agent);
+        if (!keepSlot)
+        {
+            _slots.Remove(agent.idx);
+        }
+
         _crowd?.ResetMoveTarget(agent);
+    }
+
+    public float GoalFootprint(DtCrowdAgent agent)
+    {
+        if (!_slots.TryGetValue(agent.idx, out var own))
+        {
+            return 0f;
+        }
+
+        int outermost = own.Index;
+        foreach (var slot in _slots.Values)
+        {
+            if (SharesGoal(slot.Goal, own.Goal))
+            {
+                outermost = Math.Max(outermost, slot.Index);
+            }
+        }
+
+        return (agent.option.radius * _slotSpacing * MathF.Sqrt(outermost)) + (agent.option.radius * 2f);
+    }
+
+    public bool TryMoveToNearestSlot(DtCrowdAgent agent, Vector3 position, out Vector3 assigned)
+    {
+        assigned = default;
+        if (_crowd == null || !_slots.TryGetValue(agent.idx, out var own)
+            || !_navMesh.FindNearestPoly(own.Goal, _goalSnapRadius, _goalSnapHeight, out var goalRef, out var onMesh))
+        {
+            return false;
+        }
+
+        CollectTakenSlots(agent, own.Goal);
+        var centre = NavMeshService.ToRc(onMesh);
+        var at = new Vector2(position.X, position.Y);
+        long ownRef = goalRef;
+        var ownPoint = SlotPoint(agent, centre, own.Index, ref ownRef);
+        float best = Vector2.Distance(at, new Vector2(ownPoint.X, ownPoint.Z)) - _slotMoveGain;
+        int bestSlot = -1;
+        long bestRef = 0;
+        var bestPoint = default(RcVec3f);
+        for (int slot = 0; slot < _slotsTaken.Count + 1 + _spareSlots; slot++)
+        {
+            if (slot == own.Index || _slotsTaken.Contains(slot))
+            {
+                continue;
+            }
+
+            long slotRef = goalRef;
+            var point = SlotPoint(agent, centre, slot, ref slotRef);
+            float distance = Vector2.Distance(at, new Vector2(point.X, point.Z));
+            if (distance < best)
+            {
+                best = distance;
+                bestSlot = slot;
+                bestRef = slotRef;
+                bestPoint = point;
+            }
+        }
+
+        if (bestSlot < 0)
+        {
+            return false;
+        }
+
+        _slots[agent.idx] = (own.Goal, bestSlot, agent);
+        assigned = NavMeshService.FromRc(bestPoint);
+        return TrySlideGoal(agent, bestPoint) || _crowd.RequestMoveTarget(agent, bestRef, bestPoint);
     }
 
     /// <summary>
@@ -262,15 +530,11 @@ public sealed class CrowdNavigationService
         foreach (var agent in agents)
         {
             var before = _preUpdatePos[agent.idx];
-            var vel = agent.vel;
             var after = NavMeshService.FromRc(agent.npos);
-            var predicted = new Vector3(
-                before.X + (vel.X * dt),
-                before.Z + (vel.Z * dt),
-                before.Y + (vel.Y * dt));
-
-            // Horizontal only: vertical placement is gravity and the ground probe's job.
-            _deoverlap[agent.idx] = new Vector3(after.X - predicted.X, after.Y - predicted.Y, 0f);
+            var planned = new Vector3((after.X - before.X) / dt, (after.Y - before.Y) / dt, 0f);
+            var limit = agent.option.maxSpeed * _plannedSpeedLimit;
+            var speed = planned.Length();
+            _planned[agent.idx] = speed > limit && speed > 0f ? planned * (limit / speed) : planned;
         }
 
         LogCadence(agents, start, dt);
@@ -298,28 +562,25 @@ public sealed class CrowdNavigationService
             return false;
         }
 
-        var vel = agent.vel;
-        velocity = new Vector3(vel.X, vel.Z, 0f);
-        return true;
-    }
-
-    /// <summary>
-    ///     The positional correction the crowd applied to de-overlap this agent this tick, beyond what its own
-    ///     velocity explains. Horizontal, world Z-up.
-    /// </summary>
-    /// <param name="agent">The agent to read.</param>
-    /// <param name="delta">Receives the horizontal correction in world units.</param>
-    /// <returns>True when a correction was recorded for this agent.</returns>
-    public bool TryGetDeoverlap(DtCrowdAgent agent, out Vector3 delta)
-    {
-        delta = Vector3.Zero;
-        if (agent.idx >= _deoverlap.Length)
+        if (agent.idx >= _planned.Length)
         {
             return false;
         }
 
-        delta = _deoverlap[agent.idx];
-        return delta.LengthSquared() > 1e-6f;
+        velocity = _planned[agent.idx];
+        return true;
+    }
+
+    public bool TryReadPush(DtCrowdAgent agent, out Vector3 velocity)
+    {
+        velocity = Vector3.Zero;
+        if (agent.state == DtCrowdAgentState.DT_CROWDAGENT_STATE_INVALID || agent.idx >= _planned.Length)
+        {
+            return false;
+        }
+
+        velocity = _planned[agent.idx];
+        return velocity.LengthSquared() > _minPushSpeed * _minPushSpeed;
     }
 
     /// <summary>
@@ -331,8 +592,117 @@ public sealed class CrowdNavigationService
     /// <param name="maxAcceleration">The NPC's maximum acceleration.</param>
     public void SetSpeed(DtCrowdAgent agent, float maxSpeed, float maxAcceleration)
     {
-        agent.option.maxSpeed = maxSpeed;
+        agent.option.maxSpeed = _yielding.ContainsKey(agent.idx) ? 0f : maxSpeed;
         agent.option.maxAcceleration = maxAcceleration;
+    }
+
+    private static float FlatDistanceSquared(RcVec3f a, RcVec3f b)
+    {
+        var dx = a.X - b.X;
+        var dz = a.Z - b.Z;
+        return (dx * dx) + (dz * dz);
+    }
+
+    private static bool SharesGoal(Vector3 a, Vector3 b)
+    {
+        var dx = a.X - b.X;
+        var dy = a.Y - b.Y;
+        return (dx * dx) + (dy * dy) <= _slotShareRadius * _slotShareRadius;
+    }
+
+    private RcVec3f SlotPoint(DtCrowdAgent agent, RcVec3f centre, int slot, ref long polyRef)
+    {
+        if (slot <= 0)
+        {
+            return centre;
+        }
+
+        var distance = agent.option.radius * _slotSpacing * MathF.Sqrt(slot);
+        var angle = slot * _slotAngle;
+        var wanted = new RcVec3f(centre.X + (MathF.Cos(angle) * distance), centre.Y, centre.Z + (MathF.Sin(angle) * distance));
+        if (_slideQuery!.MoveAlongSurface(polyRef, centre, wanted, _queryFilter, out var reached, _slotVisited, out var visited, _slotVisited.Length).Failed() || visited == 0)
+        {
+            return centre;
+        }
+
+        polyRef = _slotVisited[visited - 1];
+        if (_slideQuery.GetPolyHeight(polyRef, reached, out var height).Succeeded())
+        {
+            reached.Y = height;
+        }
+
+        return reached;
+    }
+
+    private void CollectTakenSlots(DtCrowdAgent agent, Vector3 goal)
+    {
+        _slotsTaken.Clear();
+        foreach (var (index, slot) in _slots)
+        {
+            if (index == agent.idx || !SharesGoal(slot.Goal, goal))
+            {
+                continue;
+            }
+
+            var reach = (slot.Agent.option.radius * _slotSpacing * MathF.Sqrt(slot.Index)) + _parkedSlack;
+            var dx = slot.Agent.npos.X - goal.X;
+            var dy = slot.Agent.npos.Z - goal.Y;
+            if (slot.Agent.targetState != DtMoveRequestState.DT_CROWDAGENT_TARGET_NONE || (dx * dx) + (dy * dy) <= reach * reach)
+            {
+                _slotsTaken.Add(slot.Index);
+            }
+        }
+    }
+
+    private int PickSlot(DtCrowdAgent agent, Vector3 goal)
+    {
+        CollectTakenSlots(agent, goal);
+
+        if (_slotsTaken.Count == 0)
+        {
+            return 0;
+        }
+
+        if (_slots.TryGetValue(agent.idx, out var own) && !_slotsTaken.Contains(own.Index))
+        {
+            return own.Index;
+        }
+
+        var free = 0;
+        while (_slotsTaken.Contains(free))
+        {
+            free++;
+        }
+
+        return free;
+    }
+
+    private bool TrySlideGoal(DtCrowdAgent agent, RcVec3f target)
+    {
+        if (agent.targetState != DtMoveRequestState.DT_CROWDAGENT_TARGET_VALID || agent.partial || _slideQuery == null)
+        {
+            return false;
+        }
+
+        if (RcVec3f.DistanceSquared(agent.targetPos, target) > _goalSlideDistance * _goalSlideDistance)
+        {
+            return false;
+        }
+
+        if (!agent.corridor.MoveTargetPosition(target, _slideQuery, agent.option.queryFilterType == _noDropFilterType ? _noDropFilter : _queryFilter))
+        {
+            return false;
+        }
+
+        var reached = agent.corridor.GetTarget();
+        if (((reached.X - target.X) * (reached.X - target.X)) + ((reached.Z - target.Z) * (reached.Z - target.Z)) > _goalSlideTolerance * _goalSlideTolerance)
+        {
+            return false;
+        }
+
+        agent.targetPos = reached;
+        agent.targetRef = agent.corridor.GetLastPoly();
+        return true;
     }
 
     private bool TryEnsureCrowd()
@@ -350,10 +720,16 @@ public sealed class CrowdNavigationService
 
         // The filter factory is indexed by queryFilterType; every agent uses type 0, and PIN has no custom
         // filtering, so the crowd pathfinds with the same stock filter NavMeshService uses.
+        _slideQuery = new DtNavMeshQuery(mesh);
         _crowd = new DtCrowd(
-            new DtCrowdConfig(_maxAgentRadius),
+            new DtCrowdConfig(_maxAgentRadius)
+            {
+                pathQueueSize = _pathQueueSize,
+                maxFindPathIterations = _pathIterationsPerUpdate,
+                maxTargetFindPathIterations = _pathIterationsPerRequest,
+            },
             mesh,
-            _ => _queryFilter);
+            type => type == _noDropFilterType ? _noDropFilter : _queryFilter);
 
         _logger.Information(
             "Crowd navigation enabled: agentRadius={Radius} agentHeight={Height} separationWeight={Separation}",
@@ -384,7 +760,7 @@ public sealed class CrowdNavigationService
             height = height,
             maxAcceleration = maxAcceleration,
             maxSpeed = maxSpeed,
-            collisionQueryRange = radius * _collisionQueryRangeFactor,
+            collisionQueryRange = MathF.Min(radius * _collisionQueryRangeFactor, (radius * 2f) + _collisionQueryReach),
             pathOptimizationRange = radius * _pathOptimizationRangeFactor,
             separationWeight = _settings.CrowdSeparationWeight,
             updateFlags = config.GetUpdateFlags(),
@@ -405,7 +781,7 @@ public sealed class CrowdNavigationService
         {
             var size = maxIndex + 64;
             Array.Resize(ref _preUpdatePos, size);
-            Array.Resize(ref _deoverlap, size);
+            Array.Resize(ref _planned, size);
         }
     }
 

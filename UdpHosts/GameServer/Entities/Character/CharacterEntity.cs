@@ -132,6 +132,8 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     /// <summary>The size of the current battleframe, what navigation and spawning go by.</summary>
     public BodySize BodySize { get; private set; } = BodySize.Biped;
     public AimHeights AimHeights { get; private set; } = AimHeights.Biped;
+
+    public bool UsesDropLinks { get; set; } = true;
     public uint NpcShotIntervalMs { get; set; }
 
     public INetworkPlayer Player { get; set; }
@@ -144,6 +146,8 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     public bool IsNpc { get; private set; }
 
     public float HoverHeight { get; private set; }
+
+    public bool IsClimber { get; private set; }
 
     /// <summary>
     ///     Server-only character: never scoped to any client, no physics body, no AI movement. Net captures
@@ -422,7 +426,8 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
 
         ApplyProgressionLevels(level, DefaultEliteLevel);
         _monsterTypeId = typeId;
-        HoverHeight = Systems.Ai.NpcHover.HeightFor(typeId);
+        HoverHeight = Systems.Ai.NpcHover.HeightFor(typeId, monsterInfo.Behavior);
+        IsClimber = HoverHeight <= 0f && SDBInterface.GetCharInfo(monsterInfo.CharinfoId) is { GroundAlignment: >= 0.99f };
 
         // TODO: Consider internalizing into the CharacterLoadout instead?
         var loadout = new CharacterLoadout
@@ -2003,6 +2008,11 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         Orientation = spawnPoint.Orientation;
         AimDirection = spawnPoint.AimDirection;
         RefreshMovementView();
+    }
+
+    public void LimitMoveHeight(float height)
+    {
+        BodySize = BodySize with { Height = MathF.Max(MathF.Min(BodySize.Height, height), BodySize.Radius * 2f) };
     }
 
     public void SetSpawnPose()

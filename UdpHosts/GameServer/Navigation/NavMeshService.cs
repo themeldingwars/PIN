@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Numerics;
 using DotRecast.Core;
 using DotRecast.Core.Numerics;
@@ -14,8 +15,12 @@ namespace GameServer.Navigation;
 
 public sealed class NavMeshService
 {
+    private const float _maxRouteSpan = 2048f;
+    private const float _routeMargin = 64f;
+
     private readonly ILogger _logger;
     private readonly DtQueryDefaultFilter _filter = new();
+    private readonly DtQueryDefaultFilter _noDropFilter = new(0xffff, NavMeshBuildParams.DropLinkFlag, [.. Enumerable.Repeat(1f, 64)]);
     private readonly RcVec3f _searchExt = new(200, 200, 200);
 
     // A lookup in the 200 m box takes about 4 ms on zone 1003, a path search itself a tenth of that
@@ -24,6 +29,9 @@ public sealed class NavMeshService
     private readonly object _lock = new();
     private DtNavMesh? _navMesh;
     private DtNavMeshQuery? _query;
+    private NavMeshTileStreamer? _streamer;
+    private bool _dropLinks = true;
+    private NavIslands? _islands;
 
     public NavMeshService(ILogger logger)
     {
@@ -31,6 +39,21 @@ public sealed class NavMeshService
     }
 
     public bool IsLoaded { get; private set; }
+
+    public bool DropLinks
+    {
+        set
+        {
+            _dropLinks = value;
+            _filter.SetExcludeFlags(value ? 0 : NavMeshBuildParams.DropLinkFlag);
+        }
+    }
+
+    public int LoadedTiles => _streamer?.LoadedTiles ?? 0;
+
+    public long TileRevision => _streamer?.Revision ?? 0;
+
+    public int AreaCount => _islands?.Count ?? 0;
 
     /// <summary>
     ///     The loaded mesh, for collaborators that must build their own query on it (the crowd owns its own
@@ -51,76 +74,117 @@ public sealed class NavMeshService
         return new Vector3(v.X, v.Z, v.Y);
     }
 
-    public bool Load(uint zoneId, string cachePath, NavMeshBuildParams parameters)
+    public bool Load(uint zoneId, string cachePath, NavMeshBuildParams parameters, bool streaming, long unloadAfterTicks)
     {
         var navmeshDir = Path.Combine(cachePath, "navmesh");
         var stem = parameters.FileStem(zoneId);
-        var navPath = Path.Combine(navmeshDir, $"{stem}.nav");
-        if (!File.Exists(navPath))
-        {
-            _logger.Information("Navmesh not found at {Path} — navmesh disabled", navPath);
-            return false;
-        }
-
-        // A navmesh is only valid for the settings it was baked with. Without the sidecar there is no
-        // way to know, and a stale mesh silently produces wrong navigation, so it is rejected.
         var rebakeHint = FormattableString.Invariant(
-            $"CollisionGenerator -c {cachePath} -m <maps-path> -z {zoneId} --navmesh --force");
+            $"CollisionGenerator -c {cachePath} -m <maps-path> -z {zoneId} --navmesh{(parameters.Kind == NavMeshAgentKind.Flyer ? " --flyers" : parameters.Kind == NavMeshAgentKind.Climber ? " --climbers" : string.Empty)}");
         var metadata = NavMeshMetadata.Load(navmeshDir, stem);
         if (metadata == null)
         {
-            _logger.Error(
-                "Navmesh {Path} has no {Suffix} sidecar, so it cannot be verified against the current bake settings — navmesh disabled. Re-bake with: {Rebake}",
-                navPath,
-                NavMeshMetadata.Suffix,
-                rebakeHint);
+            _logger.Information("No navmesh {Stem} in {Path} — navmesh disabled. Bake with: {Rebake}", stem, navmeshDir, rebakeHint);
             return false;
         }
 
         if (!metadata.IsCurrentFor(parameters))
         {
             _logger.Error(
-                "Navmesh {Path} was baked with different settings (baked params hash {Baked}, current {Current}) — navmesh disabled. Re-bake with: {Rebake}",
-                navPath,
+                "Navmesh {Stem} was baked with different settings (baked params hash {Baked}, current {Current}, format {Format}) — navmesh disabled. Re-bake with: {Rebake}",
+                stem,
                 metadata.ParamsHash,
                 parameters.ComputeHash(),
+                metadata.FormatVersion,
                 rebakeHint);
             return false;
         }
 
         try
         {
-            using var fs = File.OpenRead(navPath);
-            using var br = new BinaryReader(fs);
-            _navMesh = new DtMeshSetReader().Read(br);
-            _query = new DtNavMeshQuery(_navMesh);
-
-            int tileCount = 0;
-            for (int i = 0; i < _navMesh.GetMaxTiles(); i++)
+            var origin = new RcVec3f(metadata.OriginX, metadata.OriginY, metadata.OriginZ);
+            var navMesh = new DtNavMesh();
+            var meshParams = new DtNavMeshParams
             {
-                if (_navMesh.GetTile(i)?.data != null)
-                {
-                    tileCount++;
-                }
+                orig = origin,
+                tileWidth = metadata.TileSize,
+                tileHeight = metadata.TileSize,
+                maxTiles = metadata.MaxTiles,
+                maxPolys = metadata.MaxPolys,
+            };
+
+            if (navMesh.Init(meshParams, parameters.MaxVertsPerPoly).Failed())
+            {
+                _logger.Error("Failed to init the navmesh {Stem}", stem);
+                return false;
+            }
+
+            var islands = NavIslands.Load(NavIslands.PathFor(navmeshDir, stem));
+            _islands = islands != null && islands.ParamsHash == parameters.ComputeHash() && islands.InputStamp == metadata.InputStamp ? islands : null;
+            _navMesh = navMesh;
+            _query = new DtNavMeshQuery(_navMesh);
+            _streamer = new NavMeshTileStreamer(navMesh, metadata, parameters, cachePath, stem, unloadAfterTicks, _logger);
+            if (!streaming)
+            {
+                _streamer.RequireAll();
             }
 
             IsLoaded = true;
             _logger.Information(
-                "NavMesh loaded: zone={ZoneId} agentRadius={Radius} tiles={Tiles} detailTris={DetailTris} from {Path}",
+                "NavMesh ready: zone={ZoneId} agentRadius={Radius} tiles={Tiles} of {TotalTiles} loaded, streaming={Streaming}",
                 zoneId,
                 parameters.AgentRadius,
-                tileCount,
-                metadata.DetailTriCount,
-                navPath);
+                _streamer.LoadedTiles,
+                metadata.TileCount,
+                streaming);
             return true;
         }
         catch (Exception ex)
         {
-            _logger.Error(ex, "Failed to load navmesh from {Path}", navPath);
+            _logger.Error(ex, "Failed to load the navmesh {Stem}", stem);
             _navMesh = null;
             _query = null;
+            _streamer = null;
             IsLoaded = false;
             return false;
+        }
+    }
+
+    public void Update()
+    {
+        if (!IsLoaded)
+        {
+            return;
+        }
+
+        lock (_lock)
+        {
+            _streamer!.Update();
+        }
+    }
+
+    public void Prefetch(Vector3 position, float radius)
+    {
+        if (!IsLoaded)
+        {
+            return;
+        }
+
+        lock (_lock)
+        {
+            _streamer!.Require(position.X - radius, position.Y - radius, position.X + radius, position.Y + radius, false);
+        }
+    }
+
+    public void RequireRoute(Vector3 from, Vector3 to)
+    {
+        if (!IsLoaded)
+        {
+            return;
+        }
+
+        lock (_lock)
+        {
+            RequireRoute(from, to, _routeMargin);
         }
     }
 
@@ -202,6 +266,11 @@ public sealed class NavMeshService
 
     public bool FindNearestPoly(Vector3 position, float maxRadius, out long polyRef, out Vector3 closestPoint)
     {
+        return FindNearestPoly(position, maxRadius, maxRadius, out polyRef, out closestPoint);
+    }
+
+    public bool FindNearestPoly(Vector3 position, float maxRadius, float maxHeight, out long polyRef, out Vector3 closestPoint)
+    {
         polyRef = 0;
         closestPoint = position;
         if (!IsLoaded)
@@ -211,8 +280,9 @@ public sealed class NavMeshService
 
         lock (_lock)
         {
+            RequireAround(position, maxRadius);
             var rc = ToRc(position);
-            var ext = new RcVec3f(maxRadius, maxRadius, maxRadius);
+            var ext = new RcVec3f(maxRadius, maxHeight, maxRadius);
             if (_query!.FindNearestPoly(rc, ext, _filter, out polyRef, out var nearest, out _).Failed() || polyRef == 0)
             {
                 return false;
@@ -221,6 +291,43 @@ public sealed class NavMeshService
             closestPoint = FromRc(nearest);
             return true;
         }
+    }
+
+    public bool FindNearestPoly(Vector3 position, float maxRadius, int area, out long polyRef, out Vector3 closestPoint)
+    {
+        return FindNearestPoly(position, maxRadius, new AreaFilter(this, area, true), out polyRef, out closestPoint);
+    }
+
+    public bool FindNearestReachable(Vector3 position, float maxRadius, int fromArea, bool dropLinks, out long polyRef, out Vector3 closestPoint)
+    {
+        return FindNearestPoly(position, maxRadius, new AreaFilter(this, fromArea, !dropLinks), out polyRef, out closestPoint);
+    }
+
+    public int AreaOf(long polyRef)
+    {
+        if (polyRef == 0 || _islands == null || _navMesh == null)
+        {
+            return -1;
+        }
+
+        DtDetour.DecodePolyId(polyRef, out _, out int tileIndex, out int poly);
+        var header = tileIndex < _navMesh.GetMaxTiles() ? _navMesh.GetTile(tileIndex)?.data?.header : null;
+        return header != null && _islands.Tiles.TryGetValue((header.x, header.y), out var ids) && poly < ids.Length ? ids[poly] : -1;
+    }
+
+    public int AreaSize(int area)
+    {
+        return _islands != null && area >= 0 && area < _islands.Count ? _islands.PolyCounts[area] : 0;
+    }
+
+    public int AreaAt(Vector3 position, float maxRadius)
+    {
+        return FindNearestPoly(position, maxRadius, out var polyRef, out _) ? AreaOf(polyRef) : -1;
+    }
+
+    public bool CanReach(int fromArea, int toArea, bool dropLinks = true)
+    {
+        return _islands == null || fromArea < 0 || toArea < 0 || fromArea == toArea || (dropLinks && _dropLinks && _islands.CanReach(fromArea, toArea));
     }
 
     /// <summary>
@@ -237,7 +344,7 @@ public sealed class NavMeshService
             : null;
     }
 
-    public List<Vector3>? FindPath(Vector3 from, Vector3 to)
+    public List<Vector3>? FindPath(Vector3 from, Vector3 to, bool dropLinks = true)
     {
         if (!IsLoaded)
         {
@@ -246,18 +353,19 @@ public sealed class NavMeshService
 
         lock (_lock)
         {
+            RequireRoute(from, to, _routeMargin);
             var rcFrom = ToRc(from);
             var rcTo = ToRc(to);
 
             var startRef = NearestRef(rcFrom);
             var endRef = NearestRef(rcTo);
-            if (startRef == 0 || endRef == 0)
+            if (startRef == 0 || endRef == 0 || !CanReach(AreaOf(startRef), AreaOf(endRef), dropLinks))
             {
                 return null;
             }
 
             var path = new long[256];
-            if (_query.FindPath(startRef, endRef, rcFrom, rcTo, _filter, path, out int pathCount, 256).Failed())
+            if (_query!.FindPath(startRef, endRef, rcFrom, rcTo, dropLinks ? _filter : _noDropFilter, path, out int pathCount, 256).Failed())
             {
                 return null;
             }
@@ -303,6 +411,7 @@ public sealed class NavMeshService
 
         lock (_lock)
         {
+            RequireAround(center, radius);
             var rc = ToRc(center);
             var ext = new RcVec3f(radius, radius, radius);
             if (_query!.FindNearestPoly(rc, ext, _filter, out var startRef, out _, out _).Failed() || startRef == 0)
@@ -331,6 +440,7 @@ public sealed class NavMeshService
 
         lock (_lock)
         {
+            RequireRoute(from, to, _routeMargin);
             var rcFrom = ToRc(from);
             var rcTo = ToRc(to);
             var startRef = NearestRef(rcFrom);
@@ -340,8 +450,9 @@ public sealed class NavMeshService
             }
 
             var path = new long[64];
+
             // Detour hands back the wall's normal, not where the ray hit it
-            if (_query.Raycast(startRef, rcFrom, rcTo, _filter, out var t, out _, path, out _, 64).Failed())
+            if (_query!.Raycast(startRef, rcFrom, rcTo, _filter, out var t, out _, path, out _, 64).Failed())
             {
                 return false;
             }
@@ -374,7 +485,48 @@ public sealed class NavMeshService
         }
     }
 
-    // The closest polygon nearby, or in the wide box when there is none. Callers hold the lock.
+    private void RequireAround(Vector3 position, float radius)
+    {
+        _streamer!.Require(position.X - radius, position.Y - radius, position.X + radius, position.Y + radius, true);
+    }
+
+    private void RequireRoute(Vector3 from, Vector3 to, float margin)
+    {
+        var min = Vector3.Min(from, to);
+        var max = Vector3.Max(from, to);
+        if (max.X - min.X > _maxRouteSpan || max.Y - min.Y > _maxRouteSpan)
+        {
+            RequireAround(from, margin);
+            RequireAround(to, margin);
+            return;
+        }
+
+        _streamer!.Require(min.X - margin, min.Y - margin, max.X + margin, max.Y + margin, true);
+    }
+
+    private bool FindNearestPoly(Vector3 position, float maxRadius, IDtQueryFilter filter, out long polyRef, out Vector3 closestPoint)
+    {
+        polyRef = 0;
+        closestPoint = position;
+        if (!IsLoaded)
+        {
+            return false;
+        }
+
+        lock (_lock)
+        {
+            RequireAround(position, maxRadius);
+            var ext = new RcVec3f(maxRadius, maxRadius, maxRadius);
+            if (_query!.FindNearestPoly(ToRc(position), ext, filter, out polyRef, out var nearest, out _).Failed() || polyRef == 0)
+            {
+                return false;
+            }
+
+            closestPoint = FromRc(nearest);
+            return true;
+        }
+    }
+
     private long NearestRef(RcVec3f position)
     {
         if (_query!.FindNearestPoly(position, _nearExt, _filter, out var polyRef, out _, out _).Succeeded() && polyRef != 0)
@@ -382,6 +534,37 @@ public sealed class NavMeshService
             return polyRef;
         }
 
+        RequireAround(FromRc(position), _searchExt.X);
         return _query.FindNearestPoly(position, _searchExt, _filter, out polyRef, out _, out _).Succeeded() ? polyRef : 0;
+    }
+
+    private sealed class AreaFilter : IDtQueryFilter
+    {
+        private readonly NavMeshService _service;
+        private readonly int _area;
+        private readonly bool _exact;
+
+        public AreaFilter(NavMeshService service, int area, bool exact)
+        {
+            _service = service;
+            _area = area;
+            _exact = exact;
+        }
+
+        public bool PassFilter(long refs, DtMeshTile tile, DtPoly poly)
+        {
+            if (!_service._filter.PassFilter(refs, tile, poly))
+            {
+                return false;
+            }
+
+            int area = _service.AreaOf(refs);
+            return _exact ? area == _area : _service.CanReach(_area, area);
+        }
+
+        public float GetCost(RcVec3f pa, RcVec3f pb, long prevRef, DtMeshTile prevTile, DtPoly prevPoly, long curRef, DtMeshTile curTile, DtPoly curPoly, long nextRef, DtMeshTile nextTile, DtPoly nextPoly)
+        {
+            return _service._filter.GetCost(pa, pb, prevRef, prevTile, prevPoly, curRef, curTile, curPoly, nextRef, nextTile, nextPoly);
+        }
     }
 }

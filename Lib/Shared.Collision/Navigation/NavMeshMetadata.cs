@@ -14,8 +14,8 @@ public sealed record NavMeshMetadata
     /// <summary>File name suffix appended to the file stem, e.g. <c>1003.nav.meta</c> or <c>1003.large.nav.meta</c>.</summary>
     public const string Suffix = ".nav.meta";
 
-    /// <summary>Bumped when the layout of the <c>.nav</c> or the triangulation it is baked from changes, so older files are rejected.</summary>
-    public const int CurrentFormatVersion = 3;
+    /// <summary>Bumped when the layout of the <c>.nav</c> itself changes, so older files are rejected.</summary>
+    public const int CurrentFormatVersion = 4;
 
     private static readonly JsonSerializerOptions _serializerOptions = new() { WriteIndented = true };
 
@@ -24,6 +24,8 @@ public sealed record NavMeshMetadata
     /// <summary>The <see cref="NavMeshBuildParams.ComputeHash" /> the mesh was baked with.</summary>
     public long ParamsHash { get; init; }
 
+    public long InputStamp { get; init; }
+
     public uint ZoneId { get; init; }
 
     public int TileCount { get; init; }
@@ -31,6 +33,22 @@ public sealed record NavMeshMetadata
     public int PolyCount { get; init; }
 
     public int DetailTriCount { get; init; }
+
+    public float OriginX { get; init; }
+
+    public float OriginY { get; init; }
+
+    public float OriginZ { get; init; }
+
+    public float TileSize { get; init; }
+
+    public int MaxTiles { get; init; }
+
+    public int MaxPolys { get; init; }
+
+    public int CellsX { get; init; }
+
+    public int CellsY { get; init; }
 
     public DateTime BuiltUtc { get; init; }
 

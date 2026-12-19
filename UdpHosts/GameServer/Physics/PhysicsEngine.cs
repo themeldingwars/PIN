@@ -50,6 +50,13 @@ public partial class PhysicsEngine
     private const int _sweepMaximumIterations = 8;
 
     private const float _hoverProbeDepth = 5f;
+    private const float _hoverLookAheadMinSpeed = 0.5f;
+    private const float _hoverLookAheadDistance = 1f;
+    private const float _hoverLookAheadSeconds = 0.6f;
+    private const float _hoverLookAheadRise = 4f;
+    private const float _npcWalkableNormalZ = 0.643f;
+    private const float _npcSteepFriction = 0.5f;
+    private const float _npcRestFriction = 1f;
     private const float _vehicleCoastDamping = 2f;
     private const float _vehicleCoastMass = 1500f;
     private const float _vehicleSettleSpeed = 0.3f;
@@ -337,7 +344,7 @@ public partial class PhysicsEngine
     /// <param name="desiredHorizontalVelocity">The desired horizontal (X/Y) linear velocity.</param>
     /// <param name="maxAcceleration">The maximum acceleration used to bound the steering impulse; negative values are clamped to zero.</param>
     /// <param name="orientation">The entity's orientation, applied to the body's pose.</param>
-    public void SetNpcSteering(CharacterEntity entity, Vector3 desiredHorizontalVelocity, float maxAcceleration, Quaternion orientation)
+    public void SetNpcSteering(CharacterEntity entity, Vector3 desiredHorizontalVelocity, float maxAcceleration, Quaternion orientation, float lift = 0f)
     {
         if (!TryGetMovingBody(entity.EntityId, out var bodyHandle))
         {
@@ -362,6 +369,7 @@ public partial class PhysicsEngine
         }
 
         motor.DesiredVelocity = new Vector3(desiredHorizontalVelocity.X, desiredHorizontalVelocity.Y, 0f);
+        motor.Lift = lift;
         motor.MaxAcceleration = maxAcceleration;
         motor.Orientation = orientation;
         motor.Enabled = true;
@@ -369,6 +377,68 @@ public partial class PhysicsEngine
         body.Velocity.Angular = Vector3.Zero;
         body.Pose.Orientation = ToBodyOrientation(orientation);
         body.Awake = true;
+    }
+
+    public bool TryGetBodyExtent(ulong entityId, out float radius, out float height)
+    {
+        radius = 0f;
+        height = 0f;
+        if (!TryGetMovingBody(entityId, out var handle))
+        {
+            return false;
+        }
+
+        var bounds = Simulation.Bodies[handle].BoundingBox;
+        radius = MathF.Max(bounds.Max.X - bounds.Min.X, bounds.Max.Y - bounds.Min.Y) * 0.5f;
+        height = bounds.Max.Z - bounds.Min.Z;
+        return radius > 0f && height > 0f && float.IsFinite(radius) && float.IsFinite(height);
+    }
+
+    public void SetNpcGround(CharacterEntity entity, bool grounded, Vector3 normal)
+    {
+        if (!_npcMotors.TryGetValue(entity.EntityId, out var motor))
+        {
+            motor = new NpcMotorState();
+            _npcMotors[entity.EntityId] = motor;
+        }
+
+        motor.Grounded = grounded;
+        if (grounded && normal.LengthSquared() > 0.01f)
+        {
+            motor.GroundNormal = Vector3.Normalize(normal);
+        }
+    }
+
+    public void SetNpcWalkableSlope(ulong entityId, float degrees)
+    {
+        if (!_npcMotors.TryGetValue(entityId, out var motor))
+        {
+            motor = new NpcMotorState();
+            _npcMotors[entityId] = motor;
+        }
+
+        motor.WalkableNormalZ = MathF.Cos(degrees * MathF.PI / 180f);
+        motor.RestFriction = MathF.Max(_npcRestFriction, MathF.Tan(degrees * MathF.PI / 180f));
+    }
+
+    public float NpcContactFriction(BodyHandle body, float normalZ)
+    {
+        if (!_moverToEntity.TryGetValue(body, out var entityId) || !_npcMotors.TryGetValue(entityId, out var motor))
+        {
+            return _npcSteepFriction;
+        }
+
+        if (motor.PushRemainingSeconds > 0f)
+        {
+            return _npcSteepFriction;
+        }
+
+        if (!motor.Enabled || motor.DesiredVelocity.LengthSquared() < 0.01f)
+        {
+            return motor.RestFriction;
+        }
+
+        return MathF.Abs(normalZ) >= motor.WalkableNormalZ ? 0f : _npcSteepFriction;
     }
 
     public void SetNpcOrientation(CharacterEntity entity, Quaternion orientation)
@@ -465,6 +535,26 @@ public partial class PhysicsEngine
         }
 
         hitPoint = hit.HitPosition;
+        normal = hit.Normal;
+        return true;
+    }
+
+    public bool TryGroundProbeToward(CharacterEntity entity, Vector3 direction, float range, float minNormalZ, out Vector3 normal)
+    {
+        normal = Vector3.Zero;
+        if (range <= 0f || direction.LengthSquared() < 0.01f)
+        {
+            return false;
+        }
+
+        var radius = entity.BodySize.Radius;
+        var origin = entity.Position + new Vector3(0f, 0f, radius);
+        var hit = SegmentRayCast(origin, origin + (Vector3.Normalize(direction) * (radius + range)), entity.EntityId, ignoreNpcs: true);
+        if (!hit.Hit || Vector3.Dot(hit.Normal, Vector3.UnitZ) < minNormalZ)
+        {
+            return false;
+        }
+
         normal = hit.Normal;
         return true;
     }
@@ -2255,12 +2345,25 @@ public partial class PhysicsEngine
 
             var position = body.Pose.Position;
             var hit = SegmentRayCast(position + new Vector3(0f, 0f, 0.05f), position - new Vector3(0f, 0f, height + _hoverProbeDepth), entityId, ignoreNpcs: true);
-            if (!hit.Hit)
+            var ground = hit.Hit ? hit.HitPosition.Z : float.MinValue;
+            var level = new Vector3(body.Velocity.Linear.X, body.Velocity.Linear.Y, 0f);
+            var speed = level.Length();
+            if (speed > _hoverLookAheadMinSpeed)
+            {
+                var ahead = position + (level / speed * (_hoverLookAheadDistance + (speed * _hoverLookAheadSeconds)));
+                var aheadHit = SegmentRayCast(ahead + new Vector3(0f, 0f, _hoverLookAheadRise), ahead - new Vector3(0f, 0f, height + _hoverProbeDepth), entityId, ignoreNpcs: true);
+                if (aheadHit.Hit && aheadHit.Normal.Z > 0f)
+                {
+                    ground = MathF.Max(ground, aheadHit.HitPosition.Z);
+                }
+            }
+
+            if (ground == float.MinValue)
             {
                 continue;
             }
 
-            var error = hit.HitPosition.Z + height - position.Z;
+            var error = ground + height - position.Z;
             var verticalSpeed = Math.Clamp(error * _hoverStiffness, -_hoverMaxSpeed, _hoverMaxSpeed);
             body.Velocity.Linear.Z = verticalSpeed - (_gravityVector.Z * dt);
             body.Awake = true;
@@ -2305,6 +2408,35 @@ public partial class PhysicsEngine
             {
                 var current = body.Velocity.Linear;
                 var desired = new Vector3(pair.Value.DesiredVelocity.X, pair.Value.DesiredVelocity.Y, current.Z);
+                var normal = pair.Value.GroundNormal;
+                if (pair.Value.Grounded && normal.Z >= pair.Value.WalkableNormalZ)
+                {
+                    var rise = -((normal.X * desired.X) + (normal.Y * desired.Y)) / normal.Z;
+                    if (normal.Z < _npcWalkableNormalZ)
+                    {
+                        var level = MathF.Sqrt((desired.X * desired.X) + (desired.Y * desired.Y));
+                        var along = MathF.Sqrt((level * level) + (rise * rise));
+                        if (along > level && along > 0f)
+                        {
+                            var scale = level / along;
+                            desired.X *= scale;
+                            desired.Y *= scale;
+                            rise *= scale;
+                        }
+                    }
+
+                    desired.Z = MathF.Max(current.Z, rise);
+                }
+
+                if (pair.Value.Lift > 0f)
+                {
+                    desired.Z = MathF.Max(desired.Z, pair.Value.Lift);
+                }
+                else if (!pair.Value.Grounded && current.Z > 0f && !_npcHover.ContainsKey(pair.Key))
+                {
+                    desired.Z = 0f;
+                }
+
                 var deltaVelocity = desired - current;
                 var maxDeltaVelocity = pair.Value.MaxAcceleration * dt;
                 var inverseMass = body.LocalInertia.InverseMass;
@@ -2591,6 +2723,11 @@ public partial class PhysicsEngine
         public float MaxAcceleration;
         public Quaternion Orientation;
         public bool Enabled;
+        public bool Grounded;
+        public Vector3 GroundNormal = Vector3.UnitZ;
+        public float WalkableNormalZ = _npcWalkableNormalZ;
+        public float Lift;
+        public float RestFriction = _npcRestFriction;
 
         /// <summary>
         ///     Seconds of external push still being honoured. While this runs the motor skips its velocity

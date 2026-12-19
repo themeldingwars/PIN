@@ -32,7 +32,19 @@ public sealed record CacheManifest(
     {
         // Baking settings live in code, not on the command line, so they have to be part of the
         // manifest or a parameter change would leave a cached navmesh looking up to date.
-        var navMeshParamsHash = string.Join(',', NavMeshBuildParams.All.Select(p => p.ComputeHash().ToString(CultureInfo.InvariantCulture)));
+        var navMeshParamsHash = NavMeshMetadata.CurrentFormatVersion.ToString(CultureInfo.InvariantCulture) + ':' + string.Join(',', NavMeshBuildParams.Enabled(opts.Flyers, opts.Climbers).Select(p => p.ComputeHash().ToString(CultureInfo.InvariantCulture)));
+        navMeshParamsHash += FormattableString.Invariant($":islands{NavIslands.FormatVersion}");
+
+        if (!string.IsNullOrEmpty(opts.SdbPath) && File.Exists(opts.SdbPath))
+        {
+            var sdb = new FileInfo(opts.SdbPath);
+            navMeshParamsHash += FormattableString.Invariant($":{sdb.Length}:{sdb.LastWriteTimeUtc.Ticks}");
+        }
+
+        if (opts.MovementBlockers)
+        {
+            navMeshParamsHash += ":blockers";
+        }
 
         return new CacheManifest(
             _currentFormatVersion,

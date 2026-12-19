@@ -15,6 +15,8 @@ using CommandLine;
 using FauFau.Formats;
 using Serilog;
 using Shared.Collision;
+using Shared.Collision.Cache;
+using Shared.Collision.Navigation;
 using Shared.Collision.ZoneLoading;
 
 namespace CollisionGenerator;
@@ -47,6 +49,18 @@ public class Options
 
     [Option("all-assets", Required = false, HelpText = "Process ALL .hkx files in assetdb")]
     public bool AllAssets { get; set; }
+
+    [Option("sdb", Required = false, HelpText = "Path to clientdb.sd2, the navmesh bake leaves out the chunks it excludes from pathing")]
+    public string? SdbPath { get; set; }
+
+    [Option("movement-blockers", Required = false, HelpText = "Bake the movement blocker collision of the chunks into the navmesh as obstacles")]
+    public bool MovementBlockers { get; set; }
+
+    [Option("flyers", Required = false, HelpText = "Also bake the flyer navmesh, for the server's NavMeshFlyers setting")]
+    public bool Flyers { get; set; }
+
+    [Option("climbers", Required = false, HelpText = "Also bake the climber navmesh, for the server's NavMeshClimbers setting")]
+    public bool Climbers { get; set; }
 
     [Option('j', "jobs", Required = false, Default = 0, HelpText = "Number of parallel jobs (default: CPU count - 2)")]
     public int Jobs { get; set; }
@@ -183,7 +197,9 @@ internal static class Program
         Logger.Information("Checking the cache in {CachePath}", opts.CachePath);
 
         var manifest = CacheManifest.FromOptions(opts);
-        if (!opts.Force && CacheManifest.Load(opts.CachePath) == manifest)
+        var previous = CacheManifest.Load(opts.CachePath);
+        var reuseChunks = !opts.Force && (previous == null || previous.MapsFingerprint == manifest.MapsFingerprint);
+        if (!opts.Force && previous == manifest)
         {
             Logger.Information("Cache in {CachePath} is current, nothing to do", opts.CachePath);
             return 0;
@@ -204,16 +220,13 @@ internal static class Program
             else
             {
                 Logger.Information("Found {Count} chunk files", chunkNames.Length);
-                ParallelForEach(chunkNames, jobs, (name, ct) =>
-                {
-                    ProcessSingleChunk(name, opts.MapsPath!, opts.CachePath);
-                });
+                ProcessChunks(chunkNames, opts.MapsPath!, opts.CachePath, reuseChunks, jobs);
             }
         }
         else if (!string.IsNullOrEmpty(opts.ChunkName))
         {
             Logger.Information("=== CHUNK PHASE: Processing single chunk '{Name}' ===", opts.ChunkName);
-            ProcessSingleChunk(opts.ChunkName, opts.MapsPath!, opts.CachePath);
+            ProcessChunks([opts.ChunkName], opts.MapsPath!, opts.CachePath, reuseChunks, jobs);
         }
 
         chunkTime = stopwatch.Elapsed;
@@ -223,7 +236,7 @@ internal static class Program
         if (opts.ZoneId.HasValue && !opts.SelfTest)
         {
             Logger.Information("=== ZONE PHASE: Loading zone {ZoneId} ===", opts.ZoneId.Value);
-            ProcessSingleZone(opts.ZoneId.Value, opts.MapsPath!, opts.CachePath, jobs);
+            ProcessSingleZone(opts.ZoneId.Value, opts.MapsPath!, opts.CachePath, reuseChunks, jobs);
         }
 
         zoneTime = stopwatch.Elapsed;
@@ -268,13 +281,13 @@ internal static class Program
             if (opts.NavMesh)
             {
                 Logger.Information("=== NAVMESH PHASE: Baking zone {ZoneId} ===", opts.ZoneId.Value);
-                NavMeshBaker.Bake(opts.ZoneId.Value, opts.MapsPath!, opts.CachePath, opts.Force, jobs, opts.ObjYUp, opts.InputObj);
+                NavMeshBaker.Bake(opts.ZoneId.Value, opts.MapsPath!, opts.CachePath, opts.Force, jobs, PathingExclusions.Load(opts.SdbPath), opts.MovementBlockers, NavMeshBuildParams.Enabled(opts.Flyers, opts.Climbers), opts.ObjYUp, opts.InputObj);
             }
 
             if (opts.SelfTest)
             {
                 Logger.Information("=== NAVMESH PHASE: Self-test zone {ZoneId} ===", opts.ZoneId.Value);
-                NavMeshBaker.SelfTest(opts.ZoneId.Value, opts.CachePath);
+                NavMeshBaker.SelfTest(opts.ZoneId.Value, opts.CachePath, NavMeshBuildParams.Enabled(opts.Flyers, opts.Climbers));
             }
         }
 
@@ -286,7 +299,8 @@ internal static class Program
         Logger.Information("  Zone phase:  {Elapsed}", zoneTime);
         Logger.Information("  Asset phase: {Elapsed}", assetTime);
         Logger.Information("  Navmesh phase: {Elapsed}", navmeshTime);
-        Logger.Information("  Total:         {Elapsed}", stopwatch.Elapsed);
+        Logger.Information("  Total:         {Elapsed}", chunkTime + zoneTime + assetTime + navmeshTime);
+        MemoryBudget.Report();
 
         if (_failures > 0)
         {
@@ -332,7 +346,7 @@ Navmesh mode (requires --zone-id):
   --inputObj          Also export raw input geometry OBJ (large, for debugging)
 
 Other:
-  --jobs, -j             Number of parallel jobs (default: CPU count - 2)
+  --jobs, -j             Number of parallel jobs (default: CPU count - 2), the peak memory grows with it
   --force, -f            Regenerate the cache even if it was already generated with the same options and source files
 
 Examples:
@@ -404,6 +418,22 @@ Examples:
         return result.OrderBy(a => a).ToArray();
     }
 
+    private static void ProcessChunks(string[] chunkNames, string mapsPath, string cachePath, bool reuse, int jobs)
+    {
+        var pending = reuse
+            ? chunkNames.Where(name => !ChunkCache.IsCurrent(ChunkCache.GetCachePath(cachePath, name))).ToArray()
+            : chunkNames;
+        Logger.Information("Chunks: {Current} current, {Pending} to generate", chunkNames.Length - pending.Length, pending.Length);
+
+        var costs = pending
+            .Select(name => new FileInfo(Path.Combine(mapsPath, "chunks", $"{name}.gtchunk")))
+            .Select(file => MemoryBudget.ChunkBytes(file.Exists ? file.Length : 0))
+            .ToArray();
+        MemoryBudget.Check("Chunk collision", costs, jobs);
+
+        ParallelForEach(pending, jobs, (name, ct) => ProcessSingleChunk(name, mapsPath, cachePath));
+    }
+
     private static void ProcessSingleChunk(string label, string mapsPath, string cachePath)
     {
         var pool = new BufferPool();
@@ -431,7 +461,7 @@ Examples:
         }
     }
 
-    private static void ProcessSingleZone(uint zoneId, string mapsPath, string cachePath, int jobs)
+    private static void ProcessSingleZone(uint zoneId, string mapsPath, string cachePath, bool reuse, int jobs)
     {
         Logger.Information("Loading zone: {ZoneId}", zoneId);
 
@@ -457,8 +487,8 @@ Examples:
             var chunkRefs = ChunkOriginCalculator.ExtractChunks(zone, zoneId);
             Logger.Information("Zone {ZoneId}: found {Count} chunks to process", zoneId, chunkRefs.Length);
 
-            var chunkNames = chunkRefs.Select(ref_ => ref_.Name).ToArray();
-            ParallelForEach(chunkNames, jobs, (name, ct) => ProcessSingleChunk(name, mapsPath, cachePath));
+            var chunkNames = chunkRefs.Select(ref_ => ref_.Name).Distinct().ToArray();
+            ProcessChunks(chunkNames, mapsPath, cachePath, reuse, jobs);
         }
         catch (Exception e)
         {

@@ -13,6 +13,7 @@ using GameServer.Physics;
 using GameServer.Systems.SystemEvents;
 using Serilog;
 using Serilog.Events;
+using Shared.Collision.Navigation;
 
 namespace GameServer.Systems.Ai;
 
@@ -31,21 +32,31 @@ public sealed class NpcMovementSystem
     public const float WanderDefaultRadius = 15f;
 
     private const float _repathInterval = 1.0f;
+    private const float _tilePrefetchRadius = 128f;
+    private const float _goalMoveTolerance = 0.5f;
     private const float _airControlMultiplier = 0.25f;
+    private const int _stepAssistControlTicks = 10;
+    private const float _stepProbeBeyondBody = 0.2f;
+    private const float _stepProbeAbove = 0.3f;
+    private const float _stepTolerance = 0.1f;
+    private const float _obstacleCellSize = 16f;
+    private const float _obstacleReach = 10f;
     private const float _walkMinSpeed = 0.5f; // horizontal speed below which a grounded NPC reads Standing, at/above reads Walking
     private const float _timeToTopSpeed = 0.25f;
     private const float _brakeAccelerationMultiplier = 1.5f;
     private const float _groundProbeRange = 0.5f;
     private const float _hoverProbeSlack = 1f;
     private const float _groundProbeRangePerBodyRadius = 0.4f;
+    private const float _climberProbeRangePerBodyRadius = 3f;
+    private const float _climberLedgeProbeDistance = 0.4f;
+    private const float _climberLedgeProbeUp = 2.5f;
+    private const float _climberMaxLedge = 2.3f;
     private const float _minStepLift = 0.1f;
 
     // Biped traverse assist: small ledges are climbed; gaps are left to the navmesh, which routes around them.
     // Do not add a Z-velocity "hop" for stalled bipeds: when the ahead-ground probe misses, the hop re-fires as its
     // cooldown cycles and the Z-velocity additions compound, launching the biped ~30ft into the air.
     private const float _bipedMaxStepHeight = 0.8f;
-    private const float _bipedStepProbeDistance = 0.7f;
-    private const float _bipedStepProbeUp = 1.1f;
     private const float _bipedStepProbeDown = 0.6f;
     private const float _bipedStepClearance = 0.15f;
 
@@ -71,14 +82,15 @@ public sealed class NpcMovementSystem
     // diameters, which is where a queue at a point actually forms.
     private const float _crowdRestRadius = 2.0f;
     private const float _crowdRestSpeed = 0.1f;
+    private const int _parkedTicks = 20;
+    private const int _jamTicks = 30;
+    private const float _jamDistance = 0.5f;
+    private const int _maxYieldTicks = 160;
+    private const float _parkedSpeedShare = 0.1f;
+    private const int _maxSlotMoves = 2;
 
     // Movement ticks between steering traces (20 Hz, so 20 ticks is one second per NPC).
     private const int _traceCadence = 20;
-
-    // Local avoidance: how close (horizontal) a solid body (deployable, vehicle, player) must be before the NPC steers
-    // around it. Small so the NPC only nudges around the body instead of taking a wide detour (the navmesh can't carve a
-    // small hole around them on flat ground).
-    private const float _obstacleAvoidanceRadius = 3f;
 
     // Patrol: horizontal distance at/under which the current waypoint counts as reached (advance to the next).
     private const float _patrolArriveRadius = 2f;
@@ -108,12 +120,15 @@ public sealed class NpcMovementSystem
     private const float _nestReleaseDistance = 3f;
 
     private static readonly float _bipedMinNormalZ = MathF.Cos(75f * MathF.PI / 180f);
+    private static readonly float _climberMinNormalZ = MathF.Cos(85f * MathF.PI / 180f);
 
     private readonly IShard _shard;
     private readonly ILogger _logger;
     private readonly Random _rand = new();
 
     private readonly List<MovingStep> _movingSteps = [];
+    private readonly List<CharacterEntity> _stoppedNpcs = [];
+    private readonly Dictionary<(int X, int Y), List<Obstacle>> _obstacleCells = [];
     private readonly HashSet<ulong> _liveNpcIds = [];
 
     private double _accumulator;
@@ -141,7 +156,10 @@ public sealed class NpcMovementSystem
 
         _traceTick++;
         _movingSteps.Clear();
+        _stoppedNpcs.Clear();
         _liveNpcIds.Clear();
+
+        CollectObstacles();
 
         // Phase 1: behaviour goals, ground probes, arrival, and (for non-crowd NPCs) steering. Crowd agents are
         // synced from the real body poses here so the shared simulation plans from where the NPCs actually are.
@@ -229,6 +247,7 @@ public sealed class NpcMovementSystem
             else
             {
                 TickStoppedNpc(npc, comp, dt);
+                _stoppedNpcs.Add(npc);
             }
         }
 
@@ -240,6 +259,11 @@ public sealed class NpcMovementSystem
         foreach (var step in _movingSteps)
         {
             FinishMovingNpc(step, dt);
+        }
+
+        foreach (var npc in _stoppedNpcs)
+        {
+            MakeRoom(npc, npc.NpcMovement!);
         }
     }
 
@@ -440,23 +464,6 @@ public sealed class NpcMovementSystem
         return Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.Atan2(desiredVelocity.X, desiredVelocity.Y));
     }
 
-    /// <summary>
-    ///     True for solid bodies an NPC should steer around: deployables, vehicles, and live players. Pathing NPCs are
-    ///     excluded (they share the navmesh/physics and steering around each other is a separate concern).
-    /// </summary>
-    /// <param name="entity">The entity to classify.</param>
-    /// <returns>True when the entity is a solid body the NPC should steer around.</returns>
-    private static bool IsAvoidableBody(IEntity entity)
-    {
-        return entity switch
-        {
-            DeployableEntity => true,
-            VehicleEntity => true,
-            CharacterEntity character => !character.IsNpc && character.IsAlive,
-            _ => false,
-        };
-    }
-
     private static float AngleOf(Vector3 horizontal)
     {
         return MathF.Atan2(horizontal.Y, horizontal.X) * (180f / MathF.PI);
@@ -466,6 +473,35 @@ public sealed class NpcMovementSystem
     {
         var d = MathF.Abs(a - b) % 360f;
         return d > 180f ? 360f - d : d;
+    }
+
+    private static void UpdateJam(CharacterEntity npc, NpcMovementComponent comp, DtCrowdAgent agent)
+    {
+        var crowd = comp.Navigation!.Crowd;
+        if (crowd.IsYielding(agent))
+        {
+            if (++comp.YieldTicks >= _maxYieldTicks || crowd.CanEndYield(agent))
+            {
+                crowd.EndYield(agent);
+                comp.YieldTicks = 0;
+                comp.JamTicks = 0;
+            }
+
+            return;
+        }
+
+        if (agent.targetState != DtMoveRequestState.DT_CROWDAGENT_TARGET_VALID || Vector3.DistanceSquared(npc.Position, comp.JamAnchor) > _jamDistance * _jamDistance)
+        {
+            comp.JamAnchor = npc.Position;
+            comp.JamTicks = 0;
+            return;
+        }
+
+        if (++comp.JamTicks >= _jamTicks && crowd.TryYield(agent))
+        {
+            comp.JamTicks = 0;
+            comp.YieldTicks = 0;
+        }
     }
 
     /// <summary>
@@ -481,15 +517,16 @@ public sealed class NpcMovementSystem
             return false;
         }
 
-        var toDest = new Vector3(comp.RequestedGoal.X - npc.Position.X, comp.RequestedGoal.Y - npc.Position.Y, 0f);
+        var toDest = new Vector3(comp.ArrivalGoal.X - npc.Position.X, comp.ArrivalGoal.Y - npc.Position.Y, 0f);
         var distance = toDest.Length();
         if (distance <= _arrivalRadius)
         {
             return true;
         }
 
-        if (distance > _crowdRestRadius || agent.targetState != DtMoveRequestState.DT_CROWDAGENT_TARGET_VALID)
+        if (comp.Navigation!.Crowd.IsYielding(agent))
         {
+            comp.ParkedTicks = 0;
             return false;
         }
 
@@ -497,12 +534,43 @@ public sealed class NpcMovementSystem
         // no velocity, and would otherwise be treated as parked the instant it was given a nearby goal.
         var vel = agent.vel;
         var speed = MathF.Sqrt((vel.X * vel.X) + (vel.Z * vel.Z));
-        return speed <= _crowdRestSpeed;
+        if (agent.targetState != DtMoveRequestState.DT_CROWDAGENT_TARGET_VALID)
+        {
+            comp.ParkedTicks = 0;
+            return false;
+        }
+
+        if (distance <= _crowdRestRadius && speed <= _crowdRestSpeed)
+        {
+            return true;
+        }
+
+        var wanted = MathF.Sqrt((agent.dvel.X * agent.dvel.X) + (agent.dvel.Z * agent.dvel.Z));
+        if (speed > MathF.Max(_crowdRestSpeed, wanted * _parkedSpeedShare))
+        {
+            comp.ParkedTicks = 0;
+            return false;
+        }
+
+        var crowd = comp.Navigation!.Crowd;
+        var toGoal = new Vector2(comp.RequestedGoal.X - npc.Position.X, comp.RequestedGoal.Y - npc.Position.Y).Length();
+        if (++comp.ParkedTicks < _parkedTicks || toGoal > crowd.GoalFootprint(agent))
+        {
+            return false;
+        }
+
+        if (comp.SlotMoves < _maxSlotMoves && crowd.TryMoveToNearestSlot(agent, npc.Position, out var slot))
+        {
+            comp.NoteSlotMove(slot);
+            return false;
+        }
+
+        return true;
     }
 
     private static float GroundProbeRange(CharacterEntity npc) => npc.HoverHeight > 0f
         ? npc.HoverHeight + _hoverProbeSlack
-        : MathF.Max(_groundProbeRange, npc.BodySize.Radius * _groundProbeRangePerBodyRadius);
+        : MathF.Max(_groundProbeRange, npc.BodySize.Radius * (npc.IsClimber ? _climberProbeRangePerBodyRadius : _groundProbeRangePerBodyRadius));
 
     /// <summary>
     ///     Launch watchdog: reads the real integrated body Z-velocity (not the entity's reported velocity, which is
@@ -904,8 +972,12 @@ public sealed class NpcMovementSystem
         {
             if (agent != null)
             {
-                comp.Navigation!.Crowd.RequestGoal(agent, comp.Destination);
-                comp.NoteRequestedGoal(comp.Destination);
+                var crowd = comp.Navigation!.Crowd;
+                if (!comp.HasRequestedGoal || !crowd.HasRoute(agent) || Vector3.DistanceSquared(comp.RequestedGoal, comp.Destination) > _goalMoveTolerance * _goalMoveTolerance)
+                {
+                    crowd.RequestGoal(agent, comp.Destination, out var arrival);
+                    comp.NoteRequestedGoal(comp.Destination, arrival);
+                }
             }
             else
             {
@@ -916,14 +988,15 @@ public sealed class NpcMovementSystem
         }
 
         // 2. Probe for ground. This drives air control.
-        var grounded = physics.TryGroundProbe(npc, GroundProbeRange(npc), _bipedMinNormalZ, out _, out var groundNormal);
+        var grounded = ProbeGround(npc, comp, out var groundNormal);
         comp.UpdateGrounded(grounded, groundNormal);
+        physics.SetNpcGround(npc, grounded, groundNormal);
 
         // 3. Arrival check. The crowd path judges arrival against the live stored destination; the path strategy
         //    keeps judging it against the destination it was last given, exactly as before.
         if (agent != null ? HasReachedDestination(npc, comp, agent) : comp.Strategy.HasArrived(npc.Position))
         {
-            StopNpc(npc, comp);
+            StopNpc(npc, comp, true);
             return null;
         }
 
@@ -935,7 +1008,7 @@ public sealed class NpcMovementSystem
             desired = new Vector3(steering.X, steering.Y, 0f);
             if (desired.LengthSquared() > 0.01f)
             {
-                desired *= grounded ? 1f : _airControlMultiplier;
+                desired *= grounded || comp.LastAssistTicksAgo <= _stepAssistControlTicks ? 1f : _airControlMultiplier;
             }
         }
 
@@ -968,12 +1041,13 @@ public sealed class NpcMovementSystem
         //     discarded (physics is authoritative) except for the bounded de-overlap share copied below.
         if (step.Agent is { } agent)
         {
+            UpdateJam(npc, comp, agent);
             if (comp.Navigation!.Crowd.TryReadVelocity(agent, out var planned))
             {
                 desired = planned;
                 if (desired.LengthSquared() > 0.01f)
                 {
-                    desired *= grounded ? 1f : _airControlMultiplier;
+                    desired *= grounded || comp.LastAssistTicksAgo <= _stepAssistControlTicks ? 1f : _airControlMultiplier;
                 }
             }
             else
@@ -982,25 +1056,27 @@ public sealed class NpcMovementSystem
                 // strategy did when FindPath returned nothing.
                 desired = SteerDirectly(npc, comp, grounded);
             }
-
-            ApplyCrowdDeoverlap(npc, comp.Navigation!.Crowd, agent);
         }
-
-        // 4b. Local avoidance: nudge the heading around nearby solid bodies (deployables, vehicles, players) so the NPC
-        //     slides past them instead of pressing into them and stalling (the navmesh can't carve a small hole around them).
-        //     NPC-versus-NPC avoidance is now the crowd's job; this still covers the bodies that are not crowd agents.
-        desired = ApplyObstacleAvoidance(npc, comp, desired);
 
         TraceCrowdDecision(npc, comp, step.Agent, desired);
 
-        // 5. Traverse assist: a collision-based ledge step-up (the navmesh surface-follow and gap hop were removed).
-        if (grounded && desired.LengthSquared() > 0.01f)
+        var climb = 0f;
+        if (npc.IsClimber && desired.LengthSquared() > 0.01f
+            && physics.TryProbeAheadGround(npc, desired, npc.BodySize.Radius + _climberLedgeProbeDistance, _climberLedgeProbeUp, _bipedStepProbeDown, out _, out var ledgeHeight, out var ledgeNormal)
+            && ledgeHeight > _minStepLift && ledgeHeight <= _climberMaxLedge && ledgeNormal.Z >= _climberMinNormalZ)
         {
-            if (physics.TryProbeAheadGround(npc, desired, _bipedStepProbeDistance, _bipedStepProbeUp, _bipedStepProbeDown, out _, out var aheadHeight, out var surfaceNormal))
+            climb = comp.TargetSpeed;
+        }
+
+        // 5. Traverse assist: a collision-based ledge step-up (the navmesh surface-follow and gap hop were removed).
+        if (grounded && !npc.IsClimber && desired.LengthSquared() > 0.01f)
+        {
+            var maxStep = (comp.Navigation?.Agent.AgentMaxClimb ?? _bipedMaxStepHeight) + _stepTolerance;
+            if (physics.TryProbeAheadGround(npc, desired, npc.BodySize.Radius + _stepProbeBeyondBody, maxStep + _stepProbeAbove, _bipedStepProbeDown, out _, out var aheadHeight, out var surfaceNormal))
             {
                 var walkable = Vector3.Dot(surfaceNormal, Vector3.UnitZ) >= _bipedStepMinSurfaceZ;
                 var lift = aheadHeight + _bipedStepClearance;
-                if (aheadHeight > _minStepLift && aheadHeight <= _bipedMaxStepHeight && IsSlow(npc) && walkable && comp.StepUpAccumulator + lift <= _bipedMaxStepHeight + _bipedStepClearance)
+                if (aheadHeight > _minStepLift && aheadHeight <= maxStep && IsSlow(npc) && walkable && comp.StepUpAccumulator + lift <= maxStep + _bipedStepClearance)
                 {
                     // Stalled against a climbable ledge (or the raised floor of a small hole) ahead: lift just enough to clear it so the
                     // motor carries it over. The nudge is a position teleport (no velocity change), so it's gated on IsSlow and capped by
@@ -1068,7 +1144,7 @@ public sealed class NpcMovementSystem
             : CreateBipedOrientation(npc, desired);
 
         // 8. Publish the desired velocity; physics applies the bounded motor during the next fixed timestep.
-        physics.SetNpcSteering(npc, desired, GetMaxAcceleration(comp), orientation);
+        physics.SetNpcSteering(npc, desired, GetMaxAcceleration(comp), orientation, climb);
 
         // 9. Update the entity's reported state for same-tick systems and the next physics broadcast.
         npc.Velocity = desired;
@@ -1107,7 +1183,7 @@ public sealed class NpcMovementSystem
             return Vector3.Zero;
         }
 
-        var to = new Vector3(comp.RequestedGoal.X - npc.Position.X, comp.RequestedGoal.Y - npc.Position.Y, 0f);
+        var to = new Vector3(comp.ArrivalGoal.X - npc.Position.X, comp.ArrivalGoal.Y - npc.Position.Y, 0f);
         var dist = to.Length();
         if (dist <= 0.001f)
         {
@@ -1117,107 +1193,117 @@ public sealed class NpcMovementSystem
         var desired = (to / dist) * comp.TargetSpeed;
         if (desired.LengthSquared() > 0.01f)
         {
-            desired *= grounded ? 1f : _airControlMultiplier;
+            desired *= grounded || comp.LastAssistTicksAgo <= _stepAssistControlTicks ? 1f : _airControlMultiplier;
         }
 
         return desired;
     }
 
-    /// <summary>
-    ///     Copies the crowd's positional de-overlap onto the physics body. The crowd resolves overlapping agents by
-    ///     moving them apart, but physics owns the bodies, so that correction would otherwise be thrown away — it is
-    ///     the part that matters once many NPCs are packed together. Bounded so a crowded pile cannot teleport a body.
-    /// </summary>
-    /// <param name="npc">The NPC to correct.</param>
-    /// <param name="agent">The NPC's crowd agent.</param>
-    private void ApplyCrowdDeoverlap(CharacterEntity npc, CrowdNavigationService crowd, DtCrowdAgent agent)
+    private void MakeRoom(CharacterEntity npc, NpcMovementComponent comp)
     {
-        var limit = _shard.Settings.CrowdSeparationNudge;
-        if (limit <= 0f || !crowd.TryGetDeoverlap(agent, out var delta))
+        if (comp.CrowdAgent is not { } agent || comp.Navigation is not { } navigation || comp.Behavior.CurrentResolved.HoldsNest
+            || npc.HasCombatFlag(CombatFlag.RestrictMovement | CombatFlag.KnockDown)
+            || !navigation.Crowd.TryReadPush(agent, out var push))
         {
+            if (comp.Pushed)
+            {
+                comp.Pushed = false;
+                _shard.Physics.StopNpcSteering(npc, GetBrakeAcceleration(comp), npc.Orientation);
+            }
+
             return;
         }
 
-        var length = delta.Length();
-        if (length <= 0.01f)
-        {
-            return;
-        }
-
-        if (length > limit)
-        {
-            delta *= limit / length;
-        }
-
-        _shard.Physics.NudgeNpcPosition(npc, delta);
+        comp.Pushed = true;
+        _shard.Physics.SetNpcSteering(npc, push, GetMaxAcceleration(comp), npc.Orientation);
     }
 
-    /// <summary>
-    ///     Deflects the heading sideways around nearby solid bodies (deployables, vehicles, players) that are close and
-    ///     ahead, so the NPC slides past them instead of pressing into them and stalling.
-    /// </summary>
-    /// <param name="npc">The NPC being steered.</param>
-    /// <param name="comp">The NPC's movement component (its follow target is skipped).</param>
-    /// <param name="desired">The desired steering velocity before avoidance.</param>
-    /// <returns>The deflected steering velocity, with the commanded speed preserved.</returns>
-    private Vector3 ApplyObstacleAvoidance(CharacterEntity npc, NpcMovementComponent comp, Vector3 desired)
+    private bool ProbeGround(CharacterEntity npc, NpcMovementComponent comp, out Vector3 normal)
     {
-        var baseSpeed = desired.Length();
-        if (baseSpeed <= 0.1f)
+        var physics = _shard.Physics;
+        if (!npc.IsClimber)
         {
-            return desired;
+            return physics.TryGroundProbe(npc, GroundProbeRange(npc), _bipedMinNormalZ, out _, out normal);
         }
 
-        var forward = desired / baseSpeed;
-        var avoidance = Vector3.Zero;
+        return physics.TryGroundProbe(npc, GroundProbeRange(npc), _climberMinNormalZ, out _, out normal)
+            || physics.TryGroundProbeToward(npc, -comp.GroundNormal, _groundProbeRange, _climberMinNormalZ, out normal);
+    }
 
-        foreach (var entity in _shard.Entities.Values)
+    private void CollectObstacles()
+    {
+        foreach (var list in _obstacleCells.Values)
         {
-            if (entity.EntityId == npc.EntityId || entity.EntityId == comp.TargetId || !IsAvoidableBody(entity))
-            {
-                continue;
-            }
-
-            // Horizontal vector from the NPC to the body (Z-up; vertical ignored).
-            var toObstacle = new Vector3(entity.Position.X - npc.Position.X, entity.Position.Y - npc.Position.Y, 0f);
-            var dist = toObstacle.Length();
-            if (dist <= 0.01f || dist >= _obstacleAvoidanceRadius)
-            {
-                continue;
-            }
-
-            // Only avoid bodies ahead of the direction of travel; ones behind need no deflection.
-            var along = Vector3.Dot(toObstacle, forward);
-            if (along <= 0f)
-            {
-                continue;
-            }
-
-            // Steer to the side opposite the body's lateral offset from the heading line. When it is dead ahead
-            // (no lateral offset) pick a consistent side to slip around; the off-center case then guides the arc.
-            var away = (forward * along) - toObstacle;
-            if (away.LengthSquared() < 0.01f)
-            {
-                away = new Vector3(-forward.Y, forward.X, 0f);
-            }
-
-            var strength = (1f - (dist / _obstacleAvoidanceRadius)) * baseSpeed;
-            avoidance += Vector3.Normalize(away) * strength;
+            list.Clear();
         }
 
-        if (avoidance.LengthSquared() <= 0.0001f)
+        if (_shard.Settings.CrowdObstacles)
         {
-            return desired;
-        }
+            foreach (var entity in _shard.Entities.Values)
+            {
+                NavigationLayer? layer = null;
+                Vector3 velocity;
+                switch (entity)
+                {
+                    case CharacterEntity { IsAlive: true } character:
+                        layer = character.NpcMovement?.Navigation;
+                        velocity = character.Velocity;
+                        break;
+                    case VehicleEntity vehicle:
+                        velocity = vehicle.Velocity;
+                        break;
+                    case DeployableEntity:
+                        velocity = Vector3.Zero;
+                        break;
+                    default:
+                        continue;
+                }
 
-        var result = desired + avoidance;
-        var len = result.Length();
-        if (len > baseSpeed)
+                if (!_shard.Physics.TryGetBodyExtent(entity.EntityId, out var radius, out var height))
+                {
+                    continue;
+                }
+
+                var cell = ((int)MathF.Floor(entity.Position.X / _obstacleCellSize), (int)MathF.Floor(entity.Position.Y / _obstacleCellSize));
+                if (!_obstacleCells.TryGetValue(cell, out var list))
+                {
+                    list = [];
+                    _obstacleCells[cell] = list;
+                }
+
+                list.Add(new Obstacle(entity.EntityId, entity.Position, velocity, radius, height, layer));
+            }
+        }
+    }
+
+    private void SyncObstaclesAround(CharacterEntity npc, NavigationLayer navigation)
+    {
+        int cellX = (int)MathF.Floor(npc.Position.X / _obstacleCellSize);
+        int cellY = (int)MathF.Floor(npc.Position.Y / _obstacleCellSize);
+        for (int y = cellY - 1; y <= cellY + 1; y++)
         {
-            result *= baseSpeed / len;
-        }
+            for (int x = cellX - 1; x <= cellX + 1; x++)
+            {
+                if (!_obstacleCells.TryGetValue((x, y), out var list))
+                {
+                    continue;
+                }
 
-        return result;
+                foreach (var obstacle in list)
+                {
+                    if (obstacle.EntityId == npc.EntityId || ReferenceEquals(obstacle.Layer, navigation))
+                    {
+                        continue;
+                    }
+
+                    var reach = _obstacleReach + obstacle.Radius + npc.BodySize.Radius;
+                    if (Vector3.DistanceSquared(obstacle.Position, npc.Position) <= reach * reach)
+                    {
+                        navigation.Crowd.SyncObstacle(obstacle.EntityId, obstacle.Position, obstacle.Velocity, obstacle.Radius, obstacle.Height);
+                    }
+                }
+            }
+        }
     }
 
     private NavigationLayer NavigationOf(CharacterEntity npc, NpcMovementComponent comp)
@@ -1227,11 +1313,12 @@ public sealed class NpcMovementSystem
             return comp.Navigation;
         }
 
-        var layer = _shard.Navigation.For(npc.BodySize.Radius);
+        var layer = _shard.Navigation.For(npc);
         _logger.Debug("NPC {EntityId} with a body radius of {Radius:F1} uses the navmesh for radius {AgentRadius}", npc.EntityId, npc.BodySize.Radius, layer.Agent.AgentRadius);
         comp.Navigation = layer;
         if (comp.Strategy is NavMeshPathStrategy path)
         {
+            path.DropLinks = npc.UsesDropLinks;
             path.NavMesh = layer.Mesh;
         }
 
@@ -1261,8 +1348,9 @@ public sealed class NpcMovementSystem
         // Always recompute the movement state so it keeps tracking the live condition once the brake expires (fixes the state
         // getting "stuck", e.g. in Falling, after arriving). Use the ground probe for Falling and the real (decaying) horizontal
         // velocity for the Running -> Walking -> Standing coast-out. No steering input here, so the Movement flag is off.
-        var grounded = _shard.Physics.TryGroundProbe(npc, GroundProbeRange(npc), _bipedMinNormalZ, out _, out var groundNormal);
+        var grounded = ProbeGround(npc, comp, out var groundNormal);
         comp.UpdateGrounded(grounded, groundNormal);
+        _shard.Physics.SetNpcGround(npc, grounded, groundNormal);
         var bodyVel = _shard.Physics.GetNpcVelocity(npc);
         var horizontalSpeed = new Vector3(bodyVel.X, bodyVel.Y, 0f).Length();
         npc.MovementState = BuildMovementState(comp, grounded, horizontalSpeed, isSteering: false);
@@ -1274,7 +1362,7 @@ public sealed class NpcMovementSystem
         }
     }
 
-    private void StopNpc(CharacterEntity npc, NpcMovementComponent comp)
+    private void StopNpc(CharacterEntity npc, NpcMovementComponent comp, bool arrived = false)
     {
         comp.Stop();
 
@@ -1282,7 +1370,7 @@ public sealed class NpcMovementSystem
         // body against the brake. The agent itself stays registered so the others still walk around a standing NPC.
         if (comp.CrowdAgent is { } agent)
         {
-            comp.Navigation!.Crowd.ResetGoal(agent);
+            comp.Navigation!.Crowd.ResetGoal(agent, arrived);
         }
 
         _shard.Physics.StopNpcSteering(npc, GetBrakeAcceleration(comp), npc.Orientation);
@@ -1340,7 +1428,7 @@ public sealed class NpcMovementSystem
     private void SyncCrowdAgent(CharacterEntity npc, NpcMovementComponent comp)
     {
         // Without a body there's no size to pick a crowd by yet
-        NavigationOf(npc, comp);
+        NavigationOf(npc, comp).Mesh.Prefetch(npc.Position, _tilePrefetchRadius);
         if (comp.Navigation is not { Crowd.IsEnabled: true } navigation)
         {
             return;
@@ -1348,14 +1436,20 @@ public sealed class NpcMovementSystem
 
         var crowd = navigation.Crowd;
 
-        comp.CrowdAgent ??= crowd.AcquireAgent(npc.EntityId, npc.Position, npc.BodySize, comp.TargetSpeed, GetMaxAcceleration(comp));
+        comp.CrowdAgent ??= crowd.AcquireAgent(npc.EntityId, npc.Position, npc.BodySize, comp.TargetSpeed, GetMaxAcceleration(comp), npc.UsesDropLinks);
         if (comp.CrowdAgent is not { } agent)
         {
             return;
         }
 
         // The crowd integrates its own positions; without this it plans from poses nothing occupies.
-        crowd.SyncPose(agent, npc.Position);
+        if (agent.state != DtCrowdAgentState.DT_CROWDAGENT_STATE_OFFMESH)
+        {
+            crowd.SyncPose(agent, npc.Position);
+        }
+
+        SyncObstaclesAround(npc, navigation);
+
         crowd.SetSpeed(agent, comp.TargetSpeed, GetMaxAcceleration(comp));
     }
 
@@ -1372,6 +1466,8 @@ public sealed class NpcMovementSystem
         comp.Navigation!.Crowd.RemoveAgent(npc.EntityId);
         comp.CrowdAgent = null;
     }
+
+    private readonly record struct Obstacle(ulong EntityId, Vector3 Position, Vector3 Velocity, float Radius, float Height, NavigationLayer? Layer);
 
     /// <summary>
     ///     Per-NPC state carried from the goal/steering pre-pass to the post-crowd pass, so the shard is walked

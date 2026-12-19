@@ -44,13 +44,17 @@ public struct NarrowPhaseCallbacks : INarrowPhaseCallbacks
     public bool ConfigureContactManifold<TManifold>(int workerIndex, CollidablePair pair, ref TManifold manifold, out PairMaterialProperties pairMaterial)
         where TManifold : unmanaged, IContactManifold<TManifold>
     {
-        // NPCs climb via a bounded horizontal velocity motor; low friction lets it beat gravity on inclines.
         var friction = 1f;
-        if (Engine is { } engine &&
-            ((engine.IsNpcBody(pair.A.BodyHandle) && pair.B.Mobility == CollidableMobility.Static) ||
-             (engine.IsNpcBody(pair.B.BodyHandle) && pair.A.Mobility == CollidableMobility.Static)))
+        if (Engine is { } engine && manifold.Count > 0)
         {
-            friction = 0.5f;
+            if (pair.B.Mobility == CollidableMobility.Static && engine.IsNpcBody(pair.A.BodyHandle))
+            {
+                friction = engine.NpcContactFriction(pair.A.BodyHandle, manifold.GetNormal(0).Z);
+            }
+            else if (pair.A.Mobility == CollidableMobility.Static && engine.IsNpcBody(pair.B.BodyHandle))
+            {
+                friction = engine.NpcContactFriction(pair.B.BodyHandle, manifold.GetNormal(0).Z);
+            }
         }
 
         if (Engine is { } coastEngine && (coastEngine.IsCoastingVehicleBody(pair.A) || coastEngine.IsCoastingVehicleBody(pair.B)))

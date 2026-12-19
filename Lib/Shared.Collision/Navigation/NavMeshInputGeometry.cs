@@ -5,7 +5,7 @@ using DotRecast.Recast.Geom;
 namespace Shared.Collision.Navigation;
 
 /// <summary>
-///     Recast's input geometry for a whole zone, one triangle per three vertices.
+///     Recast's input geometry, one triangle per three vertices.
 ///     <see cref="RcSampleInputGeomProvider" /> builds the same thing, but its spatial index allocates an object per
 ///     triangle and sorts on one thread, which takes minutes with the hundred million triangles of a zone. This builds the
 ///     identical index with structs and sorts the halves of the tree in parallel.
@@ -26,15 +26,16 @@ public sealed class NavMeshInputGeometry : IRcInputGeomProvider
 
     /// <summary>Initializes a new instance of the <see cref="NavMeshInputGeometry"/> class.</summary>
     /// <param name="vertices">The triangle corners in Recast space, nine floats per triangle.</param>
+    /// <param name="triangleCount">How many triangles of <paramref name="vertices" /> are filled.</param>
     /// <param name="maxDegreeOfParallelism">How many threads build the spatial index.</param>
-    public NavMeshInputGeometry(float[] vertices, int maxDegreeOfParallelism)
+    public NavMeshInputGeometry(float[] vertices, int triangleCount, int maxDegreeOfParallelism)
     {
         Vertices = vertices;
-        TriangleCount = vertices.Length / 9;
+        TriangleCount = triangleCount;
 
         _bmin = new RcVec3f(vertices[0], vertices[1], vertices[2]);
         _bmax = _bmin;
-        for (int i = 3; i < vertices.Length; i += 3)
+        for (int i = 3; i < triangleCount * 9; i += 3)
         {
             var v = new RcVec3f(vertices[i], vertices[i + 1], vertices[i + 2]);
             _bmin = RcVec3f.Min(_bmin, v);

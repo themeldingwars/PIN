@@ -71,7 +71,26 @@ public static class ChunkProcessor
         return result;
     }
 
-    private static EnwfLayer[] FindAllLod3CollisionMeshes(GtChunkV8 chunk, string chunkName)
+    public static StaticDescription[] LoadMovementBlockers(string chunkPath, Simulation simulation, BufferPool pool, ThreadDispatcher dispatcher)
+    {
+        var chunk = new GtChunkV8();
+        chunk.Load(chunkPath);
+        var loader = new TagfileLoader(simulation, pool, dispatcher);
+        List<StaticDescription> statics = [];
+        foreach (var mesh in FindAllLod3CollisionMeshes(chunk, Path.GetFileNameWithoutExtension(chunkPath), WorldLayerIds.MovementBlockerCollision))
+        {
+            if (mesh.HavokData.Length == 0)
+            {
+                continue;
+            }
+
+            statics.AddRange(loader.ProcessTagfileBytes(mesh.HavokData, EnwfToBepuConverter.ConvertVertBlocks(mesh.VertBlocks), EnwfToBepuConverter.ConvertIndiceBlocks(mesh.IndiceBlocks)));
+        }
+
+        return [.. statics];
+    }
+
+    private static EnwfLayer[] FindAllLod3CollisionMeshes(GtChunkV8 chunk, string chunkName, uint layerId = WorldLayerIds.StaticGeometryCollision)
     {
         List<EnwfLayer> result = [];
 
@@ -87,7 +106,7 @@ public static class ChunkProcessor
 
             foreach (var layer in layers)
             {
-                if (layer.Id != WorldLayerIds.StaticGeometryCollision)
+                if (layer.Id != layerId)
                 {
                     continue;
                 }

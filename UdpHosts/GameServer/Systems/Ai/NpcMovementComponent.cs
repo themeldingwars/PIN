@@ -58,6 +58,20 @@ public sealed class NpcMovementComponent
     /// </summary>
     public Vector3 RequestedGoal { get; private set; }
 
+    public Vector3 ArrivalGoal { get; private set; }
+
+    public int ParkedTicks { get; set; }
+
+    public int SlotMoves { get; private set; }
+
+    public bool Pushed { get; set; }
+
+    public int JamTicks { get; set; }
+
+    public Vector3 JamAnchor { get; set; }
+
+    public int YieldTicks { get; set; }
+
     public bool HasRequestedGoal { get; private set; }
 
     public bool IsMoving { get; private set; }
@@ -394,10 +408,20 @@ public sealed class NpcMovementComponent
     ///     Records the goal navigation was just handed, the point arrival is judged against. See
     ///     <see cref="RequestedGoal" />.
     /// </summary>
-    public void NoteRequestedGoal(Vector3 goal)
+    public void NoteRequestedGoal(Vector3 goal, Vector3 arrival)
     {
         RequestedGoal = goal;
+        ArrivalGoal = arrival;
         HasRequestedGoal = true;
+        ParkedTicks = 0;
+        SlotMoves = 0;
+    }
+
+    public void NoteSlotMove(Vector3 arrival)
+    {
+        ArrivalGoal = arrival;
+        ParkedTicks = 0;
+        SlotMoves++;
     }
 
     public void Stop()

@@ -31,6 +31,7 @@ using GameServer.Systems.Aptitude;
 using GameServer.Systems.Content;
 using GameServer.Systems.Encounters.Encounters;
 using Serilog;
+using Shared.Collision.Navigation;
 using Shared.Content;
 using Shared.Content.Zones;
 using Shared.Content.Zones.Encounters;
@@ -78,9 +79,10 @@ public class EntityManager
         return _scopedPlayersByEntity.TryGetValue(entityId, out var players) && players.Contains(player);
     }
 
-    public CharacterEntity SpawnCharacter(uint typeId, Vector3 position, CharacterEntity owner = null, bool canBleedout = false, byte level = CharacterEntity.DefaultLevel, bool hidden = false, WarpaintPalettes? warpaint = null, Quaternion? orientation = null)
+    public CharacterEntity SpawnCharacter(uint typeId, Vector3 position, CharacterEntity owner = null, bool canBleedout = false, byte level = CharacterEntity.DefaultLevel, bool hidden = false, WarpaintPalettes? warpaint = null, Quaternion? orientation = null, bool dropLinks = true)
     {
         var characterEntity = new CharacterEntity(_shard, _shard.GetNextGuid(), owner);
+        characterEntity.UsesDropLinks = dropLinks;
 
         characterEntity.SetHidden(hidden);
         characterEntity.LoadMonster(typeId, level, warpaint);
@@ -102,12 +104,17 @@ public class EntityManager
         }
 
         characterEntity.SetSpawnPose();
+        characterEntity.LimitMoveHeight(_shard.Navigation.ClearanceFor(characterEntity));
 
         if (!hidden)
         {
             _shard.Physics.CreateDynamicEntity(characterEntity);
             _shard.Physics.RegisterNpcEntity(characterEntity.EntityId);
             _shard.Physics.SetNpcHover(characterEntity.EntityId, characterEntity.HoverHeight);
+            if (characterEntity.IsClimber && _shard.Settings.NavMeshClimbers)
+            {
+                _shard.Physics.SetNpcWalkableSlope(characterEntity.EntityId, NavMeshBuildParams.Climber.WalkableSlopeAngle);
+            }
         }
 
         _shard.CharacterLifecycle.OnCharacterCreated(characterEntity);

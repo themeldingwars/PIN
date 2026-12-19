@@ -1,9 +1,15 @@
 using System.Collections.Generic;
+using System.Globalization;
+using GameServer.Systems.Ai.Behavior;
 
 namespace GameServer.Systems.Ai;
 
 public static class NpcHover
 {
+    private const float _minOffset = 0.5f;
+
+    private static readonly string[] _offsetParams = ["groundOffsetGoal", "groundOffset"];
+
     private static readonly Dictionary<uint, float> _heights = new()
     {
         [586] = 2.5f,
@@ -26,5 +32,17 @@ public static class NpcHover
         [3247] = 2.5f,
     };
 
-    public static float HeightFor(uint monsterTypeId) => _heights.GetValueOrDefault(monsterTypeId);
+    public static float HeightFor(uint monsterTypeId, string behavior)
+    {
+        var parsed = BehaviorParser.Parse(behavior);
+        foreach (var key in _offsetParams)
+        {
+            if (parsed.TryGetParam(key, out var text) && float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var offset) && offset >= _minOffset)
+            {
+                return offset;
+            }
+        }
+
+        return _heights.GetValueOrDefault(monsterTypeId);
+    }
 }

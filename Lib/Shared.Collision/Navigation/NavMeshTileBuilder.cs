@@ -2,6 +2,7 @@ using System.Numerics;
 using DotRecast.Core;
 using DotRecast.Core.Numerics;
 using DotRecast.Detour;
+using DotRecast.Detour.Extras.Jumplink;
 using DotRecast.Recast;
 using DotRecast.Recast.Geom;
 using Serilog;
@@ -9,41 +10,15 @@ using Serilog;
 namespace Shared.Collision.Navigation;
 
 /// <summary>
-///     The result of a navmesh build: all non-empty tiles plus the grid metadata
-///     needed to initialize the <see cref="DtNavMesh" />.
-/// </summary>
-public sealed record NavMeshBuildResult
-{
-    public required IReadOnlyList<(int TileX, int TileZ, DtMeshData Data)> Tiles { get; init; }
-    public required RcVec3f GridOrigin { get; init; }
-    public required int GridWidth { get; init; }
-    public required int GridHeight { get; init; }
-    public int MaxPolys { get; init; }
-
-    /// <summary>Source triangles Recast accepted as walkable (their winding-derived normal clears the slope test).</summary>
-    public int WalkableTriangles { get; init; }
-
-    /// <summary>
-    ///     Source triangles Recast rejected because their winding-derived normal points away from
-    ///     the up axis. A large count here relative to <see cref="WalkableTriangles" /> means the
-    ///     input winding convention does not match what the bake expects.
-    /// </summary>
-    public int UpFacingRejectedTriangles { get; init; }
-
-    /// <summary>Source triangles rejected as too steep to walk on (walls, cliffs). Expected to be common.</summary>
-    public int SteepTriangles { get; init; }
-
-    /// <summary>Total detail-mesh triangles carried by the tiles, 0 when <c>BuildDetailMesh</c> is off.</summary>
-    public int DetailTriCount { get; init; }
-}
-
-/// <summary>
 ///     Builds a tiled <see cref="DtNavMesh" /> from world-space <see cref="NavTriangle" />
-///     using Recast's native tiled pipeline. All tiles are built in a single pass with
-///     guaranteed border polygon matching between adjacent tiles.
+///     using Recast's native tiled pipeline. Tiles of one grid match along their borders, whichever
+///     geometry they were built from, as long as it holds every triangle within the tile's border.
 /// </summary>
 public sealed class NavMeshTileBuilder
 {
+    private const float _dropGroundTolerance = 0.3f;
+    private const float _dropDistance = 0.4f;
+
     private static readonly ILogger _logger = Log.ForContext<NavMeshTileBuilder>();
 
     private readonly NavMeshBuildParams _params;
@@ -57,118 +32,50 @@ public sealed class NavMeshTileBuilder
         _walkableArea = new RcAreaModification(RcRecast.RC_WALKABLE_AREA);
     }
 
-    /// <summary>
-    ///     Converts world-space (Z-up) triangles into Recast's vertex layout (Y-up), three vertices per
-    ///     triangle. Several blocks of them make up the input of <see cref="CreateGeometry" />.
-    /// </summary>
-    /// <param name="triangles">The world-space source triangles (Z-up).</param>
-    /// <returns>The triangle corners in Recast space, nine floats per triangle.</returns>
-    public static float[] ToRecastVertices(IReadOnlyList<NavTriangle> triangles)
+    public int TileCells => (int)(_params.TileSize / _params.CellSize);
+
+    public int BorderCells => RcConfig.CalcBorder(_params.AgentRadius, _params.CellSize);
+
+    public float BorderWidth => BorderCells * _params.CellSize;
+
+    public static bool SharesVoxels(NavMeshBuildParams a, NavMeshBuildParams b)
     {
-        var verts = new float[triangles.Count * 9];
-        for (int i = 0; i < triangles.Count; i++)
-        {
-            var tri = triangles[i];
-            int v = i * 9;
-
-            // World Z-up → Recast Y-up: (x, y, z) → (x, z, y)
-            // NOTE: this swap is a reflection (determinant -1), so it flips triangle winding. Recast
-            // derives the normal from winding alone and requires normal.Y > cos(walkableSlope), which
-            // means a surface an agent can walk on must arrive here with its world-space normal
-            // pointing DOWN (-Z). Getting this backwards produces a heightfield full of spans and
-            // zero polygons with no error, so Build counts how Recast classifies them.
-            verts[v] = tri.A.X;
-            verts[v + 1] = tri.A.Z;
-            verts[v + 2] = tri.A.Y;
-            verts[v + 3] = tri.B.X;
-            verts[v + 4] = tri.B.Z;
-            verts[v + 5] = tri.B.Y;
-            verts[v + 6] = tri.C.X;
-            verts[v + 7] = tri.C.Z;
-            verts[v + 8] = tri.C.Y;
-        }
-
-        return verts;
+        return a.CellSize == b.CellSize
+               && a.CellHeight == b.CellHeight
+               && a.TileSize == b.TileSize
+               && a.WalkableSlopeAngle == b.WalkableSlopeAngle
+               && a.AgentMaxClimb == b.AgentMaxClimb;
     }
 
-    /// <summary>
-    ///     Joins blocks of <see cref="ToRecastVertices" /> into Recast's input geometry, in the given
-    ///     order. Building its spatial index is expensive, so one geometry is shared by every agent size.
-    /// </summary>
-    /// <param name="vertexBlocks">The vertex blocks, released one by one while they are copied.</param>
-    /// <param name="maxDegreeOfParallelism">How many threads build the spatial index.</param>
-    /// <returns>The input geometry, or null when there are no triangles.</returns>
-    public static NavMeshInputGeometry? CreateGeometry(float[]?[] vertexBlocks, int maxDegreeOfParallelism)
+    public static List<DtMeshData>[] BuildTiles(IReadOnlyList<NavMeshTileBuilder> builders, NavMeshInputGeometry geom, RcVec3f gridMin, RcVec3f gridMax, int firstTileX, int firstTileZ, int tilesPerSide, ParallelOptions options)
     {
-        long vertexCount = 0;
-        foreach (var block in vertexBlocks)
+        int border = builders.Max(builder => builder.BorderCells);
+        var cfgs = builders.Select(builder => builder.CreateRcConfig(builder.TileCells, builder._params.BuildDetailMesh, border)).ToArray();
+        var tileData = new DtMeshData?[builders.Count][];
+        for (int k = 0; k < builders.Count; k++)
         {
-            vertexCount += block?.Length ?? 0;
+            tileData[k] = new DtMeshData?[tilesPerSide * tilesPerSide];
         }
 
-        if (vertexCount == 0)
+        Parallel.For(0, tilesPerSide * tilesPerSide, options, index =>
         {
-            return null;
-        }
-
-        var verts = new float[vertexCount];
-        int offset = 0;
-        for (int i = 0; i < vertexBlocks.Length; i++)
-        {
-            var block = vertexBlocks[i];
-            if (block == null)
-            {
-                continue;
-            }
-
-            block.CopyTo(verts, offset);
-            offset += block.Length;
-            vertexBlocks[i] = null;
-        }
-
-        return new NavMeshInputGeometry(verts, maxDegreeOfParallelism);
-    }
-
-    /// <summary>
-    ///     Builds all navmesh tiles from the given input geometry.
-    ///     Uses Recast's native tiled pipeline for correct border connectivity.
-    /// </summary>
-    /// <param name="geom">The input geometry from <see cref="CreateGeometry" />.</param>
-    /// <param name="maxDegreeOfParallelism">How many tiles to build at once.</param>
-    /// <returns>The built navmesh tiles together with the tile-grid origin and dimensions.</returns>
-    public NavMeshBuildResult Build(NavMeshInputGeometry geom, int maxDegreeOfParallelism)
-    {
-        var (walkable, upFacingRejected, steep) = CountWalkability(geom.Vertices, geom.TriangleCount, _params.WalkableSlopeAngle);
-        if (geom.TriangleCount == 0)
-        {
-            return new NavMeshBuildResult
-            {
-                Tiles = [],
-                GridOrigin = new RcVec3f(0, 0, 0),
-                GridWidth = 0,
-                GridHeight = 0,
-                MaxPolys = 0,
-            };
-        }
-
-        var cfg = CreateRcConfig();
-        var bmin = geom.GetMeshBoundsMin();
-        var bmax = geom.GetMeshBoundsMax();
-        RcRecast.CalcTileCount(bmin, bmax, cfg.Cs, cfg.TileSizeX, cfg.TileSizeZ, out int gw, out int gh);
-
-        // Tiles are independent, so they are built in parallel, Detour's tile data included, and kept in grid order
-        // so the tiles land in the navmesh in the same order on every bake.
-        var tileData = new DtMeshData?[gw * gh];
-        var tileDetailTris = new int[gw * gh];
-        var progress = new RcAtomicInteger(0);
-        Parallel.For(0, gw * gh, new ParallelOptions { MaxDegreeOfParallelism = maxDegreeOfParallelism }, index =>
-        {
-            int tx = index % gw;
-            int tz = index / gw;
+            int tx = firstTileX + (index % tilesPerSide);
+            int tz = firstTileZ + (index / tilesPerSide);
             try
             {
-                var result = _builder.BuildTile(geom, cfg, bmin, bmax, tx, tz, progress, gw * gh, false);
-                tileData[index] = CreateTileData(result, out tileDetailTris[index]);
+                var solid = RcVoxelizations.BuildSolidHeightfield(new RcContext(), geom, new RcBuilderConfig(cfgs[0], gridMin, gridMax, tx, tz));
+                var areas = builders.Count > 1 ? SpanAreas(solid) : null;
+                for (int k = 0; k < builders.Count; k++)
+                {
+                    if (k > 0)
+                    {
+                        RestoreSpanAreas(solid, areas!);
+                    }
+
+                    var builder = builders[k];
+                    var result = builder._builder.Build(new RcContext(), tx, tz, geom, cfgs[k], solid, builder._params.DropLinkMaxHeight > 0f);
+                    tileData[k][index] = builder.CreateTileData(result);
+                }
             }
             catch (Exception e)
             {
@@ -177,85 +84,46 @@ public sealed class NavMeshTileBuilder
             }
         });
 
-        var tiles = new List<(int, int, DtMeshData)>();
-        int maxPolys = 0;
-        int detailTris = 0;
-        for (int index = 0; index < tileData.Length; index++)
+        var tiles = new List<DtMeshData>[builders.Count];
+        for (int k = 0; k < builders.Count; k++)
         {
-            var data = tileData[index];
-            if (data != null)
+            tiles[k] = [];
+            foreach (var data in tileData[k])
             {
-                tiles.Add((data.header.x, data.header.y, data));
-                maxPolys = Math.Max(maxPolys, data.header.polyCount);
-                detailTris += tileDetailTris[index];
+                if (data != null)
+                {
+                    tiles[k].Add(data);
+                }
             }
         }
 
-        return new NavMeshBuildResult
-        {
-            Tiles = tiles,
-            GridOrigin = bmin,
-            GridWidth = gw,
-            GridHeight = gh,
-            MaxPolys = maxPolys,
-            WalkableTriangles = walkable,
-            UpFacingRejectedTriangles = upFacingRejected,
-            SteepTriangles = steep,
-            DetailTriCount = detailTris,
-        };
+        return tiles;
     }
 
-    /// <summary>
-    ///     Counts how Recast's own walkability test classifies each triangle.
-    ///     Recast derives the triangle normal from winding alone - <c>normalize(cross(v1-v0, v2-v0))</c> -
-    ///     and requires <c>normal.Y &gt; cos(walkableSlope)</c>, so the input winding convention matters.
-    /// </summary>
-    private static (int Walkable, int UpFacingRejected, int Steep) CountWalkability(float[] verts, int triCount, float walkableSlopeAngle)
+    private static List<int> SpanAreas(RcHeightfield solid)
     {
-        // Same threshold RcRecast.MarkWalkableTriangles uses.
-        var slopeThreshold = MathF.Cos(walkableSlopeAngle * MathF.PI / 180f);
-        int walkable = 0;
-        int upFacingRejected = 0;
-        int steep = 0;
-
-        for (int i = 0; i < triCount; i++)
+        var areas = new List<int>();
+        foreach (var column in solid.spans)
         {
-            var normalY = RecastNormalY(verts, i * 9);
-            if (normalY > slopeThreshold)
+            for (var span = column; span != null; span = span.next)
             {
-                walkable++;
-            }
-            else if (normalY < -slopeThreshold)
-            {
-                upFacingRejected++;
-            }
-            else
-            {
-                steep++;
+                areas.Add(span.area);
             }
         }
 
-        return (walkable, upFacingRejected, steep);
+        return areas;
     }
 
-    /// <summary>
-    ///     Y component of the winding-derived normal Recast computes for the triangle stored at
-    ///     <paramref name="vertexOffset" />. Mirrors RcRecast.CalcTriNormal: normalize(cross(v1-v0, v2-v0)).
-    /// </summary>
-    private static float RecastNormalY(float[] verts, int vertexOffset)
+    private static void RestoreSpanAreas(RcHeightfield solid, List<int> areas)
     {
-        var e0x = verts[vertexOffset + 3] - verts[vertexOffset];
-        var e0y = verts[vertexOffset + 4] - verts[vertexOffset + 1];
-        var e0z = verts[vertexOffset + 5] - verts[vertexOffset + 2];
-        var e1x = verts[vertexOffset + 6] - verts[vertexOffset];
-        var e1y = verts[vertexOffset + 7] - verts[vertexOffset + 1];
-        var e1z = verts[vertexOffset + 8] - verts[vertexOffset + 2];
-
-        var nx = (e0y * e1z) - (e0z * e1y);
-        var ny = (e0z * e1x) - (e0x * e1z);
-        var nz = (e0x * e1y) - (e0y * e1x);
-        var length = MathF.Sqrt((nx * nx) + (ny * ny) + (nz * nz));
-        return length < 1e-12f ? 0f : ny / length;
+        int index = 0;
+        foreach (var column in solid.spans)
+        {
+            for (var span = column; span != null; span = span.next)
+            {
+                span.area = areas[index++];
+            }
+        }
     }
 
     /// <summary>
@@ -296,9 +164,60 @@ public sealed class NavMeshTileBuilder
         createParams.detailTriCount = triCount;
     }
 
-    private DtMeshData? CreateTileData(RcBuilderResult result, out int detailTriCount)
+    private void ApplyDropLinks(RcBuilderResult result, DtNavMeshCreateParams createParams)
     {
-        detailTriCount = 0;
+        if (_params.DropLinkMaxHeight <= 0f || result.SolidHeightfiled == null)
+        {
+            return;
+        }
+
+        var config = new DtJumpLinkBuilderConfig(
+            _params.CellSize,
+            _params.CellHeight,
+            _params.AgentRadius,
+            _params.AgentHeight,
+            _params.AgentMaxClimb,
+            _dropGroundTolerance,
+            -_params.AgentRadius * 0.2f,
+            _params.CellSize + (2f * _params.AgentRadius) + _dropDistance,
+            -_params.DropLinkMaxHeight,
+            -_params.AgentMaxClimb,
+            0f);
+        var verts = new List<float>();
+        foreach (var (start, end) in NavDropLinkSampler.Build(config, result))
+        {
+            var previous = default(RcVec3f);
+            for (int i = 0; i < start.Length; i++)
+            {
+                var from = start[i].p;
+                var to = end[i].p;
+                if (i > 0 && RcVec.Dist2D(previous, from) <= _params.AgentRadius)
+                {
+                    continue;
+                }
+
+                verts.AddRange([from.X, from.Y, from.Z, to.X, to.Y, to.Z]);
+                previous = from;
+            }
+        }
+
+        int count = verts.Count / 6;
+        if (count == 0)
+        {
+            return;
+        }
+
+        createParams.offMeshConVerts = [.. verts];
+        createParams.offMeshConRad = Enumerable.Repeat(_params.AgentRadius, count).ToArray();
+        createParams.offMeshConDir = new int[count];
+        createParams.offMeshConAreas = Enumerable.Repeat(NavMeshBuildParams.DropLinkArea, count).ToArray();
+        createParams.offMeshConFlags = Enumerable.Repeat(NavMeshBuildParams.DropLinkFlag, count).ToArray();
+        createParams.offMeshConUserID = new int[count];
+        createParams.offMeshConCount = count;
+    }
+
+    private DtMeshData? CreateTileData(RcBuilderResult result)
+    {
         var pmesh = result.Mesh;
         if (pmesh.npolys == 0)
         {
@@ -334,21 +253,13 @@ public sealed class NavMeshTileBuilder
         };
 
         ApplyDetailMesh(result.MeshDetail, createParams);
+        ApplyDropLinks(result, createParams);
 
-        var data = DtNavMeshBuilder.CreateNavMeshData(createParams);
-        if (data != null)
-        {
-            detailTriCount = createParams.detailTriCount;
-        }
-
-        return data;
+        return DtNavMeshBuilder.CreateNavMeshData(createParams);
     }
 
-    private RcConfig CreateRcConfig()
+    private RcConfig CreateRcConfig(int tileCells, bool detailMesh, int borderCells)
     {
-        int tileCells = (int)(_params.TileSize / _params.CellSize);
-        int borderCells = RcConfig.CalcBorder(_params.AgentRadius, _params.CellSize);
-
         return new RcConfig(
             useTiles: true,
             tileSizeX: tileCells,
@@ -372,6 +283,6 @@ public sealed class NavMeshTileBuilder
             filterLedgeSpans: true,
             filterWalkableLowHeightSpans: true,
             walkableAreaMod: _walkableArea,
-            buildMeshDetail: _params.BuildDetailMesh);
+            buildMeshDetail: detailMesh);
     }
 }

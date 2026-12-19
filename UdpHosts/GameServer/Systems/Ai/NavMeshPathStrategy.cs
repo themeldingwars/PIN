@@ -33,6 +33,8 @@ public sealed class NavMeshPathStrategy : INavigationStrategy
 
     public NavMeshService? NavMesh { get; set; }
 
+    public bool DropLinks { get; set; } = true;
+
     public float Speed { get; set; }
     public float ArrivalRadius { get; set; } = 1.0f;
 
@@ -121,7 +123,7 @@ public sealed class NavMeshPathStrategy : INavigationStrategy
             return new List<Vector3> { _destination };
         }
 
-        var path = NavMesh.FindPath(currentPos, _destination);
+        var path = NavMesh.FindPath(currentPos, _destination, DropLinks);
         if (path != null && path.Count > 1)
         {
             return path;

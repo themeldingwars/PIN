@@ -9,7 +9,7 @@ namespace Shared.Collision.Cache;
 
 public static class ChunkCache
 {
-    public const int FormatVersion = 2;
+    public const int FormatVersion = 3;
 
     private static readonly byte[] _magic = "PCCK"u8.ToArray();
     private static readonly ILogger _logger = Log.ForContext(typeof(ChunkCache));
@@ -19,6 +19,26 @@ public static class ChunkCache
         var dir = Path.Combine(cacheDir, "chunks");
         Directory.CreateDirectory(dir);
         return Path.Combine(dir, $"{chunkName}.chunkcache");
+    }
+
+    public static bool IsCurrent(string path)
+    {
+        if (!File.Exists(path))
+        {
+            return false;
+        }
+
+        try
+        {
+            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 16);
+            using var reader = new BinaryReader(fs);
+            var magic = reader.ReadBytes(4);
+            return magic.AsSpan().SequenceEqual(_magic) && reader.ReadInt32() == FormatVersion && reader.ReadInt32() == Vector<float>.Count;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
     }
 
     public static void Save(Simulation simulation, BufferPool pool, StaticDescription[] statics, string path)
