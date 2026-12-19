@@ -1235,16 +1235,17 @@ public partial class PhysicsEngine
         }
 
         var flags = shapeData.ShapeFlags;
-        if (flags.ShootThrough || flags.IgnoreProjectiles)
+        if (flags.IgnoreProjectiles)
         {
             return true;
         }
 
+        var shootOut = flags.ShootOut || flags.ShootThrough;
         return shapeData.Face switch
         {
-            MeshFace.Back => flags.ShootOut,
+            MeshFace.Back => shootOut,
             MeshFace.Front => flags.ShootIn,
-            _ => t <= 0f ? flags.ShootOut || flags.Transparent : flags.ShootIn,
+            _ => t <= 0f ? shootOut || flags.Transparent : flags.ShootIn,
         };
     }
 
