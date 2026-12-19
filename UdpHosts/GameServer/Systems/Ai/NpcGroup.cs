@@ -1,12 +1,13 @@
 using System.Collections.Generic;
 using System.Numerics;
+using GameServer.Entities;
 using GameServer.Entities.Character;
 
 namespace GameServer.Systems.Ai;
 
 /// <summary>
 ///     NPCs that spawned together and count as dead once all of them are. Their <see cref="Rules"/> decide whether they
-///     share a home.
+///     share a home and their fights.
 /// </summary>
 public sealed class NpcGroup(Vector3 home, GroupRules rules)
 {
@@ -28,4 +29,7 @@ public sealed class NpcGroup(Vector3 home, GroupRules rules)
 
     /// <summary>Where a member belongs, the group's home for one that isn't a member.</summary>
     public Vector3 HomeOf(CharacterEntity npc) => _homes.GetValueOrDefault(npc.EntityId, Home);
+
+    /// <summary>Also true for a member that died.</summary>
+    public bool Contains(IEntity entity) => _homes.ContainsKey(entity.EntityId);
 }
