@@ -15,7 +15,7 @@ public sealed record CacheManifest(
     int FormatVersion,
     string? ChunkName,
     bool AllChunks,
-    uint? ZoneId,
+    string? ZoneIds,
     string? AssetId,
     bool AllAssets,
     string? MapsFingerprint,
@@ -47,7 +47,7 @@ public sealed record CacheManifest(
             navMeshParamsHash += ":blockers";
         }
 
-        if (opts.ZoneId.HasValue && NewEdenSplit.Applies(opts.ZoneId.Value) && !opts.NoSplitNewEden)
+        if (opts.ZoneIds.Any(NewEdenSplit.Applies) && !opts.NoSplitNewEden)
         {
             navMeshParamsHash += ":splitneweden1";
         }
@@ -56,7 +56,7 @@ public sealed record CacheManifest(
             _currentFormatVersion,
             opts.ChunkName,
             opts.AllChunks || opts.AllZones,
-            opts.ZoneId,
+            opts.ZoneIds.Any() ? string.Join(',', opts.ZoneIds.Distinct().Order()) : null,
             opts.AssetId,
             opts.AllAssets,
             Fingerprint(opts.MapsPath),

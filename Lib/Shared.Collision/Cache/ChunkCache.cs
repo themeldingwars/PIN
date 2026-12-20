@@ -1,15 +1,18 @@
 using System.Diagnostics;
 using System.Numerics;
 using BepuPhysics;
+using BepuPhysics.Collidables;
 using BepuUtilities;
 using BepuUtilities.Memory;
 using Serilog;
+using Shared.Collision.Tagfile;
+using Shared.Collision.Utilities;
 
 namespace Shared.Collision.Cache;
 
 public static class ChunkCache
 {
-    public const int FormatVersion = 3;
+    public const int FormatVersion = 4;
 
     private static readonly byte[] _magic = "PCCK"u8.ToArray();
     private static readonly ILogger _logger = Log.ForContext(typeof(ChunkCache));
@@ -55,6 +58,7 @@ public static class ChunkCache
         writer.Write(Vector<float>.Count);
         writer.Write(statics.Length);
 
+        var meshes = new Dictionary<nint, int>();
         for (int i = 0; i < statics.Length; i++)
         {
             var stat = statics[i];
@@ -69,6 +73,22 @@ public static class ChunkCache
             writer.Write(stat.Pose.Orientation.Z);
             writer.Write(stat.Pose.Orientation.W);
 
+            if (stat.Shape.Type == Mesh.Id)
+            {
+                ref var mesh = ref simulation.Shapes.GetShape<Mesh>(stat.Shape.Index);
+                if (meshes.TryGetValue(MeshShare.Address(mesh.Triangles), out var earlier))
+                {
+                    writer.Write(earlier);
+                    writer.Write(mesh.Scale.X);
+                    writer.Write(mesh.Scale.Y);
+                    writer.Write(mesh.Scale.Z);
+                    continue;
+                }
+
+                meshes[MeshShare.Address(mesh.Triangles)] = meshes.Count;
+                writer.Write(-1);
+            }
+
             ShapeSerializer.WriteShape(simulation, pool, writer, stat.Shape);
         }
 
@@ -76,7 +96,7 @@ public static class ChunkCache
         _logger.Information("ChunkCache: Saved {StaticCount} statics to {Path} in {Elapsed}ms", statics.Length, path, stopwatch.ElapsedMilliseconds);
     }
 
-    public static bool TryLoad(Simulation simulation, BufferPool pool, ThreadDispatcher dispatcher, string path, out StaticDescription[] statics)
+    public static bool TryLoad(Simulation simulation, BufferPool pool, ThreadDispatcher? dispatcher, string path, out StaticDescription[] statics)
     {
         statics = [];
 
@@ -115,6 +135,7 @@ public static class ChunkCache
 
             var staticCount = reader.ReadInt32();
             var result = new StaticDescription[staticCount];
+            var meshes = new List<Mesh>();
 
             for (int i = 0; i < staticCount; i++)
             {
@@ -126,7 +147,22 @@ public static class ChunkCache
                     Orientation = new Quaternion(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle())
                 };
 
-                var shapeIndex = ShapeSerializer.ReadShape(simulation, pool, dispatcher, reader, shapeTypeId);
+                TypedIndex shapeIndex;
+                var earlier = shapeTypeId == Mesh.Id ? reader.ReadInt32() : -1;
+                if (earlier >= 0)
+                {
+                    var scale = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+                    shapeIndex = simulation.Shapes.Add(new Mesh { Triangles = meshes[earlier].Triangles, Tree = meshes[earlier].Tree, Scale = scale });
+                }
+                else
+                {
+                    shapeIndex = ShapeSerializer.ReadShape(simulation, pool, dispatcher, reader, shapeTypeId);
+                    if (shapeTypeId == Mesh.Id)
+                    {
+                        meshes.Add(simulation.Shapes.GetShape<Mesh>(shapeIndex.Index));
+                    }
+                }
+
                 result[i] = new StaticDescription(pose, shapeIndex);
             }
 
@@ -136,7 +172,7 @@ public static class ChunkCache
             _logger.Information("ChunkCache: Loaded {StaticCount} statics from cache in {Elapsed}ms", staticCount, stopwatch.ElapsedMilliseconds);
             return true;
         }
-        catch (Exception e)
+        catch (Exception e) when (!MemoryExceptions.IsOutOfMemory(e))
         {
             _logger.Error("ChunkCache: Failed to load: {Message} ({Type})", e.Message, e.GetType().Name);
             return false;

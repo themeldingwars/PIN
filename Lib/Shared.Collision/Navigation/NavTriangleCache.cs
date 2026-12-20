@@ -1,16 +1,19 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
+using BepuPhysics;
 
 namespace Shared.Collision.Navigation;
 
 public static class NavTriangleCache
 {
-    public const int FormatVersion = 4;
+    public const int FormatVersion = 5;
     public const int BlockerShapeType = -1;
     public const float ChunkSize = 512f;
     public const int BytesPerTriangle = 36;
 
-    internal const int HeaderSize = 68 + (MaxAuditEntries * 20);
+    internal const int HeaderSize = 68 + (MaxAuditEntries * 20) + 12;
+    internal const int InstanceBytes = 4 + 4 + 1 + 12 + 12 + 16 + 24;
+    internal const int ShapeHeaderBytes = 5;
     internal const int MaxAuditEntries = 16;
     internal static readonly byte[] Magic = "PNTR"u8.ToArray();
 
@@ -42,51 +45,95 @@ public static class NavTriangleCache
 
     public static int Read(string path, Vector3 origin, Vector2 min, Vector2 max, ref float[] vertices, int vertexFloats)
     {
-        using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, FileOptions.SequentialScan);
-        using var reader = new BinaryReader(fs);
-        var header = ReadHeader(reader, fs.Length) ?? throw new InvalidDataException($"Invalid triangle cache {path}");
-
-        var localMinX = min.X - origin.X;
-        var localMinY = min.Y - origin.Y;
-        var localMaxX = max.X - origin.X;
-        var localMaxY = max.Y - origin.Y;
-        if (header.Min.X >= localMinX && header.Min.Y >= localMinY && header.Max.X <= localMaxX && header.Max.Y <= localMaxY)
+        var localMin = new Vector2(min.X - origin.X, min.Y - origin.Y);
+        var localMax = new Vector2(max.X - origin.X, max.Y - origin.Y);
+        var instances = ReadInstances(path, localMin, localMax);
+        foreach (var instance in instances)
         {
-            EnsureCapacity(ref vertices, vertexFloats + (header.TriangleCount * 9));
-        }
-
-        var buffer = new byte[BytesPerTriangle * 4096];
-        int remaining = header.TriangleCount;
-        while (remaining > 0)
-        {
-            int count = Math.Min(remaining, 4096);
-            fs.ReadExactly(buffer, 0, count * BytesPerTriangle);
-            var floats = MemoryMarshal.Cast<byte, float>(buffer.AsSpan(0, count * BytesPerTriangle));
-            for (int i = 0; i < count; i++)
+            for (int i = 0; i < instance.Shape.Triangles.Length; i++)
             {
-                var t = floats.Slice(i * 9, 9);
-                var triMinX = MathF.Min(t[0], MathF.Min(t[3], t[6]));
-                var triMaxX = MathF.Max(t[0], MathF.Max(t[3], t[6]));
-                var triMinY = MathF.Min(t[1], MathF.Min(t[4], t[7]));
-                var triMaxY = MathF.Max(t[1], MathF.Max(t[4], t[7]));
-                if (triMaxX < localMinX || triMinX > localMaxX || triMaxY < localMinY || triMinY > localMaxY)
+                if (!instance.TryGetWorld(i, out var t) || !Overlaps(t, localMin, localMax))
                 {
                     continue;
                 }
 
                 EnsureCapacity(ref vertices, vertexFloats + 9);
-                for (int c = 0; c < 9; c += 3)
-                {
-                    vertices[vertexFloats++] = t[c] + origin.X;
-                    vertices[vertexFloats++] = t[c + 2] + origin.Z;
-                    vertices[vertexFloats++] = t[c + 1] + origin.Y;
-                }
+                vertices[vertexFloats++] = t.A.X + origin.X;
+                vertices[vertexFloats++] = t.A.Z + origin.Z;
+                vertices[vertexFloats++] = t.A.Y + origin.Y;
+                vertices[vertexFloats++] = t.B.X + origin.X;
+                vertices[vertexFloats++] = t.B.Z + origin.Z;
+                vertices[vertexFloats++] = t.B.Y + origin.Y;
+                vertices[vertexFloats++] = t.C.X + origin.X;
+                vertices[vertexFloats++] = t.C.Z + origin.Z;
+                vertices[vertexFloats++] = t.C.Y + origin.Y;
             }
-
-            remaining -= count;
         }
 
         return vertexFloats;
+    }
+
+    public static bool Overlaps(in NavTriangle t, Vector2 localMin, Vector2 localMax)
+    {
+        var triMinX = MathF.Min(t.A.X, MathF.Min(t.B.X, t.C.X));
+        var triMaxX = MathF.Max(t.A.X, MathF.Max(t.B.X, t.C.X));
+        var triMinY = MathF.Min(t.A.Y, MathF.Min(t.B.Y, t.C.Y));
+        var triMaxY = MathF.Max(t.A.Y, MathF.Max(t.B.Y, t.C.Y));
+        return !(triMaxX < localMin.X || triMinX > localMax.X || triMaxY < localMin.Y || triMinY > localMax.Y);
+    }
+
+    public static List<NavInstance> ReadInstances(string path, Vector2 localMin, Vector2 localMax)
+    {
+        using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16);
+        using var reader = new BinaryReader(fs);
+        var header = ReadHeader(reader, fs.Length) ?? throw new InvalidDataException($"Invalid triangle cache {path}");
+
+        fs.Position = HeaderSize + header.ShapeBytes;
+        var records = new List<(int Shape, int Type, bool Blocker, Vector3 Scale, RigidPose Pose)>();
+        var wanted = new SortedSet<int>();
+        for (int i = 0; i < header.InstanceCount; i++)
+        {
+            var shape = reader.ReadInt32();
+            var type = reader.ReadInt32();
+            var blocker = reader.ReadByte() != 0;
+            var scale = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+            var position = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+            var orientation = new Quaternion(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+            var boundsMin = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+            var boundsMax = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+            if (boundsMax.X < localMin.X || boundsMin.X > localMax.X || boundsMax.Y < localMin.Y || boundsMin.Y > localMax.Y)
+            {
+                continue;
+            }
+
+            records.Add((shape, type, blocker, scale, new RigidPose(position, orientation)));
+            wanted.Add(shape);
+        }
+
+        var shapes = new Dictionary<int, NavShape>();
+        fs.Position = HeaderSize;
+        for (int i = 0; i < header.ShapeCount && wanted.Count > 0; i++)
+        {
+            var count = reader.ReadInt32();
+            var flags = reader.ReadByte();
+            if (!wanted.Remove(i))
+            {
+                fs.Position += count * BytesPerTriangle;
+                continue;
+            }
+
+            var bytes = reader.ReadBytes(count * BytesPerTriangle);
+            var triangles = MemoryMarshal.Cast<byte, NavLocalTriangle>(bytes).ToArray();
+            shapes[i] = new NavShape(triangles, (flags & 1) != 0, (flags & 2) != 0);
+        }
+
+        var instances = new List<NavInstance>(records.Count);
+        foreach (var record in records)
+        {
+            instances.Add(new NavInstance(shapes[record.Shape], record.Scale, record.Pose, record.Type, record.Blocker));
+        }
+
+        return instances;
     }
 
     private static void EnsureCapacity(ref float[] vertices, int needed)
@@ -138,7 +185,11 @@ public static class NavTriangleCache
             }
         }
 
-        if (triangleCount < 0 || fileLength != HeaderSize + ((long)triangleCount * BytesPerTriangle))
+        var shapeCount = reader.ReadInt32();
+        var instanceCount = reader.ReadInt32();
+        var localTriangleCount = reader.ReadInt32();
+        var shapeBytes = ((long)shapeCount * ShapeHeaderBytes) + ((long)localTriangleCount * BytesPerTriangle);
+        if (triangleCount < 0 || shapeCount < 0 || instanceCount < 0 || localTriangleCount < 0 || fileLength != HeaderSize + shapeBytes + ((long)instanceCount * InstanceBytes))
         {
             return null;
         }
@@ -154,6 +205,9 @@ public static class NavTriangleCache
             Min = min,
             Max = max,
             Audit = audit,
+            ShapeCount = shapeCount,
+            InstanceCount = instanceCount,
+            ShapeBytes = shapeBytes,
         };
     }
 }
@@ -163,58 +217,47 @@ public sealed class NavTriangleWriter : IDisposable
     private const float _halfChunk = NavTriangleCache.ChunkSize / 2f;
 
     private readonly string _path;
-    private readonly string _tempPath;
-    private readonly FileStream _stream;
     private readonly int _radialSegments;
     private readonly bool _movementBlockers;
     private readonly long _sourceLength;
     private readonly long _sourceTicks;
-    private readonly byte[] _buffer = new byte[NavTriangleCache.BytesPerTriangle * 4096];
     private readonly Dictionary<int, NavWindingCounts> _audit = [];
-    private int _buffered;
+    private readonly Dictionary<NavShape, int> _shapeIndex = new(ReferenceEqualityComparer.Instance);
+    private readonly List<NavShape> _shapes = [];
+    private readonly List<(int Shape, NavInstance Instance, Vector3 Min, Vector3 Max)> _instances = [];
     private int _triangleCount;
     private int _overhangCount;
     private Vector3 _min = new(float.MaxValue);
     private Vector3 _max = new(float.MinValue);
-    private bool _finished;
 
     public NavTriangleWriter(string path, int radialSegments, bool movementBlockers, long sourceLength, long sourceTicks)
     {
         _path = path;
-        _tempPath = path + ".tmp";
         _radialSegments = radialSegments;
         _movementBlockers = movementBlockers;
         _sourceLength = sourceLength;
         _sourceTicks = sourceTicks;
-        _stream = new FileStream(_tempPath, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16);
-        _stream.Write(new byte[NavTriangleCache.HeaderSize]);
     }
 
-    public void Add(int shapeTypeId, List<NavTriangle> triangles)
+    public void Add(NavInstance instance, List<NavTriangle>? world = null)
     {
-        _audit.TryGetValue(shapeTypeId, out var counts);
-        foreach (var tri in triangles)
+        var auditType = instance.Blocker ? NavTriangleCache.BlockerShapeType : instance.ShapeType;
+        _audit.TryGetValue(auditType, out var counts);
+        var min = new Vector3(float.MaxValue);
+        var max = new Vector3(float.MinValue);
+        int emitted = 0;
+        for (int i = 0; i < instance.Shape.Triangles.Length; i++)
         {
-            if (_buffered == _buffer.Length)
+            if (!instance.TryGetWorld(i, out var tri))
             {
-                Flush();
+                continue;
             }
 
-            var floats = MemoryMarshal.Cast<byte, float>(_buffer.AsSpan(_buffered, NavTriangleCache.BytesPerTriangle));
-            floats[0] = tri.A.X;
-            floats[1] = tri.A.Y;
-            floats[2] = tri.A.Z;
-            floats[3] = tri.B.X;
-            floats[4] = tri.B.Y;
-            floats[5] = tri.B.Z;
-            floats[6] = tri.C.X;
-            floats[7] = tri.C.Y;
-            floats[8] = tri.C.Z;
-            _buffered += NavTriangleCache.BytesPerTriangle;
+            world?.Add(tri);
+            emitted++;
             _triangleCount++;
-
-            _min = Vector3.Min(_min, tri.Min);
-            _max = Vector3.Max(_max, tri.Max);
+            min = Vector3.Min(min, tri.Min);
+            max = Vector3.Max(max, tri.Max);
             if (tri.Min.X < -_halfChunk || tri.Min.Y < -_halfChunk || tri.Max.X > _halfChunk || tri.Max.Y > _halfChunk)
             {
                 _overhangCount++;
@@ -243,7 +286,22 @@ public sealed class NavTriangleWriter : IDisposable
             }
         }
 
-        _audit[shapeTypeId] = counts;
+        _audit[auditType] = counts;
+        if (emitted == 0)
+        {
+            return;
+        }
+
+        _min = Vector3.Min(_min, min);
+        _max = Vector3.Max(_max, max);
+        if (!_shapeIndex.TryGetValue(instance.Shape, out var shape))
+        {
+            shape = _shapes.Count;
+            _shapeIndex[instance.Shape] = shape;
+            _shapes.Add(instance.Shape);
+        }
+
+        _instances.Add((shape, instance, min, max));
     }
 
     public NavTriangleHeader Finish()
@@ -253,15 +311,16 @@ public sealed class NavTriangleWriter : IDisposable
             throw new InvalidOperationException($"More than {NavTriangleCache.MaxAuditEntries} shape types in a chunk");
         }
 
-        Flush();
         if (_triangleCount == 0)
         {
             _min = Vector3.Zero;
             _max = Vector3.Zero;
         }
 
-        _stream.Position = 0;
-        using (var writer = new BinaryWriter(_stream, System.Text.Encoding.UTF8, true))
+        var localTriangles = _shapes.Sum(shape => shape.Triangles.Length);
+        var tempPath = _path + ".tmp";
+        using (var stream = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16))
+        using (var writer = new BinaryWriter(stream))
         {
             writer.Write(NavTriangleCache.Magic);
             writer.Write(NavTriangleCache.FormatVersion);
@@ -278,6 +337,7 @@ public sealed class NavTriangleWriter : IDisposable
             writer.Write(_max.Y);
             writer.Write(_max.Z);
             writer.Write(_audit.Count);
+            int written = 0;
             foreach (var (typeId, counts) in _audit)
             {
                 writer.Write(typeId);
@@ -285,12 +345,50 @@ public sealed class NavTriangleWriter : IDisposable
                 writer.Write(counts.FacingUp);
                 writer.Write(counts.FacingDown);
                 writer.Write(counts.Steep);
+                written++;
+            }
+
+            for (; written < NavTriangleCache.MaxAuditEntries; written++)
+            {
+                writer.Write(new byte[20]);
+            }
+
+            writer.Write(_shapes.Count);
+            writer.Write(_instances.Count);
+            writer.Write(localTriangles);
+
+            foreach (var shape in _shapes)
+            {
+                writer.Write(shape.Triangles.Length);
+                writer.Write((byte)((shape.Flip ? 1 : 0) | (shape.Scaled ? 2 : 0)));
+                writer.Write(MemoryMarshal.AsBytes(shape.Triangles.AsSpan()));
+            }
+
+            foreach (var (shape, instance, min, max) in _instances)
+            {
+                writer.Write(shape);
+                writer.Write(instance.ShapeType);
+                writer.Write((byte)(instance.Blocker ? 1 : 0));
+                writer.Write(instance.Scale.X);
+                writer.Write(instance.Scale.Y);
+                writer.Write(instance.Scale.Z);
+                writer.Write(instance.Pose.Position.X);
+                writer.Write(instance.Pose.Position.Y);
+                writer.Write(instance.Pose.Position.Z);
+                writer.Write(instance.Pose.Orientation.X);
+                writer.Write(instance.Pose.Orientation.Y);
+                writer.Write(instance.Pose.Orientation.Z);
+                writer.Write(instance.Pose.Orientation.W);
+                writer.Write(min.X);
+                writer.Write(min.Y);
+                writer.Write(min.Z);
+                writer.Write(max.X);
+                writer.Write(max.Y);
+                writer.Write(max.Z);
             }
         }
 
-        _stream.Dispose();
-        File.Move(_tempPath, _path, true);
-        _finished = true;
+        File.Move(tempPath, _path, true);
 
         return new NavTriangleHeader
         {
@@ -303,23 +401,13 @@ public sealed class NavTriangleWriter : IDisposable
             Min = _min,
             Max = _max,
             Audit = _audit,
+            ShapeCount = _shapes.Count,
+            InstanceCount = _instances.Count,
+            ShapeBytes = ((long)_shapes.Count * NavTriangleCache.ShapeHeaderBytes) + ((long)localTriangles * NavTriangleCache.BytesPerTriangle),
         };
     }
 
     public void Dispose()
     {
-        if (_finished)
-        {
-            return;
-        }
-
-        _stream.Dispose();
-        File.Delete(_tempPath);
-    }
-
-    private void Flush()
-    {
-        _stream.Write(_buffer, 0, _buffered);
-        _buffered = 0;
     }
 }

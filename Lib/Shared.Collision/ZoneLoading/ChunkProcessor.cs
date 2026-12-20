@@ -19,7 +19,7 @@ public static class ChunkProcessor
         string cachePath,
         Simulation simulation,
         BufferPool pool,
-        ThreadDispatcher dispatcher,
+        ThreadDispatcher? dispatcher,
         bool forceReload = false)
     {
         var chunkName = Path.GetFileNameWithoutExtension(chunkPath);
@@ -42,6 +42,7 @@ public static class ChunkProcessor
         }
 
         var loader = new TagfileLoader(simulation, pool, dispatcher);
+        var share = new MeshShare();
 
         List<StaticDescription> allStatics = [];
 
@@ -60,8 +61,14 @@ public static class ChunkProcessor
 
             if (statics.Length > 0)
             {
+                share.Deduplicate(simulation.Shapes, pool, statics);
                 allStatics.AddRange(statics);
             }
+        }
+
+        if (loader.Failures > 0)
+        {
+            throw new InvalidDataException($"Chunk {chunkName}: {loader.Failures} collision object(s) failed to load, the chunk is not cached");
         }
 
         var result = allStatics.ToArray();
@@ -71,7 +78,7 @@ public static class ChunkProcessor
         return result;
     }
 
-    public static StaticDescription[] LoadMovementBlockers(string chunkPath, Simulation simulation, BufferPool pool, ThreadDispatcher dispatcher)
+    public static StaticDescription[] LoadMovementBlockers(string chunkPath, Simulation simulation, BufferPool pool, ThreadDispatcher? dispatcher)
     {
         var chunk = new GtChunkV8();
         chunk.Load(chunkPath);

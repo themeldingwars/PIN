@@ -17,6 +17,7 @@ using FauFau.Formats;
 using Serilog;
 using Shared.Collision.Cache;
 using Shared.Collision.Navigation;
+using Shared.Collision.Utilities;
 using Shared.Collision.ZoneLoading;
 
 namespace CollisionGenerator;
@@ -25,7 +26,11 @@ public static class NavMeshBaker
 {
     private static readonly ILogger _logger = Log.ForContext(typeof(NavMeshBaker));
 
-    public static void Bake(uint zoneId, string mapsPath, string cachePath, bool force, int jobs, IReadOnlySet<string> excluded, bool movementBlockers, bool splitNewEden, IReadOnlyList<NavMeshBuildParams> agents, bool objYUp = false, bool exportInputObj = false)
+    private static int _failures;
+
+    public static int Failures => _failures;
+
+    public static void Bake(uint zoneId, string mapsPath, string cachePath, bool force, int jobs, IReadOnlySet<string> excluded, bool movementBlockers, bool splitNewEden, IReadOnlyList<NavMeshBuildParams> agents, bool exportObj = false, bool objYUp = false, bool exportInputObj = false)
     {
         var zoneFilePath = Path.Combine(mapsPath, $"{zoneId}.zone");
         if (!File.Exists(zoneFilePath))
@@ -85,7 +90,7 @@ public static class NavMeshBaker
         var rebuilt = BakeCells(zoneId, cachePath, layout, agents, builders, pad, force, jobs);
         for (int i = 0; i < agents.Count; i++)
         {
-            Assemble(zoneId, cachePath, navmeshDir, layout, agents[i], rebuilt[i] > 0 || force, objYUp);
+            Assemble(zoneId, cachePath, navmeshDir, layout, agents[i], rebuilt[i] > 0 || force, exportObj, objYUp);
         }
     }
 
@@ -95,6 +100,46 @@ public static class NavMeshBaker
         {
             SelfTest(Path.Combine(cachePath, "navmesh", $"{agent.FileStem(zoneId)}.nav"));
         }
+    }
+
+    public static NavTriangleHeader TriangulateChunk(string chunkName, string gtchunkPath, string cachePath, Simulation sim, BufferPool pool, StaticDescription[] statics, bool movementBlockers, string objPath = null, Vector3 origin = default, bool objYUp = false)
+    {
+        var radialSegments = NavMeshBuildParams.Default.PrimitiveRadialSegments;
+        var source = new FileInfo(ChunkCache.GetCachePath(cachePath, chunkName));
+        var triangulator = new ShapeTriangulator(sim.Shapes, radialSegments);
+        var instances = new List<NavInstance>();
+        var world = objPath == null ? null : new List<NavTriangle>();
+        using var writer = new NavTriangleWriter(NavTriangleCache.GetCachePath(cachePath, chunkName), radialSegments, movementBlockers, source.Length, source.LastWriteTimeUtc.Ticks);
+        using var obj = objPath == null ? null : new InputObjWriter(objPath, origin, objYUp);
+        void Add(in StaticDescription stat, bool blocker)
+        {
+            instances.Clear();
+            triangulator.Describe(stat.Shape, stat.Pose, blocker, instances);
+            foreach (var instance in instances)
+            {
+                world?.Clear();
+                writer.Add(instance, world);
+                if (world != null)
+                {
+                    obj!.Add(world);
+                }
+            }
+        }
+
+        for (int i = 0; i < statics.Length; i++)
+        {
+            Add(statics[i], false);
+        }
+
+        var blockers = movementBlockers && File.Exists(gtchunkPath) ? ChunkProcessor.LoadMovementBlockers(gtchunkPath, sim, pool, null) : [];
+        for (int i = 0; i < blockers.Length; i++)
+        {
+            Add(blockers[i], true);
+        }
+
+        var header = writer.Finish();
+        _logger.Information("Chunk {Name}: {Count} statics, {Blockers} movement blockers, {Triangles} triangles from {Shapes} shapes", chunkName, statics.Length, blockers.Length, header.TriangleCount, header.ShapeCount);
+        return header;
     }
 
     private static Dictionary<string, NavTriangleHeader> PrepareTriangles(ZoneChunkRef[] chunkRefs, string mapsPath, string cachePath, bool force, int jobs, bool movementBlockers, bool objYUp, bool exportInputObj)
@@ -107,8 +152,7 @@ public static class NavMeshBaker
         }
 
         var headers = new Dictionary<string, NavTriangleHeader>();
-        var pending = new List<ZoneChunkRef>();
-        var costs = new List<long>();
+        var pending = new List<(ZoneChunkRef ChunkRef, long Bytes)>();
         foreach (var chunkRef in chunkRefs.DistinctBy(chunkRef => chunkRef.Name))
         {
             var source = new FileInfo(ChunkCache.GetCachePath(cachePath, chunkRef.Name));
@@ -130,88 +174,59 @@ public static class NavMeshBaker
                 }
             }
 
-            pending.Add(chunkRef);
-            costs.Add(source.Exists ? MemoryBudget.TriangulationBytes(source.Length) : MemoryBudget.ChunkBytes(gtchunk.Length));
+            pending.Add((chunkRef, source.Exists ? MemoryBudget.TriangulationBytes(source.Length) : MemoryBudget.ChunkBytes(gtchunk.Length)));
         }
 
         _logger.Information("Triangles: {Current} chunk(s) current, {Pending} to triangulate", headers.Count, pending.Count);
-        MemoryBudget.Check("Triangulation", costs, jobs);
-
         var built = new NavTriangleHeader[pending.Count];
-        Parallel.For(0, pending.Count, new ParallelOptions { MaxDegreeOfParallelism = jobs }, index =>
-        {
-            var chunkRef = pending[index];
-            try
+        _failures += MemoryBudget.Run(
+            "Triangulation",
+            Enumerable.Range(0, pending.Count).ToArray(),
+            index => pending[index].Bytes,
+            jobs,
+            TaskScheduler.Default,
+            index =>
             {
-                built[index] = BuildTriangles(chunkRef, mapsPath, cachePath, radialSegments, movementBlockers, exportInputObj ? Path.Combine(inputDir, $"{chunkRef.Name}.obj") : null, objYUp);
-            }
-            catch (Exception e)
-            {
-                _logger.Error(e, "Failed to triangulate chunk {Name}", chunkRef.Name);
-            }
-        });
+                var chunkRef = pending[index].ChunkRef;
+                try
+                {
+                    built[index] = BuildTriangles(chunkRef, mapsPath, cachePath, movementBlockers, exportInputObj ? Path.Combine(inputDir, $"{chunkRef.Name}.obj") : null, objYUp);
+                }
+                catch (Exception e) when (!MemoryExceptions.IsOutOfMemory(e))
+                {
+                    Interlocked.Increment(ref _failures);
+                    _logger.Error(e, "Failed to triangulate chunk {Name}", chunkRef.Name);
+                }
+            });
 
         for (int i = 0; i < pending.Count; i++)
         {
             if (built[i] != null)
             {
-                headers[pending[i].Name] = built[i];
+                headers[pending[i].ChunkRef.Name] = built[i];
             }
         }
 
         return headers;
     }
 
-    private static NavTriangleHeader BuildTriangles(ZoneChunkRef chunkRef, string mapsPath, string cachePath, int radialSegments, bool movementBlockers, string objPath, bool objYUp)
+    private static NavTriangleHeader BuildTriangles(ZoneChunkRef chunkRef, string mapsPath, string cachePath, bool movementBlockers, string objPath, bool objYUp)
     {
         var gtchunkPath = Path.Combine(mapsPath, "chunks", $"{chunkRef.Name}.gtchunk");
         var pool = new BufferPool();
-        var disp = new ThreadDispatcher(1);
         var sim = Simulation.Create(pool, new NarrowPhaseCallbacks(), new PoseIntegratorCallbacks(new Vector3(0, 0, -8)), new SolveDescription(8, 1));
 
         try
         {
-            var statics = ChunkProcessor.ProcessChunk(gtchunkPath, cachePath, sim, pool, disp, false);
-            var source = new FileInfo(ChunkCache.GetCachePath(cachePath, chunkRef.Name));
-            var triangulator = new ShapeTriangulator(sim.Shapes, radialSegments);
-            var triangles = new List<NavTriangle>();
-            using var writer = new NavTriangleWriter(NavTriangleCache.GetCachePath(cachePath, chunkRef.Name), radialSegments, movementBlockers, source.Length, source.LastWriteTimeUtc.Ticks);
-            using var obj = objPath == null ? null : new InputObjWriter(objPath, chunkRef.Origin, objYUp);
-            for (int i = 0; i < statics.Length; i++)
-            {
-                triangles.Clear();
-                triangulator.Triangulate(in statics[i], triangles);
-                writer.Add(statics[i].Shape.Type, triangles);
-                obj?.Add(triangles);
-            }
-
-            var blockers = movementBlockers && File.Exists(gtchunkPath) ? ChunkProcessor.LoadMovementBlockers(gtchunkPath, sim, pool, disp) : [];
-            for (int i = 0; i < blockers.Length; i++)
-            {
-                triangles.Clear();
-                triangulator.Triangulate(in blockers[i], triangles);
-                for (int j = 0; j < triangles.Count; j++)
-                {
-                    var triangle = triangles[j];
-                    if (Vector3.Cross(triangle.B - triangle.A, triangle.C - triangle.A).Z < 0f)
-                    {
-                        triangles[j] = new NavTriangle(triangle.A, triangle.C, triangle.B);
-                    }
-                }
-
-                writer.Add(NavTriangleCache.BlockerShapeType, triangles);
-                obj?.Add(triangles);
-            }
-
-            var header = writer.Finish();
-            _logger.Information("Chunk {Name}: {Count} statics, {Blockers} movement blockers, {Triangles} triangles", chunkRef.Name, statics.Length, blockers.Length, header.TriangleCount);
+            var statics = ChunkProcessor.ProcessChunk(gtchunkPath, cachePath, sim, pool, null, false);
+            var header = TriangulateChunk(chunkRef.Name, gtchunkPath, cachePath, sim, pool, statics, movementBlockers, objPath, chunkRef.Origin, objYUp);
+            MemoryBudget.ReportItemBytes((long)pool.GetTotalAllocatedByteCount());
             return header;
         }
         finally
         {
             sim.Dispose();
             pool.Clear();
-            disp.Dispose();
         }
     }
 
@@ -250,7 +265,6 @@ public static class NavMeshBaker
             }
         }
 
-        var costs = pending.Select(work => MemoryBudget.CellBytes(work.Cell.EstimatedTriangles, work.Columns)).ToList();
         var options = new ParallelOptions
         {
             MaxDegreeOfParallelism = jobs,
@@ -258,68 +272,68 @@ public static class NavMeshBaker
         };
 
         _logger.Information("Tiles: {Current} chunk cell(s) current, {Pending} to build", layout.Cells.Length - pending.Count, pending.Count);
-        MemoryBudget.Check("Tile build", costs, jobs);
-
         int done = 0;
-        Parallel.ForEach(pending.OrderByDescending(work => work.Cell.EstimatedTriangles), options, work =>
-        {
-            var cell = work.Cell;
-            try
+        _failures += MemoryBudget.Run(
+            "Tile build",
+            pending,
+            work => MemoryBudget.CellBytes(work.Cell.EstimatedTriangles),
+            jobs,
+            options.TaskScheduler,
+            work =>
             {
-                var min = cell.Min - new Vector2(pad);
-                var max = cell.Min + new Vector2(NavTriangleCache.ChunkSize + pad);
-                var vertices = new float[Math.Max(1, cell.EstimatedTriangles) * 9];
-                int filled = 0;
-                foreach (var index in cell.Excluded ? [] : cell.Sources)
+                var cell = work.Cell;
+                try
                 {
-                    var source = layout.Sources[index];
-                    filled = NavTriangleCache.Read(NavTriangleCache.GetCachePath(cachePath, source.Name), source.Origin, min, max, ref vertices, filled);
-                }
-
-                var geom = filled == 0 ? null : new NavMeshInputGeometry(vertices, filled / 9, 1);
-                var summary = new List<string>();
-                foreach (var group in Enumerable.Range(0, agents.Count).Where(i => work.Stale[i]).GroupBy(i => Enumerable.Range(0, agents.Count).First(first => NavMeshTileBuilder.SharesVoxels(agents[first], agents[i]))))
-                {
-                    var members = group.ToArray();
-                    try
+                    var min = cell.Min - new Vector2(pad);
+                    var max = cell.Min + new Vector2(NavTriangleCache.ChunkSize + pad);
+                    var sources = (cell.Excluded ? [] : cell.Sources).Select(index => (NavTriangleCache.GetCachePath(cachePath, layout.Sources[index].Name), layout.Sources[index].Origin));
+                    var geom = NavCellGeometry.Build(sources, min, max, cell.EstimatedTriangles, 1);
+                    var summary = new List<string>();
+                    foreach (var group in Enumerable.Range(0, agents.Count).Where(i => work.Stale[i]).GroupBy(i => Enumerable.Range(0, agents.Count).First(first => NavMeshTileBuilder.SharesVoxels(agents[first], agents[i]))))
                     {
-                        var tiles = geom == null
-                            ? members.Select(_ => new List<DtMeshData>()).ToArray()
-                            : NavMeshTileBuilder.BuildTiles(members.Select(i => builders[i]).ToArray(), geom, gridMin, gridMax, cell.X * tilesPerSide, cell.Y * tilesPerSide, tilesPerSide, options);
-                        for (int k = 0; k < members.Length; k++)
+                        var members = group.ToArray();
+                        try
                         {
-                            var stem = agents[members[k]].FileStem(zoneId);
-                            var header = NavTileCache.Save(NavTileCache.GetCachePath(cachePath, stem, cell.X, cell.Y), work.Stamps[members[k]], tiles[k]);
-                            summary.Add($"{stem} {header.TileCount} tiles {header.PolyCount} polys");
+                            var tiles = geom == null
+                                ? members.Select(_ => new List<NavTileBytes>()).ToArray()
+                                : NavMeshTileBuilder.BuildTiles(members.Select(i => builders[i]).ToArray(), geom, gridMin, gridMax, cell.X * tilesPerSide, cell.Y * tilesPerSide, tilesPerSide, options);
+                            for (int k = 0; k < members.Length; k++)
+                            {
+                                var stem = agents[members[k]].FileStem(zoneId);
+                                var header = NavTileCache.Save(NavTileCache.GetCachePath(cachePath, stem, cell.X, cell.Y), work.Stamps[members[k]], tiles[k]);
+                                summary.Add($"{stem} {header.TileCount} tiles {header.PolyCount} polys");
+                            }
+                        }
+                        catch (Exception e) when (!MemoryExceptions.IsOutOfMemory(e))
+                        {
+                            Interlocked.Increment(ref _failures);
+                            var stems = string.Join(", ", members.Select(i => agents[i].FileStem(zoneId)));
+                            _logger.Error(e, "Failed to build the navmesh {Stems} of cell ({X},{Y})", stems, cell.X, cell.Y);
+                            summary.Add($"{stems} failed");
                         }
                     }
-                    catch (Exception e)
-                    {
-                        var stems = string.Join(", ", members.Select(i => agents[i].FileStem(zoneId)));
-                        _logger.Error(e, "Failed to build the navmesh {Stems} of cell ({X},{Y})", stems, cell.X, cell.Y);
-                        summary.Add($"{stems} failed");
-                    }
-                }
 
-                _logger.Information(
-                    "Cell ({X},{Y}): {Summary} from {Triangles} triangles ({Done}/{Total})",
-                    cell.X,
-                    cell.Y,
-                    string.Join(", ", summary),
-                    filled / 9,
-                    Interlocked.Increment(ref done),
-                    pending.Count);
-            }
-            catch (Exception e)
-            {
-                _logger.Error(e, "Failed to build the navmesh of cell ({X},{Y})", cell.X, cell.Y);
-            }
-        });
+                    _logger.Information(
+                        "Cell ({X},{Y}): {Summary} from {Triangles} triangles ({Done}/{Total})",
+                        cell.X,
+                        cell.Y,
+                        string.Join(", ", summary),
+                        geom?.TriangleCount ?? 0,
+                        Interlocked.Increment(ref done),
+                        pending.Count);
+                }
+                catch (Exception e) when (!MemoryExceptions.IsOutOfMemory(e))
+                {
+                    Interlocked.Increment(ref _failures);
+                    _logger.Error(e, "Failed to build the navmesh of cell ({X},{Y})", cell.X, cell.Y);
+                }
+            },
+            pending.Count == 0 ? 0 : MemoryBudget.TileWorkerBytes(pending.Max(work => work.Columns)));
 
         return rebuilt;
     }
 
-    private static void Assemble(uint zoneId, string cachePath, string navmeshDir, NavMeshZoneLayout layout, NavMeshBuildParams agent, bool rebuilt, bool objYUp)
+    private static void Assemble(uint zoneId, string cachePath, string navmeshDir, NavMeshZoneLayout layout, NavMeshBuildParams agent, bool rebuilt, bool exportObj, bool objYUp)
     {
         var stem = agent.FileStem(zoneId);
         var navPath = Path.Combine(navmeshDir, $"{stem}.nav");
@@ -364,7 +378,7 @@ public static class NavMeshBaker
         }
 
         _logger.Information("Assembling {Stem}.nav for agents of radius {Radius} and height {Height}", stem, agent.AgentRadius, agent.AgentHeight);
-        MemoryBudget.Check("Assembly", [MemoryBudget.AssemblyBytes(cacheLength)], 1);
+        using var meter = MemoryBudget.Single("Assembly", MemoryBudget.AssemblyBytes(cacheLength));
 
         var navMesh = new DtNavMesh();
         var meshParams = new DtNavMeshParams
@@ -441,7 +455,10 @@ public static class NavMeshBaker
         metadata.Save(navmeshDir, stem);
         _logger.Information("Navmesh metadata written: {Path} (params hash {Hash})", NavMeshMetadata.PathFor(navmeshDir, stem), metadata.ParamsHash);
 
-        ExportObj(navMesh, Path.Combine(navmeshDir, $"{stem}.obj"), objYUp);
+        if (exportObj)
+        {
+            ExportObj(navMesh, Path.Combine(navmeshDir, $"{stem}.obj"), objYUp);
+        }
     }
 
     private static void SelfTest(string navPath)

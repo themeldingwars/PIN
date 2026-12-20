@@ -105,7 +105,7 @@ public static class ShapeSerializer
         }
     }
 
-    public static TypedIndex ReadShape(Simulation simulation, BufferPool pool, ThreadDispatcher dispatcher, BinaryReader reader, int shapeTypeId)
+    public static TypedIndex ReadShape(Simulation simulation, BufferPool pool, ThreadDispatcher? dispatcher, BinaryReader reader, int shapeTypeId)
     {
         switch (shapeTypeId)
         {

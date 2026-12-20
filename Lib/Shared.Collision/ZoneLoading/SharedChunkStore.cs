@@ -7,6 +7,7 @@ using BepuUtilities;
 using BepuUtilities.Memory;
 using Serilog;
 using Shared.Collision.Cache;
+using Shared.Collision.Tagfile;
 
 namespace Shared.Collision.ZoneLoading;
 
@@ -145,6 +146,7 @@ public sealed class SharedChunkStore
     private StaticDescription[] Deduplicate(StaticDescription[] statics)
     {
         var replaced = new Dictionary<TypedIndex, TypedIndex>();
+        var buffers = new Dictionary<nint, MeshData>();
         for (int i = 0; i < statics.Length; i++)
         {
             var shape = statics[i].Shape;
@@ -155,7 +157,7 @@ public sealed class SharedChunkStore
 
             if (!replaced.TryGetValue(shape, out var existing))
             {
-                existing = FindMesh(shape);
+                existing = FindMesh(shape, buffers);
                 replaced[shape] = existing;
             }
 
@@ -170,31 +172,44 @@ public sealed class SharedChunkStore
         return statics;
     }
 
-    private TypedIndex FindMesh(TypedIndex shape)
+    private TypedIndex FindMesh(TypedIndex shape, Dictionary<nint, MeshData> buffers)
     {
         var mesh = _simulation.Shapes.GetShape<Mesh>(shape.Index);
-        var hash = default(HashCode);
-        hash.AddBytes(Bytes(mesh.Triangles));
-        var hashCode = hash.ToHashCode();
-
-        if (!_meshesByHash.TryGetValue(hashCode, out var candidates))
+        var address = MeshShare.Address(mesh.Triangles);
+        if (!buffers.TryGetValue(address, out var data))
         {
-            candidates = [];
-            _meshesByHash[hashCode] = candidates;
-        }
+            var hash = default(HashCode);
+            hash.AddBytes(Bytes(mesh.Triangles));
+            var hashCode = hash.ToHashCode();
 
-        var data = candidates.FirstOrDefault(candidate => Bytes(candidate.Triangles).SequenceEqual(Bytes(mesh.Triangles)));
-        if (data == null)
+            if (!_meshesByHash.TryGetValue(hashCode, out var candidates))
+            {
+                candidates = [];
+                _meshesByHash[hashCode] = candidates;
+            }
+
+            data = candidates.FirstOrDefault(candidate => Bytes(candidate.Triangles).SequenceEqual(Bytes(mesh.Triangles)));
+            if (data == null)
+            {
+                data = new MeshData(hashCode, mesh.Triangles, mesh.Tree);
+                candidates.Add(data);
+                data.Shapes[mesh.Scale] = shape;
+                _meshOf[shape] = data;
+                buffers[address] = data;
+                return shape;
+            }
+
+            buffers[address] = data;
+            _simulation.Shapes.Remove(shape);
+            if (!MeshShare.SameData(mesh.Triangles, data.Triangles))
+            {
+                mesh.Dispose(_pool);
+            }
+        }
+        else
         {
-            data = new MeshData(hashCode, mesh.Triangles, mesh.Tree);
-            candidates.Add(data);
-            data.Shapes[mesh.Scale] = shape;
-            _meshOf[shape] = data;
-            return shape;
+            _simulation.Shapes.Remove(shape);
         }
-
-        _simulation.Shapes.Remove(shape);
-        mesh.Dispose(_pool);
 
         if (data.Shapes.TryGetValue(mesh.Scale, out var existing))
         {

@@ -6,6 +6,7 @@ using DotRecast.Detour.Extras.Jumplink;
 using DotRecast.Recast;
 using DotRecast.Recast.Geom;
 using Serilog;
+using Shared.Collision.Utilities;
 
 namespace Shared.Collision.Navigation;
 
@@ -47,23 +48,24 @@ public sealed class NavMeshTileBuilder
                && a.AgentMaxClimb == b.AgentMaxClimb;
     }
 
-    public static List<DtMeshData>[] BuildTiles(IReadOnlyList<NavMeshTileBuilder> builders, NavMeshInputGeometry geom, RcVec3f gridMin, RcVec3f gridMax, int firstTileX, int firstTileZ, int tilesPerSide, ParallelOptions options)
+    public static List<NavTileBytes>[] BuildTiles(IReadOnlyList<NavMeshTileBuilder> builders, NavCellGeometry geom, RcVec3f gridMin, RcVec3f gridMax, int firstTileX, int firstTileZ, int tilesPerSide, ParallelOptions options)
     {
         int border = builders.Max(builder => builder.BorderCells);
         var cfgs = builders.Select(builder => builder.CreateRcConfig(builder.TileCells, builder._params.BuildDetailMesh, border)).ToArray();
-        var tileData = new DtMeshData?[builders.Count][];
+        var tileData = new NavTileBytes?[builders.Count][];
         for (int k = 0; k < builders.Count; k++)
         {
-            tileData[k] = new DtMeshData?[tilesPerSide * tilesPerSide];
+            tileData[k] = new NavTileBytes?[tilesPerSide * tilesPerSide];
         }
 
+        var failures = new System.Collections.Concurrent.ConcurrentQueue<Exception>();
         Parallel.For(0, tilesPerSide * tilesPerSide, options, index =>
         {
             int tx = firstTileX + (index % tilesPerSide);
             int tz = firstTileZ + (index / tilesPerSide);
             try
             {
-                var solid = RcVoxelizations.BuildSolidHeightfield(new RcContext(), geom, new RcBuilderConfig(cfgs[0], gridMin, gridMax, tx, tz));
+                var solid = geom.BuildSolidHeightfield(new RcContext(), new RcBuilderConfig(cfgs[0], gridMin, gridMax, tx, tz));
                 var areas = builders.Count > 1 ? SpanAreas(solid) : null;
                 for (int k = 0; k < builders.Count; k++)
                 {
@@ -73,18 +75,24 @@ public sealed class NavMeshTileBuilder
                     }
 
                     var builder = builders[k];
-                    var result = builder._builder.Build(new RcContext(), tx, tz, geom, cfgs[k], solid, builder._params.DropLinkMaxHeight > 0f);
-                    tileData[k][index] = builder.CreateTileData(result);
+                    var result = builder._builder.Build(new RcContext(), tx, tz, null, cfgs[k], solid, builder._params.DropLinkMaxHeight > 0f);
+                    var data = builder.CreateTileData(result);
+                    tileData[k][index] = data == null ? null : NavTileCache.Serialize(data);
                 }
             }
-            catch (Exception e)
+            catch (Exception e) when (!MemoryExceptions.IsOutOfMemory(e))
             {
-                // Recast's own tile loop skips a tile that fails as well
                 _logger.Error(e, "Failed to build navmesh tile ({Tx},{Tz})", tx, tz);
+                failures.Enqueue(e);
             }
         });
 
-        var tiles = new List<DtMeshData>[builders.Count];
+        if (!failures.IsEmpty)
+        {
+            throw new AggregateException("Navmesh tiles failed to build", failures);
+        }
+
+        var tiles = new List<NavTileBytes>[builders.Count];
         for (int k = 0; k < builders.Count; k++)
         {
             tiles[k] = [];

@@ -6,6 +6,8 @@ namespace Shared.Collision.Navigation;
 
 public sealed record NavTileCacheHeader(long Stamp, int TileCount, int PolyCount, int DetailTriCount, int MaxPolys);
 
+public sealed record NavTileBytes(byte[] Data, int PolyCount, int DetailTriCount);
+
 public static class NavTileCache
 {
     private const int _formatVersion = 1;
@@ -37,16 +39,27 @@ public static class NavTileCache
         }
     }
 
-    public static NavTileCacheHeader Save(string path, long stamp, IReadOnlyList<DtMeshData> tiles)
+    public static NavTileBytes Serialize(DtMeshData tile)
+    {
+        using var ms = new MemoryStream();
+        using (var writer = new BinaryWriter(ms, System.Text.Encoding.UTF8, true))
+        {
+            new DtMeshDataWriter().Write(writer, tile, RcByteOrder.LITTLE_ENDIAN, false);
+        }
+
+        return new NavTileBytes(ms.ToArray(), tile.header.polyCount, tile.header.detailTriCount);
+    }
+
+    public static NavTileCacheHeader Save(string path, long stamp, IReadOnlyList<NavTileBytes> tiles)
     {
         int polys = 0;
         int detailTris = 0;
         int maxPolys = 0;
         foreach (var tile in tiles)
         {
-            polys += tile.header.polyCount;
-            detailTris += tile.header.detailTriCount;
-            maxPolys = Math.Max(maxPolys, tile.header.polyCount);
+            polys += tile.PolyCount;
+            detailTris += tile.DetailTriCount;
+            maxPolys = Math.Max(maxPolys, tile.PolyCount);
         }
 
         var header = new NavTileCacheHeader(stamp, tiles.Count, polys, detailTris, maxPolys);
@@ -62,17 +75,10 @@ public static class NavTileCache
             writer.Write(header.DetailTriCount);
             writer.Write(header.MaxPolys);
 
-            var tileWriter = new DtMeshDataWriter();
             foreach (var tile in tiles)
             {
-                using var ms = new MemoryStream();
-                using (var tw = new BinaryWriter(ms, System.Text.Encoding.UTF8, true))
-                {
-                    tileWriter.Write(tw, tile, RcByteOrder.LITTLE_ENDIAN, false);
-                }
-
-                writer.Write((int)ms.Length);
-                writer.Write(ms.GetBuffer(), 0, (int)ms.Length);
+                writer.Write(tile.Data.Length);
+                writer.Write(tile.Data);
             }
         }
 

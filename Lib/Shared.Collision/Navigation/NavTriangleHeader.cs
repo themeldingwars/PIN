@@ -33,6 +33,12 @@ public sealed class NavTriangleHeader
 
     public Dictionary<int, NavWindingCounts> Audit { get; init; } = [];
 
+    public int ShapeCount { get; init; }
+
+    public int InstanceCount { get; init; }
+
+    public long ShapeBytes { get; init; }
+
     public long Stamp
     {
         get

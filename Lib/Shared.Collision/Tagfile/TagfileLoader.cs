@@ -6,6 +6,7 @@ using BepuUtilities.Memory;
 using Serilog;
 using Shared.Collision.Tagfile.Binary;
 using Shared.Collision.Tagfile.Models;
+using Shared.Collision.Utilities;
 using static Shared.Collision.Tagfile.BepuData;
 
 namespace Shared.Collision.Tagfile;
@@ -14,7 +15,7 @@ public class TagfileLoader
 {
     private static readonly ILogger _logger = Log.ForContext<TagfileLoader>();
 
-    public TagfileLoader(Simulation simulation, BufferPool pool, ThreadDispatcher dispatcher)
+    public TagfileLoader(Simulation simulation, BufferPool pool, ThreadDispatcher? dispatcher)
     {
         Simulation = simulation;
         BufferPool = pool;
@@ -25,7 +26,9 @@ public class TagfileLoader
 
     public Simulation Simulation { get; protected set; }
     public BufferPool BufferPool { get; private set; }
-    public ThreadDispatcher ThreadDispatcher { get; private set; }
+    public ThreadDispatcher? ThreadDispatcher { get; private set; }
+
+    public int Failures { get; private set; }
     public TypedIndex PlaceholderBox { get; private set; }
 
     public StaticDescription[] ProcessTagfileBytes(byte[] hkxBytes)
@@ -60,8 +63,13 @@ public class TagfileLoader
 
             return ProcessObject(root, ref myLayer);
         }
-        catch (Exception e)
+        catch (Exception e) when (!MemoryExceptions.IsOutOfMemory(e))
         {
+            if (e is not (NotImplementedException or InvalidDataException or EndOfStreamException or FormatException))
+            {
+                Failures++;
+            }
+
             _logger.Error("ProcessTagfileBytes Failed {exceptionMessage} ({exceptionType})\n{more}", e.Message, e.GetType().Name, e.StackTrace);
             return [];
         }

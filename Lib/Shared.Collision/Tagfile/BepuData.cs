@@ -14,7 +14,7 @@ public class BepuData
         return !(Vector3.Cross(b - a, c - a).LengthSquared() >= DegenerateCrossLengthSquared);
     }
 
-    public static bool TryLoadMeshContent(MeshContent meshContent, BufferPool pool, Vector3 scaling, ThreadDispatcher dispatcher, out Mesh mesh, out int skipped)
+    public static bool TryLoadMeshContent(MeshContent meshContent, BufferPool pool, Vector3 scaling, ThreadDispatcher? dispatcher, out Mesh mesh, out int skipped)
     {
         var source = meshContent.Triangles;
         var kept = 0;

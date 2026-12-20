@@ -17,6 +17,7 @@ using Serilog;
 using Shared.Collision;
 using Shared.Collision.Cache;
 using Shared.Collision.Navigation;
+using Shared.Collision.Utilities;
 using Shared.Collision.ZoneLoading;
 
 namespace CollisionGenerator;
@@ -35,8 +36,8 @@ public class Options
     [Option("all-chunks", Required = false, HelpText = "Process ALL .gtchunk files in maps/chunks/")]
     public bool AllChunks { get; set; }
 
-    [Option('z', "zone-id", Required = false, HelpText = "Load single zone by ID")]
-    public uint? ZoneId { get; set; }
+    [Option('z', "zone-id", Required = false, Separator = ',', HelpText = "Zone IDs to load, comma separated")]
+    public IEnumerable<uint> ZoneIds { get; set; } = [];
 
     [Option("all-zones", Required = false, HelpText = "Process all chunks for all zones (alias for --all-chunks)")]
     public bool AllZones { get; set; }
@@ -68,6 +69,9 @@ public class Options
     [Option('j', "jobs", Required = false, Default = 0, HelpText = "Number of parallel jobs (default: CPU count - 2)")]
     public int Jobs { get; set; }
 
+    [Option("max-memory", Required = false, HelpText = "Memory budget in GB, the bake runs fewer items at once to stay within it (default: 75% of the free memory)")]
+    public double MaxMemory { get; set; }
+
     [Option('f', "force", Required = false, HelpText = "Regenerate the cache even if it was already generated with the same options and source files")]
     public bool Force { get; set; }
 
@@ -76,6 +80,9 @@ public class Options
 
     [Option("selfTest", Required = false, HelpText = "Run navmesh self-test (requires --zone-id)")]
     public bool SelfTest { get; set; }
+
+    [Option("obj", Required = false, HelpText = "Also export each baked navmesh as OBJ, for viewing in other tools")]
+    public bool Obj { get; set; }
 
     [Option("objYUp", Required = false, HelpText = "Export OBJ in Y-up (Recast space) instead of Z-up (world space)")]
     public bool ObjYUp { get; set; }
@@ -134,14 +141,19 @@ internal static class Program
     private static int Run(Options opts)
     {
         var jobs = opts.Jobs > 0 ? opts.Jobs : Math.Max(1, Environment.ProcessorCount - 2);
+        MemoryBudget.MapLargeAllocations();
+        if (opts.MaxMemory > 0)
+        {
+            MemoryBudget.MaxBytes = (long)(opts.MaxMemory * 1024 * 1024 * 1024);
+            AppContext.SetData("GCHeapHardLimit", (ulong)MemoryBudget.MaxBytes.Value);
+            GC.RefreshMemoryLimit();
+        }
 
         var stopwatch = Stopwatch.StartNew();
-        var chunkTime = TimeSpan.Zero;
-        var zoneTime = TimeSpan.Zero;
-        var assetTime = TimeSpan.Zero;
 
         var hasChunkMode = !string.IsNullOrEmpty(opts.ChunkName) || opts.AllChunks;
-        var hasZoneMode = (opts.ZoneId.HasValue || opts.AllZones) && !opts.SelfTest;
+        var zones = opts.ZoneIds.Distinct().ToArray();
+        var hasZoneMode = (zones.Length > 0 || opts.AllZones) && !opts.SelfTest;
         var hasAssetMode = !string.IsNullOrEmpty(opts.AssetId) || opts.AllAssets;
         var hasNavMeshBake = opts.NavMesh;
 
@@ -159,7 +171,7 @@ internal static class Program
             return 1;
         }
 
-        if (opts.ZoneId.HasValue && opts.AllZones)
+        if (zones.Length > 0 && opts.AllZones)
         {
             Console.Error.WriteLine("Error: --zone-id and --all-zones are mutually exclusive.");
             PrintUsage();
@@ -232,24 +244,20 @@ internal static class Program
             ProcessChunks([opts.ChunkName], opts.MapsPath!, opts.CachePath, reuseChunks, jobs);
         }
 
-        chunkTime = stopwatch.Elapsed;
-        stopwatch.Restart();
-
         // Phase 2: Zone phase
-        if (opts.ZoneId.HasValue && !opts.SelfTest)
+        if (zones.Length > 0 && !opts.SelfTest)
         {
-            Logger.Information("=== ZONE PHASE: Loading zone {ZoneId} ===", opts.ZoneId.Value);
-            ProcessSingleZone(opts.ZoneId.Value, opts.MapsPath!, opts.CachePath, reuseChunks, jobs, !opts.NoSplitNewEden);
+            Logger.Information("=== ZONE PHASE: Loading zone(s) {ZoneIds} ===", string.Join(", ", zones));
+            ProcessZones(zones, opts.MapsPath!, opts.CachePath, reuseChunks, jobs, !opts.NoSplitNewEden, opts.NavMesh && !opts.InputObj, opts.MovementBlockers);
         }
 
-        zoneTime = stopwatch.Elapsed;
-        stopwatch.Restart();
-
         // Phase 3: Asset phase
+        var assetStarted = Stopwatch.GetTimestamp();
         if (!string.IsNullOrEmpty(opts.AssetId))
         {
             Logger.Information("=== ASSET PHASE: Loading asset '{AssetId}' ===", opts.AssetId);
             ProcessSingleAsset(opts.AssetId, opts.AssetDbPath!, opts.CachePath);
+            MemoryBudget.Record("Assets", Stopwatch.GetElapsedTime(assetStarted), 1);
         }
         else if (opts.AllAssets)
         {
@@ -266,43 +274,39 @@ internal static class Program
                 {
                     ProcessSingleAsset(assetId, opts.AssetDbPath!, opts.CachePath);
                 });
+                MemoryBudget.Record("Assets", Stopwatch.GetElapsedTime(assetStarted), assetIds.Length);
             }
         }
-
-        assetTime = stopwatch.Elapsed;
-        stopwatch.Restart();
 
         // Phase 4: Navmesh phase
         if (opts.NavMesh || opts.SelfTest)
         {
-            if (!opts.ZoneId.HasValue)
+            if (zones.Length == 0)
             {
                 Console.Error.WriteLine("Error: --navmesh and --selfTest require --zone-id.");
                 return 1;
             }
 
-            if (opts.NavMesh)
+            var excluded = opts.NavMesh ? PathingExclusions.Load(opts.SdbPath) : new HashSet<string>();
+            foreach (var zoneId in zones)
             {
-                Logger.Information("=== NAVMESH PHASE: Baking zone {ZoneId} ===", opts.ZoneId.Value);
-                NavMeshBaker.Bake(opts.ZoneId.Value, opts.MapsPath!, opts.CachePath, opts.Force, jobs, PathingExclusions.Load(opts.SdbPath), opts.MovementBlockers, !opts.NoSplitNewEden, NavMeshBuildParams.Enabled(opts.Flyers, opts.Climbers), opts.ObjYUp, opts.InputObj);
-            }
+                if (opts.NavMesh)
+                {
+                    Logger.Information("=== NAVMESH PHASE: Baking zone {ZoneId} ===", zoneId);
+                    NavMeshBaker.Bake(zoneId, opts.MapsPath!, opts.CachePath, opts.Force, jobs, excluded, opts.MovementBlockers, !opts.NoSplitNewEden, NavMeshBuildParams.Enabled(opts.Flyers, opts.Climbers), opts.Obj || opts.ObjYUp, opts.ObjYUp, opts.InputObj);
+                }
 
-            if (opts.SelfTest)
-            {
-                Logger.Information("=== NAVMESH PHASE: Self-test zone {ZoneId} ===", opts.ZoneId.Value);
-                NavMeshBaker.SelfTest(opts.ZoneId.Value, opts.CachePath, NavMeshBuildParams.Enabled(opts.Flyers, opts.Climbers));
+                if (opts.SelfTest)
+                {
+                    Logger.Information("=== NAVMESH PHASE: Self-test zone {ZoneId} ===", zoneId);
+                    NavMeshBaker.SelfTest(zoneId, opts.CachePath, NavMeshBuildParams.Enabled(opts.Flyers, opts.Climbers));
+                }
             }
         }
 
-        var navmeshTime = stopwatch.Elapsed;
-        stopwatch.Stop();
-
         Logger.Information("=== Summary ===");
-        Logger.Information("  Chunk phase: {Elapsed}", chunkTime);
-        Logger.Information("  Zone phase:  {Elapsed}", zoneTime);
-        Logger.Information("  Asset phase: {Elapsed}", assetTime);
-        Logger.Information("  Navmesh phase: {Elapsed}", navmeshTime);
-        Logger.Information("  Total:         {Elapsed}", chunkTime + zoneTime + assetTime + navmeshTime);
+        _failures += NavMeshBaker.Failures;
+        MemoryBudget.Summarize(stopwatch.Elapsed);
         MemoryBudget.Report();
 
         if (_failures > 0)
@@ -332,7 +336,7 @@ Chunk mode (requires --maps-path):
 
 Zone mode (requires --maps-path):
   --maps-path, -m        Path to .zone and .gtchunk files
-  --zone-id, -z          Load a single zone by ID
+  --zone-id, -z          Load zones by ID, comma separated (-z 448,1030); chunks the zones share are built once
   --all-zones            Process all chunks for all zones (alias for --all-chunks)
   Note: --zone-id and --all-zones are mutually exclusive
 
@@ -345,11 +349,13 @@ Asset mode (requires --asset-db-path):
 Navmesh mode (requires --zone-id):
   --navmesh           Bake navmesh for the zone
   --selfTest          Run navmesh self-test (pathfinding sanity check)
-  --objYUp            Export OBJ in Y-up (Recast space) for use in Recast Demo
+  --obj               Also export each navmesh as OBJ (debugging, NavView reads the .nav files)
+  --objYUp            Export OBJ in Y-up (Recast space) for use in Recast Demo, implies --obj
   --inputObj          Also export raw input geometry OBJ (large, for debugging)
 
 Other:
   --jobs, -j             Number of parallel jobs (default: CPU count - 2), the peak memory grows with it
+  --max-memory           Memory budget in GB (default: 75% of the free memory), fewer items run at once to stay within it
   --force, -f            Regenerate the cache even if it was already generated with the same options and source files
 
 Examples:
@@ -376,6 +382,9 @@ Examples:
 
   # Bake navmesh for a zone
   CollisionGenerator -c ./cache -m ./maps -z 1 --navmesh
+
+  # Bake navmeshes for several zones in one run
+  CollisionGenerator -c ./cache -m ./maps -z 448,1030,162 --navmesh
 
   # Run navmesh self-test
   CollisionGenerator -c ./cache -z 1 --selfTest
@@ -409,7 +418,7 @@ Examples:
             var dirName = Path.GetFileName(dir);
             if (dirName.All(char.IsDigit))
             {
-                var hkxFiles = Directory.GetFiles(dir, "*.hkx");
+                var hkxFiles = Directory.GetFiles(dir, "*.hkx", new EnumerationOptions { MatchCasing = MatchCasing.CaseInsensitive });
                 foreach (var file in hkxFiles)
                 {
                     var assetId = Path.GetFileNameWithoutExtension(file);
@@ -421,26 +430,29 @@ Examples:
         return result.OrderBy(a => a).ToArray();
     }
 
-    private static void ProcessChunks(string[] chunkNames, string mapsPath, string cachePath, bool reuse, int jobs)
+    private static void ProcessChunks(string[] chunkNames, string mapsPath, string cachePath, bool reuse, int jobs, bool triangulate = false, bool movementBlockers = false)
     {
         var pending = reuse
             ? chunkNames.Where(name => !ChunkCache.IsCurrent(ChunkCache.GetCachePath(cachePath, name))).ToArray()
             : chunkNames;
         Logger.Information("Chunks: {Current} current, {Pending} to generate", chunkNames.Length - pending.Length, pending.Length);
 
-        var costs = pending
-            .Select(name => new FileInfo(Path.Combine(mapsPath, "chunks", $"{name}.gtchunk")))
-            .Select(file => MemoryBudget.ChunkBytes(file.Exists ? file.Length : 0))
-            .ToArray();
-        MemoryBudget.Check("Chunk collision", costs, jobs);
-
-        ParallelForEach(pending, jobs, (name, ct) => ProcessSingleChunk(name, mapsPath, cachePath));
+        _failures += MemoryBudget.Run(
+            "Chunk collision",
+            pending,
+            name =>
+            {
+                var file = new FileInfo(Path.Combine(mapsPath, "chunks", $"{name}.gtchunk"));
+                return MemoryBudget.ChunkBytes(file.Exists ? file.Length : 0);
+            },
+            jobs,
+            TaskScheduler.Default,
+            name => ProcessSingleChunk(name, mapsPath, cachePath, triangulate, movementBlockers));
     }
 
-    private static void ProcessSingleChunk(string label, string mapsPath, string cachePath)
+    private static void ProcessSingleChunk(string label, string mapsPath, string cachePath, bool triangulate, bool movementBlockers)
     {
         var pool = new BufferPool();
-        var disp = new ThreadDispatcher(1);
         var sim = Simulation.Create(pool, new NarrowPhaseCallbacks(), new PoseIntegratorCallbacks(new Vector3(0, 0, -8)), new SolveDescription(8, 1));
 
         try
@@ -448,10 +460,17 @@ Examples:
             var gtchunkPath = Path.Combine(mapsPath, "chunks", $"{label}.gtchunk");
             Logger.Information("Processing chunk: {Label} ({Path})", label, gtchunkPath);
 
-            var statics = ChunkProcessor.ProcessChunk(gtchunkPath, cachePath, sim, pool, disp, true);
+            var statics = ChunkProcessor.ProcessChunk(gtchunkPath, cachePath, sim, pool, null, true);
             Logger.Information("Chunk {Label}: Processed {Count} static descriptions", label, statics.Length);
+            if (triangulate)
+            {
+                NavMeshBaker.TriangulateChunk(label, gtchunkPath, cachePath, sim, pool, statics, movementBlockers);
+                MemoryBudget.AddTriangulatedChunk();
+            }
+
+            MemoryBudget.ReportItemBytes((long)pool.GetTotalAllocatedByteCount());
         }
-        catch (Exception e)
+        catch (Exception e) when (!MemoryExceptions.IsOutOfMemory(e))
         {
             Interlocked.Increment(ref _failures);
             Logger.Error("Failed to process chunk {Label}: {Error}", label, e.Message);
@@ -460,20 +479,34 @@ Examples:
         {
             sim.Dispose();
             pool.Clear();
-            disp.Dispose();
         }
     }
 
-    private static void ProcessSingleZone(uint zoneId, string mapsPath, string cachePath, bool reuse, int jobs, bool splitNewEden)
+    private static void ProcessZones(uint[] zoneIds, string mapsPath, string cachePath, bool reuse, int jobs, bool splitNewEden, bool triangulate, bool movementBlockers)
     {
-        Logger.Information("Loading zone: {ZoneId}", zoneId);
+        var chunkNames = new List<string>();
+        foreach (var zoneId in zoneIds)
+        {
+            var names = ZoneChunkNames(zoneId, mapsPath, splitNewEden);
+            var shared = names.Count(chunkNames.Contains);
+            Logger.Information("Zone {ZoneId}: found {Count} chunks, {Shared} of them already listed for an earlier zone", zoneId, names.Length, shared);
+            chunkNames.AddRange(names.Where(name => !chunkNames.Contains(name)));
+        }
 
+        if (chunkNames.Count > 0)
+        {
+            ProcessChunks([.. chunkNames], mapsPath, cachePath, reuse, jobs, triangulate, movementBlockers);
+        }
+    }
+
+    private static string[] ZoneChunkNames(uint zoneId, string mapsPath, bool splitNewEden)
+    {
         var zoneFilePath = Path.Combine(mapsPath, $"{zoneId}.zone");
         if (!File.Exists(zoneFilePath))
         {
             Interlocked.Increment(ref _failures);
             Logger.Error("Zone file not found: {Path}", zoneFilePath);
-            return;
+            return [];
         }
 
         try
@@ -484,19 +517,16 @@ Examples:
             {
                 Interlocked.Increment(ref _failures);
                 Logger.Error("Invalid zone root layer for zone {ZoneId}", zoneId);
-                return;
+                return [];
             }
 
-            var chunkRefs = ChunkOriginCalculator.ExtractChunks(zone, zoneId, splitNewEden);
-            Logger.Information("Zone {ZoneId}: found {Count} chunks to process", zoneId, chunkRefs.Length);
-
-            var chunkNames = chunkRefs.Select(ref_ => ref_.Name).Distinct().ToArray();
-            ProcessChunks(chunkNames, mapsPath, cachePath, reuse, jobs);
+            return ChunkOriginCalculator.ExtractChunks(zone, zoneId, splitNewEden).Select(chunkRef => chunkRef.Name).Distinct().ToArray();
         }
         catch (Exception e)
         {
             Interlocked.Increment(ref _failures);
             Logger.Error("Failed to load zone {ZoneId}: {Error}", zoneId, e.Message);
+            return [];
         }
     }
 
