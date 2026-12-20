@@ -1162,6 +1162,12 @@ public class StaticDBLoader : ISDBLoader
         .ToDictionary(row => row.Id);
     }
 
+    public Dictionary<uint, FlightPathComponentDef> LoadFlightPathComponentDef()
+    {
+        return LoadStaticDB<FlightPathComponentDef>("vcs::FlightPathComponentDef")
+        .ToDictionary(row => row.Id);
+    }
+
     public Dictionary<uint, HullSegmentDef> LoadHullSegmentDef()
     {
         return LoadStaticDB<HullSegmentDef>("vcs::HullSegmentDef")

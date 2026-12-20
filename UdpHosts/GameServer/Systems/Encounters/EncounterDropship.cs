@@ -43,13 +43,23 @@ public sealed class EncounterDropship
     // The 1962 replay leaves the driver seat empty, a driver would steer the ship and set it coasting on getting out
     public int FreeSeats => Vehicle.GetNumberOfFreeSeats(passengerOnly: true);
 
-    /// <summary>Null when the vehicle couldn't be spawned, which is logged.</summary>
-    public static EncounterDropship Spawn(IShard shard, ushort type, Vector3 position, Quaternion orientation, short state)
+    /// <summary>
+    ///     Spawns at exactly the given position. With the landing pose the hull is open and players can walk in. Null when
+    ///     the vehicle couldn't be spawned, which is logged.
+    /// </summary>
+    public static EncounterDropship Spawn(IShard shard, ushort type, Vector3 position, Quaternion orientation, short state, bool landingPose)
     {
         try
         {
             var dropship = new EncounterDropship(shard, shard.EntityMan.SpawnVehicle(type, position, orientation, null));
-            dropship.Face(orientation, state);
+
+            // SpawnVehicle adds the spawn height of a calldown, 2.75 m for Oilspill's ship
+            dropship.Park(position, orientation, state);
+            if (landingPose)
+            {
+                dropship.Vehicle.ApplyLandingPose();
+            }
+
             return dropship;
         }
         catch (Exception ex)

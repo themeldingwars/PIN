@@ -46,7 +46,7 @@ public sealed class TakeoffStage : CrashDownStage
         mission.RemoveSlingshot();
 
         var takeoff = Content.Takeoff?.Position ?? Vector3.Zero;
-        mission.Slingshot = EncounterDropship.Spawn(mission.Shard, CrashDown.OilspillShip, takeoff, Content.Takeoff?.Orientation ?? Quaternion.Identity, CrashDown.StateParked);
+        mission.Slingshot = EncounterDropship.Spawn(mission.Shard, CrashDown.OilspillShip, takeoff, Content.Takeoff?.Orientation ?? Quaternion.Identity, CrashDown.StateParked, landingPose: false);
         mission.Slingshot?.Fly([takeoff, Content.Exit?.Position ?? takeoff + new Vector3(0, 0, 60f)], mission.Now, CrashDown.FlightStepMs, false);
 
         // The dead stay down, they go back to the open world with everyone else

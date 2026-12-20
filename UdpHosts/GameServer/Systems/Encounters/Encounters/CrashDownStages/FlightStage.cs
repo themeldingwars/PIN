@@ -75,7 +75,7 @@ public sealed class FlightStage : CrashDownStage
         var mission = CrashDown;
         var landing = Content.Landing?.Position ?? Vector3.Zero;
         List<Vector3> path = [.. Content.FlightIn.Select(p => p.Position), landing];
-        mission.Slingshot = EncounterDropship.Spawn(mission.Shard, SlingshotShip, path[0], Content.Landing?.Orientation ?? Quaternion.Identity, CrashDown.StateParked);
+        mission.Slingshot = EncounterDropship.Spawn(mission.Shard, SlingshotShip, path[0], Content.Landing?.Orientation ?? Quaternion.Identity, CrashDown.StateParked, landingPose: true);
         if (mission.Slingshot == null)
         {
             return;

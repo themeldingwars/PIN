@@ -14,7 +14,11 @@ public sealed class MeetStage : CrashDownStage
     private const uint TextMeet = 212547;       // Meet Oilspill
     private const uint LineFreed = 20197;       // Rivers: about time! ... Aero: Darkslip inbound, 10 minutes
     private const long SoundFreed = -1889593841;
+
+    // The wrecked ship in the 1.6 replay
     private const short StateWrecked = 28672;
+    private const byte EngineOff = 0;
+    private const byte PathWrecked = 5;
 
     // The parts come once Oilspill's lines got to them, 46 s after the blast in the replay
     private const ulong RepairAfterMs = 46_000;
@@ -39,9 +43,11 @@ public sealed class MeetStage : CrashDownStage
             mission.FlyOut();
         }
 
-        mission.Ship = EncounterDropship.Spawn(mission.Shard, CrashDown.OilspillShip, Content.Ship?.Position ?? Vector3.Zero, Content.Ship?.Orientation ?? Quaternion.Identity, StateWrecked);
+        mission.Ship = EncounterDropship.Spawn(mission.Shard, CrashDown.OilspillShip, Content.Ship?.Position ?? Vector3.Zero, Content.Ship?.Orientation ?? Quaternion.Identity, StateWrecked, landingPose: true);
         if (mission.Ship != null)
         {
+            mission.Ship.Vehicle.SetEngine(EngineOff, PathWrecked, [128, 2, 0, 0]);
+
             // Not boardable before the escape, a vehicle without the interaction event isn't interactable
             mission.Ship.Vehicle.Encounter = new EncounterComponent { EncounterId = mission.EntityId, Instance = mission };
         }
