@@ -59,12 +59,9 @@ public class CrashDown : Mission
     // switches on the client is unknown.
     internal const ushort WreckFlag = 3;
 
-    // The 1.6 replay's rotation. In the wreck's frame it's the hull turned 45° about its cross axis, the slant of the door
-    // frame in the dropship's mesh (113463). The client builds a box of that size, thin along its Y, from the inverse
-    // rotation like a vehicle's (FUN_00d64f40). Not from the replay: the position. At the replay's spot half the panel
-    // hangs below the hull, so it's moved up the frame until its lower edge sits just under the ramp's hinge, and 1 m out
-    // into the opening, eyeballed in the client.
-    internal static readonly ForceShieldData DoorShield = Shield([54678, 52338, 47145], [3711, 34779, 51365, 26646], [17408, 14114, 18272]);
+    // All of it from the 1.6 replay. The client builds a box of that size, thin along its Y, from the inverse rotation
+    // like a vehicle's (FUN_00d64f40), which puts it across the dropship's doorway.
+    internal static readonly ForceShieldData DoorShield = Shield([54699, 52364, 50208], [3711, 34779, 51365, 26646], [17408, 14114, 18272]);
 
     private const short StateFlying = 8192;
     private const uint SpotType = 1827;                 // _Dropship Vulnerable Spot
