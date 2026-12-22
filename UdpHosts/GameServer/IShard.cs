@@ -19,6 +19,7 @@ using GameServer.Systems.Loot;
 using GameServer.Systems.MovementRelay;
 using GameServer.Systems.PlayerRespawn;
 using GameServer.Systems.Population;
+using GameServer.Systems.Thumping;
 using GameServer.Systems.Progression;
 using GameServer.Systems.ProjectileSim;
 using GameServer.Systems.SystemEvents;
@@ -26,6 +27,7 @@ using GameServer.Systems.Turret;
 using GameServer.Systems.WeaponSim;
 using Serilog;
 using Shared.Content.Spawns;
+using Shared.Content.Waves;
 using Shared.Content.Zones;
 using Shared.Udp;
 
@@ -40,6 +42,10 @@ public interface IShard : IPacketSender
 
     IReadOnlyDictionary<string, SpawnTable> SpawnTables { get; }
 
+    IReadOnlyDictionary<string, CreaturePool> CreaturePools { get; }
+
+    IReadOnlyDictionary<string, WavePlan> WavePlans { get; }
+
     IDictionary<ulong, IEntity> Entities { get; }
     IDictionary<ulong, IEncounter> Encounters { get; }
     IDictionary<uint, IDictionary<uint, OutpostEntity>> Outposts { get; }
@@ -50,6 +56,9 @@ public interface IShard : IPacketSender
     EntityManager EntityMan { get; }
     EncounterManager EncounterMan { get; }
     PopulationDirector Population { get; }
+
+    /// <summary>The zone's resource veins, laid out the first time they're needed.</summary>
+    ResourceAreas ResourceAreas { get; }
     AbilitySystem Abilities { get; }
     ProjectileSim ProjectileSim { get; }
     TurretSystem TurretSim { get; }

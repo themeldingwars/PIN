@@ -9,12 +9,16 @@ using GameServer.StaticDB;
 using Serilog;
 using Shared.Content;
 using Shared.Content.Spawns;
+using Shared.Content.Waves;
 using Shared.Content.Zones;
 using Shared.Content.Zones.Encounters;
 
 namespace GameServer.Systems.Content;
 
-/// <summary>The zones' content and the spawn tables from the content folder, see its README. A zone without a folder has no content.</summary>
+/// <summary>
+///     The zones' content, the spawn tables, creature pools and wave plans from the content folder, see its README. A zone
+///     without a folder has no content.
+/// </summary>
 public sealed class ContentStore
 {
     private const string _spawnTablesReload = "spawn-tables";
@@ -42,6 +46,10 @@ public sealed class ContentStore
 
     public IReadOnlyDictionary<string, SpawnTable> SpawnTables { get; private set; } = new Dictionary<string, SpawnTable>();
 
+    public IReadOnlyDictionary<string, CreaturePool> CreaturePools { get; private set; } = new Dictionary<string, CreaturePool>();
+
+    public IReadOnlyDictionary<string, WavePlan> WavePlans { get; private set; } = new Dictionary<string, WavePlan>();
+
     /// <summary>Loads the spawn tables and every zone. Needs the SDB, the content refers to it.</summary>
     /// <exception cref="InvalidDataException">A file can't be read or the content has problems, the log lists them.</exception>
     public void Load()
@@ -50,6 +58,9 @@ public sealed class ContentStore
 
         var failed = !TryLoadSpawnTables(out var spawnTables);
         SpawnTables = spawnTables ?? new Dictionary<string, SpawnTable>();
+        failed |= !TryLoadWaves(out var pools, out var plans);
+        CreaturePools = pools ?? new Dictionary<string, CreaturePool>();
+        WavePlans = plans ?? new Dictionary<string, WavePlan>();
         foreach (var zoneId in ContentFolder.Zones(Root))
         {
             if (TryLoadZone(zoneId, SpawnTables, out var zone))
@@ -68,14 +79,15 @@ public sealed class ContentStore
         }
 
         _logger.Information(
-            "Read content of {ZoneCount} zones: {Deployables} deployables, {Outposts} outposts, {Meldings} meldings, {Encounters} encounters, {Regions} regions, and {SpawnTables} spawn tables",
+            "Read content of {ZoneCount} zones: {Deployables} deployables, {Outposts} outposts, {Meldings} meldings, {Encounters} encounters, {Regions} regions, {SpawnTables} spawn tables and {CreaturePools} creature pools",
             _zones.Count,
             _zones.Values.Sum(z => z.Deployables.Count),
             _zones.Values.Sum(z => z.Outposts.Count),
             _zones.Values.Sum(z => z.Meldings.Count),
             _zones.Values.Sum(z => z.Encounters.Count),
             _zones.Values.Sum(z => z.Regions.Count),
-            SpawnTables.Count);
+            SpawnTables.Count,
+            CreaturePools.Count);
     }
 
     public ZoneContent Zone(uint zoneId) => _zones.TryGetValue(zoneId, out var zone) ? zone : new ZoneContent(zoneId);
@@ -113,6 +125,17 @@ public sealed class ContentStore
             foreach (var placed in new[] { repulsor.Repulsor, repulsor.Terminal }.Where(p => SDBInterface.GetDeployable(p.Type) == null))
             {
                 yield return new ContentProblem(zone.ZoneId, ContentKinds.Encounters.Name, repulsor.Key, $"deployable type {placed.Type} isn't in the SDB");
+            }
+        }
+    }
+
+    private static IEnumerable<ContentProblem> CheckSdb(IEnumerable<CreaturePool> pools)
+    {
+        foreach (var pool in pools)
+        {
+            foreach (var monster in pool.Roles.Values.SelectMany(c => c).Select(c => c.Monster).Distinct().Where(id => SDBInterface.GetMonster(id) == null))
+            {
+                yield return new ContentProblem(null, ContentKinds.CreaturePools.Name, pool.Key, $"monster {monster} isn't in the SDB");
             }
         }
     }
@@ -195,7 +218,7 @@ public sealed class ContentStore
         }
 
         // A table that a region still uses can't go away
-        var problems = _zones.Values.SelectMany(zone => ContentValidator.Validate(zone, after.Keys.ToHashSet())).ToList();
+        var problems = _zones.Values.SelectMany(zone => ContentValidator.Validate(zone, after.Keys.ToHashSet(), CreaturePools.Keys.ToHashSet())).ToList();
         foreach (var problem in problems)
         {
             _logger.Error("Content problem in {Problem}", problem);
@@ -238,6 +261,37 @@ public sealed class ContentStore
         return tables != null;
     }
 
+    // Read once at the start, a change needs a restart
+    private bool TryLoadWaves(out IReadOnlyDictionary<string, CreaturePool> pools, out IReadOnlyDictionary<string, WavePlan> plans)
+    {
+        IReadOnlyList<ContentFile<CreaturePool>> poolFiles;
+        IReadOnlyList<ContentFile<WavePlan>> planFiles;
+        try
+        {
+            poolFiles = ContentFolder.LoadFiles(Root, ContentKinds.CreaturePools);
+            planFiles = ContentFolder.LoadFiles(Root, ContentKinds.WavePlans);
+        }
+        catch (Exception e) when (e is ContentException or IOException)
+        {
+            _logger.Error("Can't read the creature pools and wave plans: {Error}", e.Message);
+            pools = null;
+            plans = null;
+            return false;
+        }
+
+        var allPools = poolFiles.SelectMany(file => file.Entries).ToList();
+        var roles = allPools.SelectMany(pool => pool.Roles.Keys).ToHashSet();
+        var problems = ContentValidator.Validate(poolFiles).Concat(ContentValidator.Validate(planFiles, roles)).Concat(CheckSdb(allPools)).ToList();
+        foreach (var problem in problems)
+        {
+            _logger.Error("Content problem in {Problem}", problem);
+        }
+
+        pools = problems.Count == 0 ? allPools.ToDictionary(pool => pool.Id) : null;
+        plans = problems.Count == 0 ? planFiles.SelectMany(file => file.Entries).ToDictionary(plan => plan.Id) : null;
+        return problems.Count == 0;
+    }
+
     private bool TryLoadZone(uint zoneId, IReadOnlyDictionary<string, SpawnTable> spawnTables, out ZoneContent zone)
     {
         try
@@ -251,7 +305,7 @@ public sealed class ContentStore
             return false;
         }
 
-        var problems = ContentValidator.Validate(zone, spawnTables.Keys.ToHashSet()).Concat(CheckSdb(zone)).ToList();
+        var problems = ContentValidator.Validate(zone, spawnTables.Keys.ToHashSet(), CreaturePools.Keys.ToHashSet()).Concat(CheckSdb(zone)).ToList();
         foreach (var problem in problems)
         {
             _logger.Error("Content problem in {Problem}", problem);

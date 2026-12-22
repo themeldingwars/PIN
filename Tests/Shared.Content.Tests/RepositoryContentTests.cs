@@ -17,14 +17,27 @@ public sealed class RepositoryContentTests
     }
 
     [TestMethod]
+    public void TheCreaturePoolsAndWavePlans_LoadWithoutProblems()
+    {
+        var root = ContentRoot();
+        var pools = ContentFolder.LoadFiles(root, ContentKinds.CreaturePools);
+        var roles = pools.SelectMany(file => file.Entries).SelectMany(pool => pool.Roles.Keys).ToHashSet();
+
+        var problems = ContentValidator.Validate(pools).Concat(ContentValidator.Validate(ContentFolder.LoadFiles(root, ContentKinds.WavePlans), roles)).ToList();
+
+        Assert.IsEmpty(problems, string.Join("\n", problems));
+    }
+
+    [TestMethod]
     public void EveryZone_LoadsWithoutProblems()
     {
         var root = ContentRoot();
         var spawnTables = ContentFolder.LoadSpawnTables(root).SelectMany(file => file.Tables).Select(table => table.Id).ToHashSet();
+        var pools = ContentFolder.LoadFiles(root, ContentKinds.CreaturePools).SelectMany(file => file.Entries).Select(pool => pool.Id).ToHashSet();
 
         foreach (var zoneId in ContentFolder.Zones(root))
         {
-            var problems = ContentValidator.Validate(ContentFolder.LoadZone(root, zoneId), spawnTables);
+            var problems = ContentValidator.Validate(ContentFolder.LoadZone(root, zoneId), spawnTables, pools);
 
             Assert.IsEmpty(problems, string.Join("\n", problems));
         }
