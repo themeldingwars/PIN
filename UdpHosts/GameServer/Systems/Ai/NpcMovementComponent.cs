@@ -10,8 +10,8 @@ using GameServer.Systems.Ai.Behavior;
 
 namespace GameServer.Systems.Ai;
 
-/// <summary>Precomputed NPC movement speeds (see <see cref="NpcSpeedCalculator" />).</summary>
-public readonly record struct NpcSpeeds(float Run, float Sprint, float Crouch);
+/// <summary>Precomputed NPC movement speeds (see <see cref="NpcSpeedCalculator" />), the turn rate in degrees per second, 0 for no limit.</summary>
+public readonly record struct NpcSpeeds(float Run, float Sprint, float Crouch, float TurnRate = 0f);
 
 /// <summary>
 ///     Per-NPC movement state, owned by a <see cref="CharacterEntity" />.
@@ -81,6 +81,9 @@ public sealed class NpcMovementComponent
     public float RepathTimer { get; private set; }
     public bool Grounded { get; private set; } = true;
     public Vector3 GroundNormal { get; private set; }
+
+    /// <summary>How long the body has been still without ground under its probe.</summary>
+    public float SupportedSeconds { get; set; }
     public float BrakeTimer { get; private set; }
 
     // Follow mode: the NPC continuously trails a target entity, closing the gap until it is within
@@ -143,6 +146,15 @@ public sealed class NpcMovementComponent
     public int RepathAttempts { get; private set; }
     public float StepUpAccumulator { get; private set; }
 
+    /// <summary>The side an NPC turns to around an obstacle, kept while it is blocked so it doesn't swing back and forth.</summary>
+    public int AvoidSide { get; private set; }
+    public float AvoidClearTime { get; private set; }
+
+    public bool HasDetour { get; private set; }
+    public Vector3 DetourPoint { get; private set; }
+    public float DetourTimer { get; private set; }
+    public int DetourAttempts { get; private set; }
+
     // Sprint/crouch are behavior-driven movement-mode toggles (the Phase 4 behavior state machine sets these; they default
     // to sprint so the NPC keeps its current fast-speed behavior until the behavior opts out). They drive both the target
     // speed and the Sprint/Crouch movement flags broadcast to the client.
@@ -165,6 +177,45 @@ public sealed class NpcMovementComponent
     public float LastAssistValue { get; private set; }
     public int LastAssistTicksAgo { get; private set; } = int.MaxValue;
     public float LaunchLogCooldown { get; private set; }
+
+    public void KeepAvoidSide(int side)
+    {
+        AvoidSide = side;
+        AvoidClearTime = 0f;
+    }
+
+    public void TickAvoidClear(float dt, float forgetAfter)
+    {
+        AvoidClearTime += dt;
+        if (AvoidClearTime >= forgetAfter)
+        {
+            AvoidSide = 0;
+        }
+    }
+
+    public void BeginDetour(Vector3 point, float seconds)
+    {
+        HasDetour = true;
+        DetourPoint = point;
+        DetourTimer = seconds;
+        DetourAttempts++;
+    }
+
+    public void DecrementDetourTimer(float dt)
+    {
+        DetourTimer -= dt;
+    }
+
+    public void EndDetour()
+    {
+        HasDetour = false;
+    }
+
+    public void ResetDetours()
+    {
+        HasDetour = false;
+        DetourAttempts = 0;
+    }
 
     public void AccumulateStepUp(float amount)
     {
@@ -216,6 +267,7 @@ public sealed class NpcMovementComponent
         RepathTimer = 0f;
         RepathAttempts = 0;
         ResetStuckTracking();
+        ResetDetours();
     }
 
     /// <summary>
@@ -434,6 +486,7 @@ public sealed class NpcMovementComponent
         RepathAttempts = 0;
         HasRequestedGoal = false;
         ResetStuckTracking();
+        ResetDetours();
     }
 
     public void DecrementRepathTimer(float dt)

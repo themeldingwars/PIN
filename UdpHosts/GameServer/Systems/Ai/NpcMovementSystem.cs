@@ -10,6 +10,7 @@ using GameServer.Entities.Deployable;
 using GameServer.Entities.Vehicle;
 using GameServer.Navigation;
 using GameServer.Physics;
+using GameServer.Systems.Ai.Behavior;
 using GameServer.Systems.SystemEvents;
 using Serilog;
 using Serilog.Events;
@@ -46,12 +47,17 @@ public sealed class NpcMovementSystem
     private const float _brakeAccelerationMultiplier = 1.5f;
     private const float _groundProbeRange = 0.5f;
     private const float _hoverProbeSlack = 1f;
-    private const float _groundProbeRangePerBodyRadius = 0.4f;
+    // A level body rests on its uphill edge, its center sits radius * tan(slope) above the ground, 0.7 covers up to 35°.
+    private const float _groundProbeRangePerBodyRadius = 0.7f;
     private const float _climberProbeRangePerBodyRadius = 3f;
     private const float _climberLedgeProbeDistance = 0.4f;
     private const float _climberLedgeProbeUp = 2.5f;
     private const float _climberMaxLedge = 2.3f;
     private const float _minStepLift = 0.1f;
+
+    // How still a body without ground under its probe has to be, and for how long, to count as standing on something
+    private const float _supportedMaxFallSpeed = 0.1f;
+    private const float _supportedDelay = 0.3f;
 
     // Biped traverse assist: small ledges are climbed; gaps are left to the navmesh, which routes around them.
     // Do not add a Z-velocity "hop" for stalled bipeds: when the ahead-ground probe misses, the hop re-fires as its
@@ -91,6 +97,27 @@ public sealed class NpcMovementSystem
 
     // Movement ticks between steering traces (20 Hz, so 20 ticks is one second per NPC).
     private const int _traceCadence = 20;
+
+    // Local avoidance. The feelers reach past the body by the distance covered in this long, at least the minimum, at about
+    // knee height capped for tall creatures. A heading turns in steps until one is free, the side it turned to is kept until
+    // the way has been clear for a moment.
+    private const float _avoidLookAheadSeconds = 0.6f;
+    private const float _avoidMinLookAhead = 1.5f;
+    private const float _avoidMaxProbeHeight = 1.5f;
+    private const float _avoidStepDegrees = 20f;
+    private const int _avoidSteps = 6;
+    private const float _avoidForgetSeconds = 1f;
+    private const float _avoidWalkableNormalZ = 0.7f;
+
+    // Stuck: when an NPC hardly moves for a while it walks a short detour off to one side, then plans its path again. The
+    // sides alternate between attempts and the angle and length vary, so it doesn't run into the same rock again.
+    private const float _detourMinDegrees = 70f;
+    private const float _detourMaxDegrees = 130f;
+    private const float _detourMinBodies = 2f;
+    private const float _detourMaxBodies = 4f;
+    private const float _detourMinLength = 3f;
+    private const float _detourExtraSeconds = 1f;
+    private const int _maxDetours = 6;
 
     // Patrol: horizontal distance at/under which the current waypoint counts as reached (advance to the next).
     private const float _patrolArriveRadius = 2f;
@@ -454,14 +481,24 @@ public sealed class NpcMovementSystem
         return GetMaxAcceleration(comp) * _brakeAccelerationMultiplier;
     }
 
-    private static Quaternion CreateBipedOrientation(CharacterEntity npc, Vector3 desiredVelocity)
+    // Turns towards the direction at most at the chassis' turn rate, a large creature that snaps around looks far too quick
+    private static Quaternion CreateBipedOrientation(CharacterEntity npc, NpcMovementComponent comp, Vector3 direction, float dt)
     {
-        if (new Vector3(desiredVelocity.X, desiredVelocity.Y, 0f).LengthSquared() <= 0.01f)
+        if (new Vector3(direction.X, direction.Y, 0f).LengthSquared() <= 0.01f)
         {
             return npc.Orientation;
         }
 
-        return Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.Atan2(desiredVelocity.X, desiredVelocity.Y));
+        var yaw = MathF.Atan2(direction.X, direction.Y);
+        if (comp.Speeds.TurnRate > 0f)
+        {
+            var current = 2f * MathF.Atan2(npc.Orientation.Z, npc.Orientation.W);
+            var delta = MathF.IEEERemainder(yaw - current, MathF.Tau);
+            var step = comp.Speeds.TurnRate * (MathF.PI / 180f) * dt;
+            yaw = current + Math.Clamp(delta, -step, step);
+        }
+
+        return Quaternion.CreateFromAxisAngle(Vector3.UnitZ, yaw);
     }
 
     private static float AngleOf(Vector3 horizontal)
@@ -519,7 +556,8 @@ public sealed class NpcMovementSystem
 
         var toDest = new Vector3(comp.ArrivalGoal.X - npc.Position.X, comp.ArrivalGoal.Y - npc.Position.Y, 0f);
         var distance = toDest.Length();
-        if (distance <= _arrivalRadius)
+        // The crowd slows a big body down so much near its goal, that friction stops it on a slope a meter short
+        if (distance <= MathF.Max(_arrivalRadius, npc.BodySize.Radius * 0.5f))
         {
             return true;
         }
@@ -568,9 +606,54 @@ public sealed class NpcMovementSystem
         return true;
     }
 
+    // Counts a body that doesn't fall as grounded, even when the probe misses what holds it up, e.g. a rock's edge or another
+    // NPC. Otherwise it steers at air control without a stuck check and stays perched there.
+    private bool ProbeGround(CharacterEntity npc, NpcMovementComponent comp, float dt)
+    {
+        var grounded = ProbeGround(npc, comp, out var groundNormal);
+        comp.SupportedSeconds = !grounded && MathF.Abs(_shard.Physics.GetNpcVelocity(npc).Z) < _supportedMaxFallSpeed ? comp.SupportedSeconds + dt : 0f;
+        grounded |= comp.SupportedSeconds >= _supportedDelay;
+        comp.UpdateGrounded(grounded, groundNormal);
+        _shard.Physics.SetNpcGround(npc, grounded, groundNormal);
+        return grounded;
+    }
+
     private static float GroundProbeRange(CharacterEntity npc) => npc.HoverHeight > 0f
         ? npc.HoverHeight + _hoverProbeSlack
         : MathF.Max(_groundProbeRange, npc.BodySize.Radius * (npc.IsClimber ? _climberProbeRangePerBodyRadius : _groundProbeRangePerBodyRadius));
+
+    // Red 5 set moveChance and maxMove on its ranged humanoids. No fullbody creature has them, a Brontodon faces its target
+    // and swings instead of juking sideways at full speed.
+    private static (float Chance, float Leg) StrafeOf(NpcMovementComponent comp)
+    {
+        var combat = comp.Behavior.CurrentResolved;
+        var chance = combat.Spacing.MoveChance ?? (combat.Style == BehaviorStyle.MeleeFullbody ? 0f : 1f);
+        return (Math.Clamp(chance, 0f, 1f), combat.Spacing.MaxMove ?? _strafeLegDistance);
+    }
+
+    // Toward the detour point, then back on the route with a fresh path
+    private static Vector3 SteerDetour(CharacterEntity npc, NpcMovementComponent comp, Vector3 desired, float dt)
+    {
+        comp.DecrementDetourTimer(dt);
+        var toPoint = comp.DetourPoint - npc.Position;
+        toPoint.Z = 0f;
+        var distance = toPoint.Length();
+        if (distance <= MathF.Max(1f, npc.BodySize.Radius * 0.5f) || comp.DetourTimer <= 0f)
+        {
+            comp.EndDetour();
+            comp.Strategy.SetDestination(comp.Destination);
+            comp.ResetRepathTimer(0f);
+            return desired;
+        }
+
+        return toPoint / distance * MathF.Max(desired.Length(), comp.TargetSpeed * 0.75f);
+    }
+
+    private static Vector3 Rotate(Vector3 horizontal, float radians)
+    {
+        var (sin, cos) = MathF.SinCos(radians);
+        return new Vector3((horizontal.X * cos) - (horizontal.Y * sin), (horizontal.X * sin) + (horizontal.Y * cos), 0f);
+    }
 
     /// <summary>
     ///     Launch watchdog: reads the real integrated body Z-velocity (not the entity's reported velocity, which is
@@ -747,7 +830,17 @@ public sealed class NpcMovementSystem
                 return;
             }
 
-            if (TryBeginStrafeLeg(npc, comp, target.Position))
+            var (chance, leg) = StrafeOf(comp);
+            if (chance <= 0f)
+            {
+                return;
+            }
+
+            if (_rand.NextSingle() >= chance)
+            {
+                comp.ResetCombatManeuverTimer(_strafePauseMin + ((_strafePauseMax - _strafePauseMin) * _rand.NextSingle()));
+            }
+            else if (TryBeginStrafeLeg(npc, comp, target.Position, leg))
             {
                 comp.ResetCombatManeuverTimer(_strafePauseMin + ((_strafePauseMax - _strafePauseMin) * _rand.NextSingle()));
             }
@@ -769,8 +862,9 @@ public sealed class NpcMovementSystem
     /// <param name="npc">The NPC performing the strafe.</param>
     /// <param name="comp">The NPC's movement component (holds the strafe side and maneuver timer).</param>
     /// <param name="targetPos">The combat target's world position (the standoff circle center).</param>
+    /// <param name="legDistance">How far the leg goes along the standoff circle.</param>
     /// <returns>True when a walkable strafe leg was started; false when the side is blocked.</returns>
-    private bool TryBeginStrafeLeg(CharacterEntity npc, NpcMovementComponent comp, Vector3 targetPos)
+    private bool TryBeginStrafeLeg(CharacterEntity npc, NpcMovementComponent comp, Vector3 targetPos, float legDistance)
     {
         var offset = new Vector3(npc.Position.X - targetPos.X, npc.Position.Y - targetPos.Y, 0f);
         var radius = offset.Length();
@@ -780,7 +874,7 @@ public sealed class NpcMovementSystem
         }
 
         var side = comp.CombatStrafeSide >= 0 ? 1f : -1f;
-        var angle = (_strafeLegDistance / MathF.Max(radius, 1f)) * side;
+        var angle = (legDistance / MathF.Max(radius, 1f)) * side;
         var cos = MathF.Cos(angle);
         var sin = MathF.Sin(angle);
         var rotated = new Vector3((offset.X * cos) - (offset.Y * sin), (offset.X * sin) + (offset.Y * cos), 0f);
@@ -988,9 +1082,7 @@ public sealed class NpcMovementSystem
         }
 
         // 2. Probe for ground. This drives air control.
-        var grounded = ProbeGround(npc, comp, out var groundNormal);
-        comp.UpdateGrounded(grounded, groundNormal);
-        physics.SetNpcGround(npc, grounded, groundNormal);
+        var grounded = ProbeGround(npc, comp, dt);
 
         // 3. Arrival check. The crowd path judges arrival against the live stored destination; the path strategy
         //    keeps judging it against the destination it was last given, exactly as before.
@@ -1058,6 +1150,16 @@ public sealed class NpcMovementSystem
             }
         }
 
+        // 4a. A detour around something the NPC got stuck on goes before the planned route until it's walked.
+        if (comp.HasDetour)
+        {
+            desired = SteerDetour(npc, comp, desired, dt);
+        }
+
+        // 4b. Local avoidance: the navmesh has no deployables, and a big body still catches on rocks the mesh goes around.
+        //     NPC-versus-NPC avoidance is the crowd's job.
+        desired = ApplyObstacleAvoidance(npc, comp, desired, dt);
+
         TraceCrowdDecision(npc, comp, step.Agent, desired);
 
         var climb = 0f;
@@ -1108,20 +1210,14 @@ public sealed class NpcMovementSystem
             comp.ResetStepUp();
         }
 
-        // 6. Stuck / repath handling for grounded NPCs that are trying to move.
-        // NOTE: currently disabled with the if (false) guard so the velocity motor runs in isolation; the stuck
-        // detector never repaths or stops the NPC. Remove the guard to re-enable it.
-        if (false && (grounded && desired.LengthSquared() > 0.01f))
+        // 6. Stuck: an NPC that wants to move but hardly does walks a detour, and gives up after a few.
+        if (grounded && desired.LengthSquared() > 0.01f && !comp.HasDetour)
         {
-            var stuck = comp.UpdateStuckTracking(npc.Position, dt, _stuckMinDisplacement, _stuckDuration);
-            if (stuck)
+            if (comp.UpdateStuckTracking(npc.Position, dt, _stuckMinDisplacement, _stuckDuration))
             {
-                if (comp.RepathAttempts < _maxRepathAttempts)
+                if (comp.DetourAttempts < _maxDetours)
                 {
-                    comp.RegisterRepath();
-                    comp.Strategy.SetDestination(comp.Destination);
-                    comp.ResetRepathTimer(0f);
-                    comp.ResetStuckTracking();
+                    BeginDetour(npc, comp, desired);
                 }
                 else
                 {
@@ -1140,8 +1236,8 @@ public sealed class NpcMovementSystem
         // 7. Orientation: bipeds yaw around Z. While in combat the body faces the combat target (CombatFacing) rather
         //    than the movement direction, so it strafes / backs off / flanks while keeping its aim on the target.
         var orientation = comp.HasCombatFacing
-            ? CreateBipedOrientation(npc, comp.CombatFacing)
-            : CreateBipedOrientation(npc, desired);
+            ? CreateBipedOrientation(npc, comp, comp.CombatFacing, dt)
+            : CreateBipedOrientation(npc, comp, desired, dt);
 
         // 8. Publish the desired velocity; physics applies the bounded motor during the next fixed timestep.
         physics.SetNpcSteering(npc, desired, GetMaxAcceleration(comp), orientation, climb);
@@ -1306,6 +1402,137 @@ public sealed class NpcMovementSystem
         }
     }
 
+    /// <summary>
+    ///     Feels ahead with rays at the body's center and edges. When something solid that isn't walkable ground is in
+    ///     the way (a deployable, a rock, a wall), the NPC turns to the closest free heading, trying the side it already
+    ///     turned to first, so it slides along the obstacle instead of pressing into it.
+    /// </summary>
+    /// <param name="npc">The NPC being steered.</param>
+    /// <param name="comp">The NPC's movement component.</param>
+    /// <param name="desired">The desired steering velocity before avoidance.</param>
+    /// <param name="dt">The timestep, in seconds.</param>
+    /// <returns>The steering velocity with the commanded speed kept.</returns>
+    private Vector3 ApplyObstacleAvoidance(CharacterEntity npc, NpcMovementComponent comp, Vector3 desired, float dt)
+    {
+        var speed = desired.Length();
+        if (speed <= 0.1f)
+        {
+            return desired;
+        }
+
+        var forward = desired / speed;
+        var look = npc.BodySize.Radius + MathF.Max(_avoidMinLookAhead, speed * _avoidLookAheadSeconds);
+        if (FreeDistance(npc, comp, forward, look, out var blockNormal) >= look)
+        {
+            comp.TickAvoidClear(dt, _avoidForgetSeconds);
+            return desired;
+        }
+
+        var side = comp.AvoidSide;
+        if (side == 0)
+        {
+            // Slide along the obstacle toward where the wall leans away, a coin flip when it's square on
+            var lean = (forward.X * blockNormal.Y) - (forward.Y * blockNormal.X);
+            side = MathF.Abs(lean) > 0.2f ? MathF.Sign(-lean) : (_rand.Next(2) == 0 ? -1 : 1);
+        }
+
+        var best = forward;
+        var bestFree = 0f;
+        foreach (var turnSide in (ReadOnlySpan<int>)[side, -side])
+        {
+            for (var step = 1; step <= _avoidSteps; step++)
+            {
+                var heading = Rotate(forward, turnSide * step * _avoidStepDegrees * (MathF.PI / 180f));
+                var free = FreeDistance(npc, comp, heading, look, out _);
+                if (free >= look)
+                {
+                    comp.KeepAvoidSide(turnSide);
+                    return heading * speed;
+                }
+
+                if (free > bestFree)
+                {
+                    best = heading;
+                    bestFree = free;
+                }
+            }
+        }
+
+        // Boxed in, take the heading with the most room, the stuck detour takes over if that doesn't get it anywhere
+        comp.KeepAvoidSide(side);
+        return best * speed;
+    }
+
+    // Shortest distance to a wall from the body's center and both edges. Other NPCs don't block, the crowd logic handles
+    // them, and neither does the target, since that's where the NPC wants to go.
+    private float FreeDistance(CharacterEntity npc, NpcMovementComponent comp, Vector3 heading, float distance, out Vector3 normal)
+    {
+        normal = Vector3.Zero;
+        var radius = npc.BodySize.Radius;
+        var height = MathF.Max(_bipedMaxStepHeight + _bipedStepClearance, MathF.Min(npc.BodySize.Height * 0.3f, _avoidMaxProbeHeight));
+        var center = npc.Position + new Vector3(0f, 0f, height);
+        var across = new Vector3(-heading.Y, heading.X, 0f) * (radius * 0.9f);
+        var free = distance;
+
+        foreach (var offset in (ReadOnlySpan<Vector3>)[Vector3.Zero, across, -across])
+        {
+            var from = center + offset;
+            var hit = _shard.Physics.SegmentRayCast(from, from + (heading * distance), npc.EntityId, ignoreNpcs: true);
+            if (!hit.Hit || hit.Normal.Z >= _avoidWalkableNormalZ || (hit.HitEntityId != 0 && (hit.HitEntityId == comp.CombatTargetId || hit.HitEntityId == comp.TargetId)))
+            {
+                continue;
+            }
+
+            if (hit.T < free)
+            {
+                free = hit.T;
+                normal = hit.Normal;
+            }
+        }
+
+        return free;
+    }
+
+    // Off to the side it already turned to, the other one on every second attempt, at a random angle and length. A way that
+    // is blocked right away tries the other side, if both are, the NPC backs off.
+    private void BeginDetour(CharacterEntity npc, NpcMovementComponent comp, Vector3 desired)
+    {
+        var forward = Vector3.Normalize(new Vector3(desired.X, desired.Y, 0f));
+        var side = comp.AvoidSide != 0 ? comp.AvoidSide : (_rand.Next(2) == 0 ? -1 : 1);
+        if (comp.DetourAttempts % 2 == 1)
+        {
+            side = -side;
+        }
+
+        var radius = MathF.Max(npc.BodySize.Radius, 0.5f);
+        Vector3? point = null;
+        foreach (var turnSide in (ReadOnlySpan<int>)[side, -side])
+        {
+            var degrees = _detourMinDegrees + (_rand.NextSingle() * (_detourMaxDegrees - _detourMinDegrees));
+            var heading = Rotate(forward, turnSide * degrees * (MathF.PI / 180f));
+            var length = MathF.Max(_detourMinLength, radius * (_detourMinBodies + (_rand.NextSingle() * (_detourMaxBodies - _detourMinBodies))));
+            var free = FreeDistance(npc, comp, heading, length + radius, out _) - radius;
+            if (free >= length * 0.5f)
+            {
+                point = npc.Position + (heading * MathF.Min(length, free));
+                side = turnSide;
+                break;
+            }
+        }
+
+        point ??= npc.Position + (Rotate(forward, MathF.PI + ((_rand.NextSingle() - 0.5f) * 0.8f)) * MathF.Max(_detourMinLength, radius * _detourMinBodies));
+
+        if (comp.Navigation?.Mesh is { IsLoaded: true } mesh && mesh.FindNearestPoly(point.Value, radius * 2f, out _, out var onMesh))
+        {
+            point = onMesh;
+        }
+
+        var distance = Vector3.Distance(new Vector3(npc.Position.X, npc.Position.Y, 0f), new Vector3(point.Value.X, point.Value.Y, 0f));
+        comp.KeepAvoidSide(side);
+        comp.BeginDetour(point.Value, (distance / MathF.Max(desired.Length(), 1f)) + _detourExtraSeconds);
+        _logger.Debug("NPC {EntityId} is stuck at {Position}, detour {Attempt} to {Point}", npc.EntityId, npc.Position, comp.DetourAttempts, point.Value);
+    }
+
     private NavigationLayer NavigationOf(CharacterEntity npc, NpcMovementComponent comp)
     {
         if (comp.Navigation != null)
@@ -1337,7 +1564,7 @@ public sealed class NpcMovementSystem
         if (comp.BrakeTimer > 0f)
         {
             comp.DecrementBrakeTimer(dt);
-            var orient = comp.HasCombatFacing ? CreateBipedOrientation(npc, comp.CombatFacing) : npc.Orientation;
+            var orient = comp.HasCombatFacing ? CreateBipedOrientation(npc, comp, comp.CombatFacing, dt) : npc.Orientation;
             _shard.Physics.StopNpcSteering(npc, GetBrakeAcceleration(comp), orient);
         }
         else if (IsSlow(npc))
@@ -1348,9 +1575,7 @@ public sealed class NpcMovementSystem
         // Always recompute the movement state so it keeps tracking the live condition once the brake expires (fixes the state
         // getting "stuck", e.g. in Falling, after arriving). Use the ground probe for Falling and the real (decaying) horizontal
         // velocity for the Running -> Walking -> Standing coast-out. No steering input here, so the Movement flag is off.
-        var grounded = ProbeGround(npc, comp, out var groundNormal);
-        comp.UpdateGrounded(grounded, groundNormal);
-        _shard.Physics.SetNpcGround(npc, grounded, groundNormal);
+        var grounded = ProbeGround(npc, comp, dt);
         var bodyVel = _shard.Physics.GetNpcVelocity(npc);
         var horizontalSpeed = new Vector3(bodyVel.X, bodyVel.Y, 0f).Length();
         npc.MovementState = BuildMovementState(comp, grounded, horizontalSpeed, isSteering: false);
