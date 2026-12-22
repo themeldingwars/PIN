@@ -437,7 +437,7 @@ Examples:
             : chunkNames;
         Logger.Information("Chunks: {Current} current, {Pending} to generate", chunkNames.Length - pending.Length, pending.Length);
 
-        _failures += MemoryBudget.Run(
+        var failed = MemoryBudget.Run(
             "Chunk collision",
             pending,
             name =>
@@ -448,6 +448,7 @@ Examples:
             jobs,
             TaskScheduler.Default,
             name => ProcessSingleChunk(name, mapsPath, cachePath, triangulate, movementBlockers));
+        _failures += failed;
     }
 
     private static void ProcessSingleChunk(string label, string mapsPath, string cachePath, bool triangulate, bool movementBlockers)

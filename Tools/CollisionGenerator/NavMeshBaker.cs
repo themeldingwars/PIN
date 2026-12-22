@@ -179,7 +179,7 @@ public static class NavMeshBaker
 
         _logger.Information("Triangles: {Current} chunk(s) current, {Pending} to triangulate", headers.Count, pending.Count);
         var built = new NavTriangleHeader[pending.Count];
-        _failures += MemoryBudget.Run(
+        var failed = MemoryBudget.Run(
             "Triangulation",
             Enumerable.Range(0, pending.Count).ToArray(),
             index => pending[index].Bytes,
@@ -198,6 +198,7 @@ public static class NavMeshBaker
                     _logger.Error(e, "Failed to triangulate chunk {Name}", chunkRef.Name);
                 }
             });
+        _failures += failed;
 
         for (int i = 0; i < pending.Count; i++)
         {
@@ -273,7 +274,7 @@ public static class NavMeshBaker
 
         _logger.Information("Tiles: {Current} chunk cell(s) current, {Pending} to build", layout.Cells.Length - pending.Count, pending.Count);
         int done = 0;
-        _failures += MemoryBudget.Run(
+        var failed = MemoryBudget.Run(
             "Tile build",
             pending,
             work => MemoryBudget.CellBytes(work.Cell.EstimatedTriangles),
@@ -329,6 +330,7 @@ public static class NavMeshBaker
                 }
             },
             pending.Count == 0 ? 0 : MemoryBudget.TileWorkerBytes(pending.Max(work => work.Columns)));
+        _failures += failed;
 
         return rebuilt;
     }
@@ -351,6 +353,7 @@ public static class NavMeshBaker
             if (header?.Stamp != stamp)
             {
                 _logger.Error("The tiles of cell ({X},{Y}) are missing for {Stem} - aborting.", cell.X, cell.Y, stem);
+                _failures++;
                 return;
             }
 
@@ -374,6 +377,7 @@ public static class NavMeshBaker
         if (cellPaths.Count == 0)
         {
             _logger.Error("No navmesh tiles produced for {Stem} from {Triangles} triangles - aborting.", stem, layout.TriangleCount);
+            _failures++;
             return;
         }
 
