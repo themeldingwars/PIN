@@ -43,13 +43,23 @@ public sealed class EncounterDropship
     // The 1962 replay leaves the driver seat empty, a driver would steer the ship and set it coasting on getting out
     public int FreeSeats => Vehicle.GetNumberOfFreeSeats(passengerOnly: true);
 
-    /// <summary>Null when the vehicle couldn't be spawned, which is logged.</summary>
-    public static EncounterDropship Spawn(IShard shard, ushort type, Vector3 position, Quaternion orientation, short state)
+    /// <summary>
+    ///     Spawns at exactly the given position. With the landing pose the hull is open and players can walk in. Null when
+    ///     the vehicle couldn't be spawned, which is logged.
+    /// </summary>
+    public static EncounterDropship Spawn(IShard shard, ushort type, Vector3 position, Quaternion orientation, short state, bool landingPose)
     {
         try
         {
             var dropship = new EncounterDropship(shard, shard.EntityMan.SpawnVehicle(type, position, orientation, null));
-            dropship.Face(orientation, state);
+
+            // SpawnVehicle adds the spawn height of a calldown, 2.75 m for Oilspill's ship
+            dropship.Park(position, orientation, state);
+            if (landingPose)
+            {
+                dropship.Vehicle.ApplyLandingPose();
+            }
+
             return dropship;
         }
         catch (Exception ex)
@@ -57,6 +67,26 @@ public sealed class EncounterDropship
             shard.Logger.Warning(ex, "Could not spawn vehicle {Type} for an encounter", type);
             return null;
         }
+    }
+
+    public static void Teleport(IShard shard, INetworkPlayer player, Vector3 destination)
+    {
+        var character = player.CharacterEntity;
+        character.SetPosition(destination);
+        var effectiveTime = character.BeginTeleport(destination, false);
+        player.NetChannels[ChannelType.ReliableGss].SendMessage(
+            new ForcedMovement
+            {
+                Data = new ForcedMovementData
+                {
+                    Type = 1,
+                    CommandId = 0,
+                    HaveRelativeTo = 0,
+                    Params1 = new ForcedMovementType1Params { Position = destination, Direction = character.AimDirection, Velocity = Vector3.Zero, Time = effectiveTime },
+                },
+                ShortTime = shard.CurrentShortTime,
+            },
+            character.EntityId);
     }
 
     public bool Carries(CharacterEntity character) => _riders.Contains(character);
@@ -71,7 +101,7 @@ public sealed class EncounterDropship
 
     public void Board(INetworkPlayer player)
     {
-        Teleport(player, Vehicle.Position);
+        Teleport(_shard, player, Vehicle.Position);
         Vehicle.AddOccupant(player.CharacterEntity, passengerOnly: true);
         _riders.Add(player.CharacterEntity);
     }
@@ -150,7 +180,7 @@ public sealed class EncounterDropship
                 player.NetChannels[ChannelType.ReliableGss].SendMessage(new ExitingAttachment { ExitPosition = new Vector3(-0.5f, -0.5f, -0.47f) }, rider.EntityId);
                 if (at is { } spot)
                 {
-                    Teleport(player, spot);
+                    Teleport(_shard, player, spot);
                 }
             }
         }
@@ -172,25 +202,5 @@ public sealed class EncounterDropship
         }
 
         _shard.Post(RemoveVehicle, RemovalDelayMs);
-    }
-
-    private void Teleport(INetworkPlayer player, Vector3 destination)
-    {
-        var character = player.CharacterEntity;
-        character.SetPosition(destination);
-        var effectiveTime = character.BeginTeleport(destination, false);
-        player.NetChannels[ChannelType.ReliableGss].SendMessage(
-            new ForcedMovement
-            {
-                Data = new ForcedMovementData
-                {
-                    Type = 1,
-                    CommandId = 0,
-                    HaveRelativeTo = 0,
-                    Params1 = new ForcedMovementType1Params { Position = destination, Direction = character.AimDirection, Velocity = Vector3.Zero, Time = effectiveTime },
-                },
-                ShortTime = _shard.CurrentShortTime,
-            },
-            character.EntityId);
     }
 }
