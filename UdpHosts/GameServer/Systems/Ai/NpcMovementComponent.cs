@@ -19,6 +19,8 @@ public readonly record struct NpcSpeeds(float Run, float Sprint, float Crouch);
 /// </summary>
 public sealed class NpcMovementComponent
 {
+    private const int MaxApproachAttempts = 5;
+
     private float _stuckTime;
     private Vector3 _stuckReferencePosition;
     private bool _hasStuckReference;
@@ -123,6 +125,17 @@ public sealed class NpcMovementComponent
     public bool Passive { get; set; }
 
     public ulong ProvokedBy { get; private set; }
+
+    // A target an encounter gave the NPC. It comes before anyone in aggro reach and stays until it dies or is cleared.
+    public ulong ObjectiveTargetId { get; private set; }
+
+    // Where the encounter wants the NPC before it engages the objective, combat would path straight at it
+    public Vector3? ObjectiveApproach { get; private set; }
+
+    // A point to pass on the way to the approach spot
+    public Vector3? ObjectiveVia { get; private set; }
+
+    public int ApproachAttempts { get; private set; }
 
     public ulong ProvokedUntil { get; private set; }
 
@@ -321,6 +334,41 @@ public sealed class NpcMovementComponent
         CombatFacing = Vector3.Zero;
         CombatStrafeSide = 1;
         CombatManeuverTimer = 0f;
+    }
+
+    public void SetObjective(ulong targetId, Vector3? approach = null, Vector3? via = null)
+    {
+        ObjectiveTargetId = targetId;
+        ObjectiveApproach = approach;
+        ObjectiveVia = approach == null ? null : via;
+        ApproachAttempts = 0;
+    }
+
+    // Walks to the approach spot again, after a fight or a stop, until it gives up on it
+    public bool RetryApproach()
+    {
+        if (ObjectiveApproach is not { } spot || ++ApproachAttempts > MaxApproachAttempts)
+        {
+            ObjectiveApproach = ObjectiveVia = null;
+            return false;
+        }
+
+        SetDestination(ObjectiveVia ?? spot, true);
+        return true;
+    }
+
+    /// <summary>Done with the point it was walking to, true when it sets off for the approach spot after the via point.</summary>
+    public bool ReachedApproach()
+    {
+        if (ObjectiveVia != null && ObjectiveApproach is { } spot)
+        {
+            ObjectiveVia = null;
+            SetDestination(spot, true);
+            return true;
+        }
+
+        ObjectiveApproach = null;
+        return false;
     }
 
     public void Provoke(ulong attackerId, ulong until)
