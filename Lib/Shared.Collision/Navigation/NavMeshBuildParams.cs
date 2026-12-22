@@ -37,6 +37,8 @@ public sealed record NavMeshBuildParams
         AgentMaxClimb = 1.5f,
     };
 
+    // Brontodons. Slopes stop at 30°, a body this heavy stalls on anything steeper with the physics' friction of 0.5 (a guess
+    // between the 27° it can stand on and the 45° a biped walks).
     public static readonly NavMeshBuildParams Giant = new()
     {
         Name = "giant",
@@ -44,6 +46,7 @@ public sealed record NavMeshBuildParams
         AgentHeight = 8f,
         AgentRadius = 4.5f,
         AgentMaxClimb = 1.5f,
+        WalkableSlopeAngle = 30f,
     };
 
     public static readonly NavMeshBuildParams Flyer = new()
