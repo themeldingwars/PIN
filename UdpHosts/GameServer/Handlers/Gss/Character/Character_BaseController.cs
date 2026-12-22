@@ -339,6 +339,8 @@ public static class Character_BaseController
     {
         var query = packet.Unpack<PerformEmote>();
         player.CharacterEntity.SetEmote(new EmoteData { Id = query.EmoteId, Time = query.Time });
+
+        shard.AI.Pets.OnEmote(player.CharacterEntity, query.EmoteId);
     }
 
     [MessageID(GssCharacterCommand.PickupCarryableObjectByProximity)]

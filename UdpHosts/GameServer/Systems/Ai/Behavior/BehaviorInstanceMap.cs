@@ -24,6 +24,7 @@ public static class BehaviorInstanceMap
     private const string _meleeHumanoid = "Arch_AdditiveMelee_Base(combatDist=1)";
     private const string _idle = "Stand";
     private const string _escortDrone = "Follower";
+    private const string _pet = "PassivePet";
     private const string _chosenShockTrooper = "Arch_MedRangedHumanoid_Base(triggerPullTime=1000,fireRestDuration=2850,shotInterval=125,combatDist=20)";
     private const string _chosenJuggernaut = "Arch_MedRangedHumanoid_Base(triggerPullTime=1600,fireRestDuration=2000,combatDist=30)";
     private const string _chosenAnnihilator = "Arch_MedRangedHumanoid_Base(triggerPullTime=1600,fireRestDuration=2900,combatDist=4)";
@@ -51,7 +52,6 @@ public static class BehaviorInstanceMap
         [359] = _rangedHumanoid,
         [447] = _rangedHumanoid,
         [449] = _rangedHumanoid,
-        [250] = _rangedHumanoid, // Chosen NPC, no weapon resolved -> assume ranged combatant (refine later)
 
         // Shielded / heavy (HMG) humanoids.
         [147] = _rangedHeavy,
@@ -95,10 +95,28 @@ public static class BehaviorInstanceMap
         [405] = _escortDrone,
         [365] = _escortDrone,
 
-        // Pets / companion / drones / civilians (idle).
-        [224] = _idle,
-        [225] = _idle,
-        [226] = _idle,
+        // Cosmetic player pets: every monster on these ids is a faction 4 pet spawned by a pet item (Tiki, T.E.X.,
+        // Tiny Tempest, the Pet Holograms on 250, Panda, Puppy, ...), so they all share the pet follow behavior.
+        [224] = _pet,
+        [225] = _pet,
+        [226] = _pet,
+        [227] = _pet,
+        [250] = _pet,
+        [275] = _pet,
+        [476] = _pet,
+        [508] = _pet,
+        [509] = _pet,
+        [511] = _pet,
+        [512] = _pet,
+        [513] = _pet,
+        [514] = _pet,
+        [516] = _pet,
+        [517] = _pet,
+        [518] = _pet,
+        [520] = _pet,
+        [524] = _pet,
+
+        // Companion / drones / civilians (idle).
         [131] = _idle,
         [543] = _idle,
         [537] = _idle,

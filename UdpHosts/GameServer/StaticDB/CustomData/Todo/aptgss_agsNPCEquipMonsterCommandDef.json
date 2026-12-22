@@ -21,11 +21,13 @@
   },
   {
     "id": 265636,
-    "comment": "effect 2701. Merch_AppearAsEvil"
+    "comment": "effect 2701. Merch_AppearAsEvil: the pet takes monster 568's (Flesh Reaper) battleframe, as the 1962 server sent it (replay77)",
+    "monster_id": 568
   },
   {
     "id": 265652,
-    "comment": "effect 2702. Merch_AppearAsGood"
+    "comment": "effect 2702. Merch_AppearAsGood: the pet takes monster 567's (Merch) battleframe, as the 1962 server sent it (replay77)",
+    "monster_id": 567
   },
   {
     "id": 329753,

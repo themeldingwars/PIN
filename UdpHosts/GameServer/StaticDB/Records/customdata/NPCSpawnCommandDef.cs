@@ -4,6 +4,9 @@ public record NPCSpawnCommandDef : ICommandDef
 {
     public uint Id { get; set; }
 
+    // "<ability id>. <ability name>": what runs this spawn (names pets in /pets, the server has no localized text).
+    public string Comment { get; set; } = string.Empty;
+
     // [AeroSdb("dbcharacter::Monster", "id")]
     public uint MonsterId { get; set; } = 0;
     public bool SetOwner { get; set; } = false;

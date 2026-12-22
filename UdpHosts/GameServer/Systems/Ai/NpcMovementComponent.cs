@@ -22,6 +22,7 @@ public sealed class NpcMovementComponent
     private float _stuckTime;
     private Vector3 _stuckReferencePosition;
     private bool _hasStuckReference;
+    private float _petBestGap = float.MaxValue; // the closest a following pet got to its owner (UpdatePetProgress)
 
     public NpcMovementComponent(CharacterEntity owner, INavigationStrategy strategy, NpcBehaviorConfig behavior, NpcSpeeds speeds)
     {
@@ -115,6 +116,33 @@ public sealed class NpcMovementComponent
     public float CombatMinDist { get; private set; }
     public bool HasCombat => CombatTargetId != 0;
 
+    // Pet follow mode: a cosmetic pet trails its owner (see PetFollowSettings). PetOwnerId == 0 means not a pet.
+    // PetGait is the pace with hysteresis and PetSpeeds the speeds the pet's model is animated for; PetOwnerSpeed is
+    // the owner's pace, which a sprinting pet matches. PetSide is the owner's side a pet without a previous position
+    // settles on. PetFarTime counts how long the owner has been beyond warp distance, and PetWarpCooldown keeps a warp
+    // from repeating while the pet's body settles.
+    public ulong PetOwnerId { get; private set; }
+    public PetFollowSettings PetSettings { get; private set; } = PetFollowSettings.Default;
+    public bool HasPetFollow => PetOwnerId != 0;
+    public PetGait PetGait { get; set; }
+    public PetSpeeds PetSpeeds { get; private set; } = PetSpeeds.Fallback;
+    public float PetOwnerSpeed { get; set; }
+    public int PetSide { get; private set; } = 1;
+    public float PetFarTime { get; private set; }
+
+    // How long a following pet has got no closer to its owner (see UpdatePetProgress).
+    public float PetStuckTime { get; private set; }
+
+    // PetWandering marks a stroll to a random spot near a standing owner (it isn't re-pointed at the owner), and
+    // PetWanderTimer the rest before the next one.
+    public bool PetWandering { get; set; }
+    public float PetWanderTimer { get; private set; }
+    public float PetWarpCooldown { get; private set; }
+
+    // While PetLookTimer runs the pet faces PetLookAtId (someone it answers an emote of) instead of its owner.
+    public ulong PetLookAtId { get; private set; }
+    public float PetLookTimer { get; private set; }
+
     public Vector3? Nest { get; private set; }
     public bool NestReleased { get; private set; }
 
@@ -153,8 +181,15 @@ public sealed class NpcMovementComponent
     // flag). Patrol/wander set this; follow/combat and manual moves leave it off.
     public bool Walk { get; set; }
 
-    /// <summary>Speed the NPC should move at, given its current gait (walk uses the base Normal speed).</summary>
-    public float TargetSpeed => (Crouch ? Speeds.Crouch : (Sprint && !Walk) ? Speeds.Sprint : Speeds.Run) * SpeedMultiplier;
+    /// <summary>
+    ///     Speed the NPC should move at, given its current gait (walk uses the base Normal speed). A pet moves at the
+    ///     speed its model is animated for at its gait.
+    /// </summary>
+    public float TargetSpeed => (HasPetFollow ? PetSpeeds.For(PetGait, PetOwnerSpeed)
+        : Crouch ? Speeds.Crouch : (Sprint && !Walk) ? Speeds.Sprint : Speeds.Run) * SpeedMultiplier;
+
+    /// <summary>From this speed up the NPC broadcasts the Running movestate rather than Walking.</summary>
+    public float RunStateSpeed => HasPetFollow ? (PetSpeeds.Walk + PetSpeeds.Run) / 2f : Speeds.Run;
 
     public float SpeedMultiplier => Owner == null ? 1f : MathF.Max(0f, Owner.GetCurrentStatModifierValue(AptitudeStat.Speed));
 
@@ -297,6 +332,111 @@ public sealed class NpcMovementComponent
         CombatDist = combatDist;
         CombatMinDist = minDist;
         Mode = NpcMovementMode.Combat;
+    }
+
+    /// <summary>
+    ///     Makes the NPC a pet of <paramref name="ownerId" />. A cosmetic pet is also made passive, so it never aggros.
+    /// </summary>
+    /// <param name="ownerId">The owner's entity id.</param>
+    /// <param name="settings">How the pet trails its owner.</param>
+    /// <param name="speeds">The speeds the pet's model is animated for.</param>
+    /// <param name="side">Which side of the owner the pet settles on: 1 right, -1 left.</param>
+    /// <param name="passive">True to keep the pet out of combat.</param>
+    public void SetPetFollow(ulong ownerId, PetFollowSettings settings, PetSpeeds speeds, int side, bool passive = true)
+    {
+        PetOwnerId = ownerId;
+        PetSettings = settings;
+        PetSpeeds = speeds;
+        PetSide = side < 0 ? -1 : 1;
+        PetGait = PetGait.Walk;
+        PetFarTime = 0f;
+        ResetPetProgress();
+        PetWanderTimer = 0f;
+        PetWandering = false;
+        PetWarpCooldown = 0f;
+        Passive |= passive;
+        Mode = NpcMovementMode.PetFollow;
+    }
+
+    /// <summary>Drops pet follow mode. The caller is responsible for braking the body.</summary>
+    public void ClearPetFollow()
+    {
+        PetOwnerId = 0;
+        PetGait = PetGait.Walk;
+        Mode = NpcMovementMode.Idle;
+    }
+
+    public void DecrementPetTimers(float dt)
+    {
+        PetWarpCooldown = MathF.Max(0f, PetWarpCooldown - dt);
+        PetWanderTimer = MathF.Max(0f, PetWanderTimer - dt);
+        PetLookTimer = MathF.Max(0f, PetLookTimer - dt);
+    }
+
+    /// <summary>Has the pet face <paramref name="entityId" /> rather than its owner for a while.</summary>
+    /// <param name="entityId">The entity to face.</param>
+    /// <param name="seconds">For how long.</param>
+    public void SetPetLook(ulong entityId, float seconds)
+    {
+        PetLookAtId = entityId;
+        PetLookTimer = seconds;
+    }
+
+    public void ResetPetWanderTimer(float value)
+    {
+        PetWanderTimer = value;
+    }
+
+    /// <summary>Counts how long the owner has been out of reach; false resets it.</summary>
+    /// <param name="far">Whether the owner is beyond warp distance this tick.</param>
+    /// <param name="dt">The timestep, in seconds.</param>
+    /// <returns>The time the owner has been out of reach.</returns>
+    public float UpdatePetFarTime(bool far, float dt)
+    {
+        PetFarTime = far ? PetFarTime + dt : 0f;
+        return PetFarTime;
+    }
+
+    /// <summary>
+    ///     Tracks whether a following pet gets any closer to its owner: the time since its gap (horizontal distance plus
+    ///     height difference) last shrank by <paramref name="minProgress" />. A pet the path can't take up a ledge or
+    ///     around an obstacle stops getting closer, and this keeps counting.
+    /// </summary>
+    /// <param name="following">Whether the pet is trying to reach its owner this tick (else the count resets).</param>
+    /// <param name="gap">The pet's horizontal distance plus height difference to its owner.</param>
+    /// <param name="dt">The timestep, in seconds.</param>
+    /// <param name="minProgress">How much closer counts as progress.</param>
+    /// <returns>How long the pet has made no progress.</returns>
+    public float UpdatePetProgress(bool following, float gap, float dt, float minProgress)
+    {
+        if (!following)
+        {
+            ResetPetProgress();
+            return 0f;
+        }
+
+        if (gap < _petBestGap - minProgress)
+        {
+            _petBestGap = gap;
+            PetStuckTime = 0f;
+        }
+        else
+        {
+            PetStuckTime += dt;
+        }
+
+        return PetStuckTime;
+    }
+
+    public void ResetPetProgress()
+    {
+        _petBestGap = float.MaxValue;
+        PetStuckTime = 0f;
+    }
+
+    public void ResetPetWarpCooldown(float value)
+    {
+        PetWarpCooldown = value;
     }
 
     public void SetNest(Vector3 position)

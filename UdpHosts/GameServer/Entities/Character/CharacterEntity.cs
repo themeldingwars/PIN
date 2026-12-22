@@ -407,6 +407,11 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     {
         var monsterInfo = SDBInterface.GetMonster(typeId);
         SelectedMonsterVisuals monsterVisuals = LoadMonsterVisuals(typeId);
+        if (Owner != null && Systems.Ai.PetService.IsPetMonster(typeId))
+        {
+            monsterVisuals.VoiceSet = Systems.Ai.PetService.VoiceFor(monsterVisuals.Sex, monsterVisuals.VoiceSet, Owner);
+        }
+
         if (warpaint is { } palettes)
         {
             monsterVisuals.ChassiWarpaint = SDBUtils.GetChassisWarpaint(monsterVisuals.ChassisId, palettes.Fullbody, palettes.Armor, palettes.Bodysuit, palettes.Glow);
@@ -1932,6 +1937,18 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     public void SetNpcTarget(CharacterEntity target)
     {
         Character_CombatView.NPCTargetObjIdProp = target?.AeroEntityId;
+    }
+
+    /// <summary>
+    ///     Makes the character look at another entity (ObserverView.LookAtTarget), as the Harpy pet does at its owner.
+    ///     The 1962 replays send the target with a zero position and a zero third field. Pass null to clear it.
+    /// </summary>
+    /// <param name="target">The entity to look at, or null for none.</param>
+    public void SetLookAtTarget(IEntity target)
+    {
+        Character_ObserverView.LookAtTargetProp = target == null
+            ? null
+            : new LookAtTargetData { Target = target.AeroEntityId, Position = Vector3.Zero, Unk = 0f };
     }
 
     public void SetFireMode(byte index, FireModeData value)
