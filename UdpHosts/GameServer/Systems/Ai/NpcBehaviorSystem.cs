@@ -84,6 +84,14 @@ public sealed class NpcBehaviorSystem
         shard.EventBus.Subscribe<EntityDamagedEvent>(OnEntityDamaged);
     }
 
+    public void Forget(ulong entityId)
+    {
+        _logged.Remove(entityId);
+        _fireRest.Remove(entityId);
+        _burstFire.Remove(entityId);
+        _abilityTimers.Remove(entityId);
+    }
+
     public void Tick(double deltaTimeMs, ulong currentTime, CancellationToken ct)
     {
         _accumulator += deltaTimeMs;

@@ -78,9 +78,18 @@ public static class TagfileObjectConverter
 
     private static long GetLong(Dictionary<string, object?> data, string key, long @default = 0)
     {
-        if (data.TryGetValue(key, out var val) && val is long l)
+        if (data.TryGetValue(key, out var val))
         {
-            return l;
+            if (val is long l)
+            {
+                return l;
+            }
+
+            // TYPE_BYTE and TYPE_INT8 values come through as byte
+            if (val is byte b)
+            {
+                return b;
+            }
         }
 
         return @default;
@@ -124,9 +133,18 @@ public static class TagfileObjectConverter
 
     private static bool GetBool(Dictionary<string, object?> data, string key, bool @default = false)
     {
-        if (data.TryGetValue(key, out var val) && val is bool b)
+        // A bool present in the file is a TYPE_BYTE, only the defaults are real bools
+        if (data.TryGetValue(key, out var val))
         {
-            return b;
+            if (val is bool b)
+            {
+                return b;
+            }
+
+            if (val is byte by)
+            {
+                return by != 0;
+            }
         }
 
         return @default;
