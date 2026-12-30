@@ -18,6 +18,7 @@ using GameServer.Entities.Vehicle;
 using GameServer.Enums;
 using GameServer.Protocol;
 using GameServer.StaticDB;
+using GameServer.StaticDB.Records.dbitems;
 using GameServer.Systems.Aptitude;
 using GameServer.Systems.CharacterLifecycle;
 using GameServer.Systems.SystemEvents;
@@ -141,6 +142,55 @@ public class LootService
         }
 
         return results;
+    }
+
+    /// <summary>
+    /// Rolls a loot table straight into the inventory for a reward screen. Nothing flies to the HUD, the screen lists
+    /// the items, and powerups are left out since there's nothing to pick up.
+    /// </summary>
+    /// <returns>The lines for <see cref="DisplayRewards"/>, one per item that made it into the inventory.</returns>
+    public List<RewardInfoData> GrantRewards(IPlayer player, uint lootTableId, int level, uint skipSdbId = 0)
+    {
+        var context = new LootRollContext { Level = level, RequiredLevelWindow = _rules.RequiredLevelWindow, RequiredLevelBelow = _rules.RequiredLevelBelow };
+        var rewards = new List<RewardInfoData>();
+
+        foreach (var result in LootRoller.Roll(lootTableId, context, _rng))
+        {
+            var rootItem = SDBInterface.GetRootItem(result.SdbId);
+
+            if (rootItem == null || (ItemType)rootItem.Type == ItemType.Powerup)
+            {
+                _logger.Debug("Loot table {LootTableId} rolled {SdbId}, which can't go on a reward screen", lootTableId, result.SdbId);
+                continue;
+            }
+
+            if (result.SdbId == skipSdbId)
+            {
+                continue;
+            }
+
+            if (AddToInventory(player, rootItem, result.Quantity, () => LootRoller.RollModule(result.SdbId, level, _rng), out var item))
+            {
+                rewards.Add(item);
+            }
+        }
+
+        return rewards;
+    }
+
+    /// <summary>
+    /// Puts a fixed amount of one item into the inventory for a reward screen, a resource gets the player's boost.
+    /// </summary>
+    /// <returns>The line for <see cref="DisplayRewards"/>, or null when nothing made it into the inventory.</returns>
+    public RewardInfoData? GrantReward(IPlayer player, uint sdbId, uint quantity, int level)
+    {
+        var rootItem = SDBInterface.GetRootItem(sdbId);
+        if (rootItem == null || quantity == 0)
+        {
+            return null;
+        }
+
+        return AddToInventory(player, rootItem, quantity, () => LootRoller.RollModule(sdbId, level, _rng), out var item) ? item : null;
     }
 
     public bool CollectLoot(INetworkClient client, IPlayer player, EntityId lootObjectView, uint lootIndex, uint requestedSdbId)
@@ -312,14 +362,40 @@ public class LootService
         }
 
         bool granted;
-        uint firstModule = 0;
-        var boosted = quantity;
+        RewardInfoData item;
 
         if ((ItemType)rootItem.Type == ItemType.Powerup)
         {
             granted = ActivatePowerupAbility(client, player, sdbId);
+            item = new RewardInfoData { SdbId = sdbId, Quantity = (ushort)Math.Min(quantity, ushort.MaxValue) };
         }
-        else if (((ItemFlags)rootItem.Flags).HasFlag(ItemFlags.Resource))
+        else
+        {
+            granted = AddToInventory(player, rootItem, quantity, rollModule, out item);
+        }
+
+        // SimulateLootPickup is only the UI effect: the item flying to the hud of the collector.
+        var pickup = new SimulateLootPickup
+        {
+            Item = item,
+            RewardType = SimulateLootPickup.Type.General,
+            HaveLootedBy = 1,
+            LootedBy = player.CharacterEntity.AeroEntityId,
+        };
+
+        client.NetChannels[ChannelType.ReliableGss].SendMessage(pickup, player.CharacterEntity.EntityId);
+
+        return granted;
+    }
+
+    private static bool AddToInventory(IPlayer player, RootItem rootItem, uint quantity, Func<uint> rollModule, out RewardInfoData item)
+    {
+        var sdbId = rootItem.SdbId;
+        var granted = false;
+        uint firstModule = 0;
+        var boosted = quantity;
+
+        if (((ItemFlags)rootItem.Flags).HasFlag(ItemFlags.Resource))
         {
             boosted = player.CharacterEntity?.BoostReward(sdbId, quantity) ?? quantity;
             player.Inventory.AddResource(sdbId, boosted);
@@ -327,8 +403,6 @@ public class LootService
         }
         else
         {
-            granted = false;
-
             for (var count = 0; count < quantity; count++)
             {
                 var module = rollModule();
@@ -342,22 +416,13 @@ public class LootService
             }
         }
 
-        // SimulateLootPickup is only the UI effect: the item flying to the hud of the collector.
-        var pickup = new SimulateLootPickup
+        item = new RewardInfoData
         {
-            Item = new RewardInfoData
-            {
-                SdbId = sdbId,
-                Quantity = (ushort)Math.Min(boosted, ushort.MaxValue),
-                Boosted = (ushort)Math.Min(boosted > quantity ? boosted - quantity : 0, ushort.MaxValue),
-                Module1 = firstModule,
-            },
-            RewardType = SimulateLootPickup.Type.General,
-            HaveLootedBy = 1,
-            LootedBy = player.CharacterEntity.AeroEntityId,
+            SdbId = sdbId,
+            Quantity = (ushort)Math.Min(boosted, ushort.MaxValue),
+            Boosted = (ushort)Math.Min(boosted > quantity ? boosted - quantity : 0, ushort.MaxValue),
+            Module1 = firstModule,
         };
-
-        client.NetChannels[ChannelType.ReliableGss].SendMessage(pickup, player.CharacterEntity.EntityId);
 
         return granted;
     }

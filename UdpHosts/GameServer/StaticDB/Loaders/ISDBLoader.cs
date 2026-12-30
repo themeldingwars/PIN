@@ -305,4 +305,5 @@ public interface ISDBLoader
     Dictionary<uint, DeployableComponentDef> LoadDeployableComponentDef();
     Dictionary<uint, SpawnPointComponentDef> LoadSpawnPointComponentDef();
     Dictionary<uint, HullSegmentDef> LoadHullSegmentDef();
+    Dictionary<uint, FlightPathComponentDef> LoadFlightPathComponentDef();
 }

@@ -673,6 +673,16 @@ public sealed class NpcMovementSystem
             comp.SetCombatFacing(Vector3.Normalize(toTarget));
         }
 
+        if (comp.HoldsPosition)
+        {
+            if (comp.IsMoving)
+            {
+                StopNpc(npc, comp);
+            }
+
+            return;
+        }
+
         if (comp.Behavior.CurrentResolved.HoldsNest && !comp.NestReleased)
         {
             if (comp.Nest is not { } nest)

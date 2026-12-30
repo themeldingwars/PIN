@@ -253,6 +253,7 @@ public class SDBUtils
             Turrets = [],
             Deployables = [],
             HullSegment = null,
+            FlightPath = null,
             DriverPoseFile = 0,
             PasengerPoseFile = 0,
             PassengerPoseOffset = Vector3.Zero,
@@ -326,6 +327,10 @@ public class SDBUtils
 
                 case ComponentType.HullSegment:
                     result.HullSegment = SDBInterface.GetHullSegmentComponentDef(componentId);
+                    break;
+
+                case ComponentType.FlightPath:
+                    result.FlightPath = SDBInterface.GetFlightPathComponentDef(componentId);
                     break;
 
                 case ComponentType.Light:
@@ -802,6 +807,7 @@ public class VehicleInfoResult
     public List<TurretComponentDef> Turrets;
     public List<DeployableComponentDef> Deployables;
     public HullSegmentDef HullSegment;
+    public FlightPathComponentDef FlightPath;
     public uint DriverPoseFile;
     public uint PasengerPoseFile;
     public Vector3 PassengerPoseOffset;

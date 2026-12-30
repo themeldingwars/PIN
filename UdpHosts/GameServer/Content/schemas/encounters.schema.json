@@ -212,6 +212,8 @@
         "landing": { "$ref": "common.schema.json#/$defs/pose", "description": "Where Slingshot's dropship sets the players down and waits" },
         "flight_out": { "type": "array", "description": "Slingshot's flight away from the landing, evenly spaced in time", "items": { "$ref": "#/$defs/named_pose" } },
         "wreck": { "$ref": "#/$defs/placed_object", "description": "The wreck, type is its SDB deployable" },
+        "vulnerable_spots": { "type": "array", "description": "The wreck's vulnerable spots, there until the blast", "items": { "$ref": "common.schema.json#/$defs/vector3" } },
+        "wreck_flag": { "$ref": "common.schema.json#/$defs/vector3", "description": "The area that holds the wreck's context flag until the takeoff" },
         "explosives": { "$ref": "common.schema.json#/$defs/pose", "description": "The interaction point of the explosives cache" },
         "explosives_prop": { "$ref": "common.schema.json#/$defs/pose", "description": "The explosive lying on the cache" },
         "door": { "$ref": "common.schema.json#/$defs/pose", "description": "The interaction point on the wreck's door" },
@@ -222,7 +224,9 @@
         "oilspill": { "$ref": "common.schema.json#/$defs/pose" },
         "rivers": { "$ref": "common.schema.json#/$defs/pose" },
         "boss": { "$ref": "common.schema.json#/$defs/pose", "description": "Where the Ultra Culex shows up" },
+        "hisser_packs": { "type": "array", "description": "The packs of Swamp Hissers that come out during the flight in", "items": { "$ref": "common.schema.json#/$defs/vector3" } },
         "wave_gates": { "type": "array", "description": "Where the creatures come from while the charge arms", "items": { "$ref": "#/$defs/named_pose" } },
+        "wave_pings": { "type": "array", "description": "Where the map is pinged as a wave comes, the spot closest to its gate", "items": { "$ref": "common.schema.json#/$defs/vector3" } },
         "part_groups": {
           "type": "array",
           "description": "The parts, a group at a time, and the Chosen that come for each group",
@@ -230,12 +234,27 @@
             "type": "object",
             "properties": {
               "parts": { "type": "array", "description": "Carryable parts", "items": { "$ref": "#/$defs/named_pose" } },
-              "chosen": { "type": "array", "description": "One Chosen at each spot", "items": { "$ref": "#/$defs/named_pose" } }
+              "chosen": { "type": "array", "description": "One Chosen at each spot", "items": { "$ref": "#/$defs/named_pose" } },
+              "ping": { "$ref": "common.schema.json#/$defs/vector3", "description": "Where the map is pinged when the group lies out" },
+              "boss_wave": { "type": "array", "description": "The Chosen that come with the Ultra Culex when the group was the last, the group's own spots without", "items": { "$ref": "#/$defs/named_pose" } }
             },
             "additionalProperties": false
           }
         },
-        "boss_wave": { "type": "array", "description": "The Chosen that come with the Ultra Culex", "items": { "$ref": "#/$defs/named_pose" } },
+        "delivered_parts": { "type": "array", "description": "Where the delivered parts lie next to Oilspill, in delivery order", "items": { "$ref": "common.schema.json#/$defs/pose" } },
+        "monsters": {
+          "type": "object",
+          "description": "The SDB monsters of Crash Down",
+          "properties": {
+            "wave": { "type": "array", "description": "A wave creature is one of these at random, a monster that's in twice comes twice as often", "items": { "$ref": "common.schema.json#/$defs/uint32" }, "minItems": 1 },
+            "hisser": { "$ref": "common.schema.json#/$defs/uint32" },
+            "chosen": { "$ref": "common.schema.json#/$defs/uint32", "description": "The Chosen of a part group or the boss wave without a monster of its own" },
+            "boss": { "$ref": "common.schema.json#/$defs/uint32" },
+            "oilspill": { "$ref": "common.schema.json#/$defs/uint32" },
+            "rivers": { "$ref": "common.schema.json#/$defs/uint32" }
+          },
+          "additionalProperties": false
+        },
         "settings": {
           "type": "object",
           "properties": {
@@ -246,7 +265,15 @@
             "wave_size": { "$ref": "common.schema.json#/$defs/uint32" },
             "max_alive": { "$ref": "common.schema.json#/$defs/uint32" },
             "extra_alive_per_player": { "$ref": "common.schema.json#/$defs/uint32" },
-            "health_per_extra_player": { "type": "number", "minimum": 0 }
+            "gate_seconds": { "$ref": "common.schema.json#/$defs/uint32" },
+            "health_per_extra_player": { "type": "number", "minimum": 0 },
+            "enemy_level": { "type": "integer", "minimum": 1, "maximum": 255 },
+            "enemy_scaling_level": { "$ref": "common.schema.json#/$defs/uint32" },
+            "hissers_per_pack": { "$ref": "common.schema.json#/$defs/uint32" },
+            "part_groups_per_run": { "$ref": "common.schema.json#/$defs/uint32" },
+            "wreck_health": { "type": "integer", "minimum": 1 },
+            "vulnerable_spot_health": { "type": "integer", "minimum": 1 },
+            "vulnerable_spot_odds": { "type": "integer", "minimum": 1 }
           },
           "additionalProperties": false
         },

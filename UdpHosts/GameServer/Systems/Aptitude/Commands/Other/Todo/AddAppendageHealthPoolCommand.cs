@@ -27,7 +27,9 @@ public class AddAppendageHealthPoolCommand : Command, ICommand
             return;
         }
 
-        var health = Params.HealthFromRegister ? (int)System.MathF.Round(context.Register) : 0;
+        var health = Params.HealthFromRegister ? (int)System.MathF.Round(context.Register)
+            : Params.MaxHealthShare is { } share ? (int)System.MathF.Round(character.MaxHealth.Value * share)
+            : 0;
         var source = context.Self.GetActiveEffects().FirstOrDefault(state => state != null && ReferenceEquals(state.Context, context));
         character.AddAppendagePool(new AppendagePool
         {

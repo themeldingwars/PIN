@@ -124,6 +124,9 @@ public sealed class NpcMovementComponent
 
     public bool Passive { get; set; }
 
+    /// <summary>Fights from where it stands and doesn't wander.</summary>
+    public bool HoldsPosition { get; set; }
+
     public ulong ProvokedBy { get; private set; }
 
     // A target an encounter gave the NPC. It comes before anyone in aggro reach and stays until it dies or is cleared.

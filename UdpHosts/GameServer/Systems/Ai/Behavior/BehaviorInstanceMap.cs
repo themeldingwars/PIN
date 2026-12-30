@@ -24,13 +24,22 @@ public static class BehaviorInstanceMap
     private const string _meleeHumanoid = "Arch_AdditiveMelee_Base(combatDist=1)";
     private const string _idle = "Stand";
     private const string _escortDrone = "Follower";
-    private const string _chosenShockTrooper = "Arch_MedRangedHumanoid_Base(triggerPullTime=1000,fireRestDuration=2850,shotInterval=125,combatDist=20)";
+    // The 1.6, 1957 and 1962 replays have Shock Troopers run in firing and stop closing in at 15 to 20 m
+    private const string _chosenShockTrooper = "Arch_MedRangedHumanoid_Base(triggerPullTime=1000,fireRestDuration=2850,shotInterval=125,combatDist=18)";
     private const string _chosenJuggernaut = "Arch_MedRangedHumanoid_Base(triggerPullTime=1600,fireRestDuration=2000,combatDist=30)";
     private const string _chosenAnnihilator = "Arch_MedRangedHumanoid_Base(triggerPullTime=1600,fireRestDuration=2900,combatDist=4)";
     private const string _chosenSiegebreaker = "Arch_MedRangedHumanoid_Base(triggerPullTime=1500,fireRestDuration=1500,combatDist=15,am1Id=38709,am1MinDist=1,am1MaxDist=6,am1Cooldown=8000,am1Chance=0.5,am1Facing=true)";
     private const string _chosenDefiler = "Arch_MedRangedHumanoid_Base(triggerPullTime=1500,fireRestDuration=1500,combatDist=25)";
     private const string _heavyGunner = "Arch_MedRangedHumanoid_Base(triggerPullTime=2200,fireRestDuration=1000,combatDist=25)";
-    private const string _chosenFiend = "Arch_MedRangedHumanoid_Base(triggerPullTime=1000,fireRestDuration=2050,shotInterval=600,combatDist=20)";
+    // In the same replays a Fiend keeps running in while it fires and settles 10 to 15 m from a player
+    private const string _chosenFiend = "Arch_MedRangedHumanoid_Base(triggerPullTime=1000,fireRestDuration=2050,shotInterval=600,combatDist=13)";
+
+    // From the 1.6 replay of Crash Down, the 1962 ones have no Culex. A Culex fires two charged rounds 650 ms apart and
+    // rests about 2.4 s. Its 550 ms charge plus 750 ms of trigger holds through the second round.
+    private const string _culex = "Arch_MedRanged_Base(triggerPullTime=750,fireRestDuration=2400,shotInterval=650,combatDist=15)";
+
+    // The same replay has the Ultra Culex spray for 1.6 s with a shot every 200 ms, then rest about 1.8 s
+    private const string _ultraCulex = "Arch_MedRanged_Base(triggerPullTime=1600,fireRestDuration=1800,shotInterval=200,combatDist=15)";
 
     private static readonly Dictionary<uint, string> Definitions = new()
     {
@@ -78,8 +87,8 @@ public static class BehaviorInstanceMap
         // Crash Down's Melding Carcass, Melding Culex, Melding Ultra Culex and Swamp Hisser, by their weapon types
         // 11952, 49 and 50, which the ranged creatures above use too.
         [393] = _rangedCreature,
-        [351] = _rangedCreature,
-        [429] = _rangedCreature,
+        [351] = _culex,
+        [429] = _ultraCulex,
         [173] = _rangedCreature,
 
         // Melee creatures (aranha, feral canine, giant beetle).

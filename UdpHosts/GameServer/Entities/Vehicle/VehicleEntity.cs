@@ -87,6 +87,8 @@ public sealed class VehicleEntity : BaseAptitudeEntity, IAptitudeTarget
     public byte[] Flags { get; set; } = [0x00, 0x04, 0x00, 0x00];
     public byte EngineState { get; set; } = 2; // TEMP
     public byte PathState { get; set; } = 1;
+    public uint LandingEffectId { get; set; }
+    public uint LandingPoseFile { get; set; }
     public Dictionary<sbyte, SeatConfig> Occupants { get; set; } = new Dictionary<sbyte, SeatConfig>()
     {
         { 0, new SeatConfig { Occupant = null, Role = AttachmentRole.None, Posture = 0, } },
@@ -224,6 +226,8 @@ public sealed class VehicleEntity : BaseAptitudeEntity, IAptitudeTarget
         CurrentHealth = (uint)vehicleInfo.MaxHitPoints;
         MaxHealth = (uint)vehicleInfo.MaxHitPoints;
         DamageResponse = (byte)vehicleInfo.DamageResponse;
+        LandingEffectId = vehicleInfo.FlightPath?.LandingEffectId ?? 0;
+        LandingPoseFile = vehicleInfo.FlightPath?.LandingPoseFile ?? 0;
 
         sbyte emptySeatIdx = 0;
 
@@ -347,6 +351,43 @@ public sealed class VehicleEntity : BaseAptitudeEntity, IAptitudeTarget
     {
         Orientation = newOrientation;
         RefreshCurrentPose();
+    }
+
+    public void SetEngine(byte engineState, byte pathState, byte[] flags)
+    {
+        EngineState = engineState;
+        PathState = pathState;
+        Flags = flags;
+        Vehicle_ObserverView.EngineStateProp = engineState;
+        Vehicle_ObserverView.PathStateProp = pathState;
+        Vehicle_ObserverView.FlagsProp = flags;
+        if (Vehicle_BaseController != null)
+        {
+            Vehicle_BaseController.EngineStateProp = engineState;
+            Vehicle_BaseController.PathStateProp = pathState;
+            Vehicle_BaseController.FlagsProp = flags;
+        }
+    }
+
+    /// <summary>
+    ///     Swaps the hull's collision for the open one of the landed ship. The client does it on the landing effect and
+    ///     keeps the closed in-flight hull without it.
+    /// </summary>
+    public void ApplyLandingPose()
+    {
+        if (LandingEffectId == 0)
+        {
+            return;
+        }
+
+        Shard.Abilities.DoApplyEffect(LandingEffectId, this, new Context(Shard, this) { InitTime = Shard.CurrentTime });
+        if (LandingPoseFile != 0)
+        {
+            Shard.Physics.RemoveEntity(this);
+            Collision.HitboxCollisionId = LandingPoseFile;
+            Shard.Physics.CreateKineticEntity(this);
+            Shard.Physics.UpdateEntity(this);
+        }
     }
 
     public void SetSpawnPose(SpawnPoseData newValue)

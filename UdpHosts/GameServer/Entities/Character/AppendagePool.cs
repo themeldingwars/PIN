@@ -14,4 +14,7 @@ public sealed class AppendagePool
     public uint HitMaterial { get; init; }
     public EffectState Source { get; init; }
     public bool IsArmor => MaxHealth > 0 && Hardpoint.Length > 0;
+
+    // A pool with health but no hardpoint covers the whole body, like the Ultra Culex's bubble
+    public bool IsShield => MaxHealth > 0 && Hardpoint.Length == 0;
 }

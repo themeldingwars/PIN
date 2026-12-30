@@ -316,6 +316,7 @@ public class SDBInterface
     private static Dictionary<uint, DeployableComponentDef> _deployableComponentDef;
     private static Dictionary<uint, SpawnPointComponentDef> _spawnPointComponentDef;
     private static Dictionary<uint, HullSegmentDef> _hullSegmentDef;
+    private static Dictionary<uint, FlightPathComponentDef> _flightPathComponentDef;
 
     public static void Init(StaticDBView instance)
     {
@@ -618,6 +619,7 @@ public class SDBInterface
         _deployableComponentDef = loader.LoadDeployableComponentDef();
         _spawnPointComponentDef = loader.LoadSpawnPointComponentDef();
         _hullSegmentDef = loader.LoadHullSegmentDef();
+        _flightPathComponentDef = loader.LoadFlightPathComponentDef();
 
         // dbconfig
         _consoleVariables = loader.LoadConsoleVariables();
@@ -974,4 +976,5 @@ public class SDBInterface
     public static DeployableComponentDef GetDeployableComponentDef(uint id) => _deployableComponentDef.GetValueOrDefault(id);
     public static SpawnPointComponentDef GetSpawnPointComponentDef(uint id) => _spawnPointComponentDef.GetValueOrDefault(id);
     public static HullSegmentDef GetHullSegmentComponentDef(uint id) => _hullSegmentDef.GetValueOrDefault(id);
+    public static FlightPathComponentDef GetFlightPathComponentDef(uint id) => _flightPathComponentDef.GetValueOrDefault(id);
 }

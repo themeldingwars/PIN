@@ -219,7 +219,10 @@
   },
   {
     "id": 1461987,
-    "comment": ""
+    "comment": "Melding Ultra Culex shield, effect 12564. Health share (3877 of 14476) and damage response from the 1.6 replay 2016-01-29_071644_Gnubee10_replay119. Breaking it ran the server chain 1461985, which removes an effect the client data doesn't name and applies the stun 12999, only the stun is applied here.",
+    "damage_response": 39,
+    "max_health_share": 0.2678,
+    "depleted_effect": 12999
   },
   {
     "id": 1462023,
