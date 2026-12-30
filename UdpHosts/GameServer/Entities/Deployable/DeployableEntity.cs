@@ -43,6 +43,13 @@ public sealed class DeployableEntity : BaseAptitudeEntity, IAptitudeTarget
     public int MaxHealth { get; private set; }
     public int CurrentHealth { get; private set; }
     public bool IsDead { get; private set; }
+
+    /// <summary>Whether its hit ability ran, only the first hit does that.</summary>
+    public bool WasHit { get; set; }
+
+    /// <summary>The character behind the first hit, the creatures of a lair go for it.</summary>
+    public CharacterEntity FirstAttacker { get; set; }
+
     public uint PoweredOnAbility { get; set; }
     public uint PoweredOffAbility { get; set; }
 

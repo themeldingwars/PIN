@@ -1,0 +1,58 @@
+{
+  "$schema": "../schemas/spawn-tables.schema.json",
+  "spawn_tables": [
+    {
+      "id": "aranha-lair",
+      "respawn_seconds": 0,
+      "groups": [
+        {
+          "weight": 9,
+          "style": "herd",
+          "spread": 10,
+          "members": [
+            {
+              "monster": 2345,
+              "count": [4, 6]
+            }
+          ]
+        },
+        {
+          "weight": 1,
+          "style": "herd",
+          "spread": 10,
+          "members": [
+            {
+              "monster": 2346,
+              "count": 1
+            },
+            {
+              "monster": 2345,
+              "count": [2, 4]
+            }
+          ]
+        }
+      ],
+      "activated_by": [520318],
+      "notes": "What comes out of an Aranha lair when Aranhas Lair Popped Call (35232) runs, Workers and now and then a Giant. The SDB and the replays have the lairs but not what they spawned, so creatures and counts are a guess. Never in a region, so respawn_seconds doesn't matter"
+    },
+    {
+      "id": "culex-lair",
+      "respawn_seconds": 0,
+      "groups": [
+        {
+          "weight": 1,
+          "style": "herd",
+          "spread": 10,
+          "members": [
+            {
+              "monster": 241,
+              "count": [3, 5]
+            }
+          ]
+        }
+      ],
+      "activated_by": [338135],
+      "notes": "What comes out of a Culex lair when Mosquito Lair Popped Call (35239) runs. The count is a guess. Never in a region, so respawn_seconds doesn't matter"
+    }
+  ]
+}
