@@ -144,7 +144,7 @@ public static class ShapeSerializer
             {
                 var byteCount = reader.ReadInt32();
                 var buffer = reader.ReadBytes(byteCount);
-                var mesh = new Mesh(buffer, pool);
+                var mesh = RebuildSingleLeafTree(new Mesh(buffer, pool), pool);
                 return simulation.Shapes.Add(mesh);
             }
 
@@ -242,5 +242,21 @@ public static class ShapeSerializer
             default:
                 throw new NotSupportedException($"ShapeSerializer: Unsupported shape type {shapeTypeId}");
         }
+    }
+
+    /// <summary>
+    ///     The tree of a mesh with a single triangle keeps the bounds of its leaf in the root node, but Bepu only expects
+    ///     LeafCount - 1 nodes when it reads a tree, which is none. Rays at such a mesh then test an unset node, so the tree
+    ///     is built again from the triangle.
+    /// </summary>
+    private static Mesh RebuildSingleLeafTree(Mesh mesh, BufferPool pool)
+    {
+        if (mesh.Tree.LeafCount != 1)
+        {
+            return mesh;
+        }
+
+        mesh.Tree.Dispose(pool);
+        return new Mesh(mesh.Triangles, mesh.Scale, pool);
     }
 }
