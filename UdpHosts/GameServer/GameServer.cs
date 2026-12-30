@@ -111,7 +111,7 @@ internal class GameServer : PacketServer, IShardManager
         }
     }
 
-    public IShard CreateInstance(uint zoneId)
+    public IShard CreateInstance(uint zoneId, InstanceOptions options = null)
     {
         lock (_shardCreationLock)
         {
@@ -119,7 +119,7 @@ internal class GameServer : PacketServer, IShardManager
             Logger.Information("Creating instance {ShardId:X16} of zone {ZoneId}", shardId, zoneId);
 
             var cancellation = CancellationTokenSource.CreateLinkedTokenSource(_shardCancellation);
-            var shard = new Shard(_gameTickRate, shardId, zoneId, _settings, _content, this, Logger);
+            var shard = new Shard(_gameTickRate, shardId, zoneId, _settings, _content, this, Logger, options ?? new InstanceOptions());
             shard.Run(cancellation.Token);
             _instances[shard] = cancellation;
 

@@ -424,12 +424,12 @@ public sealed class VehicleEntity : BaseAptitudeEntity, IAptitudeTarget
         Vehicle_CombatView.GetType().GetProperty($"StatusEffects_{index}Prop").SetValue(Vehicle_CombatView, null, null);
     }
 
-    public byte GetNumberOfFreeSeats()
+    public byte GetNumberOfFreeSeats(bool passengerOnly = false)
     {
         byte count = 0;
         foreach (var seat in Occupants.Values)
         {
-            if (seat.Occupant == null && seat.Role != AttachmentRole.None)
+            if (seat.Occupant == null && Seats(seat, passengerOnly))
             {
                 count++;
             }
@@ -491,12 +491,15 @@ public sealed class VehicleEntity : BaseAptitudeEntity, IAptitudeTarget
         return isInteractable && isCharacter && numFreeSeats > 0;
     }
 
-    public void AddOccupant(CharacterEntity character)
+    /// <summary>
+    ///     Takes the first free seat, the driver's included unless <paramref name="passengerOnly" /> is set.
+    /// </summary>
+    public void AddOccupant(CharacterEntity character, bool passengerOnly = false)
     {
         SeatConfig seatConfig = null;
         foreach (var seat in Occupants.Values)
         {
-            if (seat.Occupant == null && seat.Role != AttachmentRole.None)
+            if (seat.Occupant == null && Seats(seat, passengerOnly))
             {
                 seatConfig = seat;
                 break;
@@ -566,6 +569,10 @@ public sealed class VehicleEntity : BaseAptitudeEntity, IAptitudeTarget
             }
         }
     }
+
+    private static bool Seats(SeatConfig seat, bool passengerOnly) => passengerOnly
+        ? seat.Role is AttachmentRole.ActivePassenger or AttachmentRole.PassivePassenger
+        : seat.Role != AttachmentRole.None;
 
     public void ChangeOccupantSeat(CharacterEntity character, sbyte requestedSeatIndex)
     {

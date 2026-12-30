@@ -4,7 +4,10 @@ using System.Collections.Generic;
 using System.Numerics;
 using System.Threading;
 using AeroMessages.GSS.Character;
+using GameServer.Entities;
 using GameServer.Entities.Character;
+using GameServer.Entities.Deployable;
+using GameServer.Entities.Vehicle;
 using GameServer.Physics;
 using GameServer.Systems.Ai.Behavior;
 using GameServer.Systems.Aptitude;
@@ -19,8 +22,8 @@ namespace GameServer.Systems.Ai;
 ///     Outer behavior system: decides each NPC's high-level state (which behavior is active, aggro) and sets movement
 ///     goals. Runs before <see cref="NpcMovementSystem" /> (steering) and the WeaponSim (which reads the aim the
 ///     movement system leaves on the NPC).
-///     - Aggro: a combat-capable NPC acquires the nearest live player it is hostile to within its perception/aggro
-///       radius and enters the Offensive behavior (or Base if it has none), setting a combat standoff goal
+///     - Aggro: a combat-capable NPC acquires the nearest live player or player's deployable it is hostile to within its
+///       perception/aggro radius, or the target an encounter gave it, and enters the Offensive behavior (or Base if it has none), setting a combat standoff goal
 ///       (combatDist / minDist) on the component.
     ///     - Ranged fire: while in combat, within weapon range, and with line of sight, drives the WeaponSim fire state
     ///       machine with single-shot 1ms trigger presses spaced by the behavior/weapon cadence. Projectile abilities
@@ -52,6 +55,20 @@ public sealed class NpcBehaviorSystem
     // Muzzle/chest heights (Z-up) for the line-of-sight ray, matching NpcMovementSystem's combat aim.
     private const float _losMuzzleHeight = 1.2f;
     private const float _losChestHeight = 1.0f;
+
+    // Not in the replays, how far in front of an objective's aim point a hit still counts as seeing it
+    private const float _deployableLosSlack = 3f;
+
+    // Not in the replays, how close an NPC walking to an encounter's spot has to be to its objective to engage it early
+    private const float _objectiveEngageDistance = 15f;
+
+    // Not in the replays, on live the waves went for the wreck but turned on a player who came close, until they got
+    // away again
+    private const float _objectivePlayerReach = 15f;
+    private const float _objectivePlayerLeash = 25f;
+
+    // Not in the replays, close enough to the approach spot to count as there
+    private const float _approachReached = 3f;
 
     // triggerPullTime / fireRestDuration / am1Cooldown are stored in milliseconds in the SDB.
     private const float _msToSeconds = 0.001f;
@@ -151,7 +168,7 @@ public sealed class NpcBehaviorSystem
 
                 // One line-of-sight raycast per engaged NPC per tick: gates firing here, and drives strafe-vs-reposition in
                 // the movement system (which runs after this one) through the component.
-                var los = HasLineOfSight(npc, aggro);
+                var los = HasLineOfSight(npc, aggro, aggro.EntityId == comp.ObjectiveTargetId);
                 comp.SetCombatLos(los);
 
                 RunCombatFire(npc, combat, aggro, combatDist, dt, los);
@@ -269,7 +286,6 @@ public sealed class NpcBehaviorSystem
         return spacingMs > 0f ? spacingMs * _msToSeconds : _defaultShotIntervalSeconds;
     }
 
-    // Nearest live player the NPC is allowed to attack, within the aggro radius.
     private static bool IsHiddenFromNpcs(CharacterEntity character)
     {
         return character.GetCurrentStatModifierValue(Enums.AptitudeStat.SinVulnerability) <= 0f;
@@ -330,15 +346,18 @@ public sealed class NpcBehaviorSystem
             config.DefensiveResolved?.Name ?? "-");
     }
 
+    // Turrets provoke like players: the replay's creatures turn on a player's turret from 30 m and more
     private void OnEntityDamaged(EntityDamagedEvent evt)
     {
-        if (evt.Target is CharacterEntity { IsNpc: true, NpcMovement: { } comp } && evt.Source is CharacterEntity { IsNpc: false } attacker)
+        if (evt.Target is CharacterEntity { IsNpc: true, NpcMovement: { } comp } && evt.Source is CharacterEntity { IsNpc: false } or DeployableEntity { Owner.IsPlayerControlled: true })
         {
-            comp.Provoke(attacker.EntityId, _shard.CurrentTimeLong + _provokedDurationMs);
+            comp.Provoke(evt.Source.EntityId, _shard.CurrentTimeLong + _provokedDurationMs);
         }
     }
 
-    private CharacterEntity? FindAggroTarget(CharacterEntity npc, NpcMovementComponent comp, float radius)
+    // With a target from an encounter: who provoked the NPC, then a player close by, then that target. Otherwise the
+    // nearest player or player's deployable in the aggro radius, then whoever provoked it.
+    private BaseAptitudeEntity? FindAggroTarget(CharacterEntity npc, NpcMovementComponent comp, float radius)
     {
         if (comp.ForcedTargetId != 0 && comp.ForcedTargetId != npc.EntityId && _shard.CurrentTimeLong < comp.ForcedTargetUntil
             && _shard.Entities.TryGetValue(comp.ForcedTargetId, out var forced)
@@ -348,52 +367,122 @@ public sealed class NpcBehaviorSystem
             return forcedTarget;
         }
 
+        var provoker = FindProvoker(npc, comp);
+        if (CombatTarget.Find(_shard, comp.ObjectiveTargetId) is { } objective && (objective is not CharacterEntity || CanAggroOn(npc, objective)))
+        {
+            if (provoker != null)
+            {
+                return provoker;
+            }
+
+            // One that already hits its target only turns on a player who hits it
+            var onObjective = comp.CombatTargetId == objective.EntityId && HorizontalDistance(npc.Position, objective.Position) <= _objectiveEngageDistance;
+            if (!onObjective && PlayerInReach(npc, comp) is { } player)
+            {
+                return player;
+            }
+
+            // Combat paths straight at the target, so the encounter's walk to its approach spot comes first, again after
+            // a fight with a provoker
+            if (comp.ObjectiveApproach is { } spot && HorizontalDistance(npc.Position, objective.Position) > _objectiveEngageDistance)
+            {
+                if (HorizontalDistance(npc.Position, comp.ObjectiveVia ?? spot) <= _approachReached)
+                {
+                    if (comp.ReachedApproach())
+                    {
+                        return null;
+                    }
+                }
+                else if ((comp.Commanded && comp.IsMoving) || comp.RetryApproach())
+                {
+                    return null;
+                }
+            }
+
+            return objective;
+        }
+
+        BaseAptitudeEntity? best = null;
+        var bestDist = float.MaxValue;
+        foreach (var entity in _shard.Entities.Values)
+        {
+            if (entity is not BaseAptitudeEntity candidate || !CanAggroOn(npc, candidate))
+            {
+                continue;
+            }
+
+            var d = HorizontalDistance(npc.Position, candidate.Position);
+            if (d <= radius && d < bestDist)
+            {
+                bestDist = d;
+                best = candidate;
+            }
+        }
+
+        return best ?? provoker;
+    }
+
+    // The player the NPC already fights keeps it a bit longer, so it doesn't flip between them and its target
+    private CharacterEntity? PlayerInReach(CharacterEntity npc, NpcMovementComponent comp)
+    {
         CharacterEntity? best = null;
         var bestDist = float.MaxValue;
         foreach (var entity in _shard.Entities.Values)
         {
-            if (entity is not CharacterEntity { IsNpc: false, IsAlive: true } player)
-            {
-                continue;
-            }
-
-            if (!_hostility.CanDamage(npc, player))
-            {
-                continue;
-            }
-
-            if (player.NotTargetable || IsHiddenFromNpcs(player))
+            if (entity is not CharacterEntity { IsNpc: false } player || !CanAggroOn(npc, player))
             {
                 continue;
             }
 
             var d = HorizontalDistance(npc.Position, player.Position);
-            if (d <= radius && d < bestDist)
+            if (d <= (player.EntityId == comp.CombatTargetId ? _objectivePlayerLeash : _objectivePlayerReach) && d < bestDist)
             {
                 bestDist = d;
                 best = player;
             }
         }
 
-        if (best == null && comp.ProvokedBy != 0 && _shard.CurrentTimeLong < comp.ProvokedUntil
-            && _shard.Entities.TryGetValue(comp.ProvokedBy, out var provoker)
-            && provoker is CharacterEntity { IsNpc: false, IsAlive: true, NotTargetable: false } attacker
-            && !IsHiddenFromNpcs(attacker)
-            && _hostility.CanDamage(npc, attacker)
-            && HorizontalDistance(npc.Position, attacker.Position) <= _provokedLeashDistance)
+        return best;
+    }
+
+    private BaseAptitudeEntity? FindProvoker(CharacterEntity npc, NpcMovementComponent comp)
+    {
+        if (comp.ProvokedBy == 0 || _shard.CurrentTimeLong >= comp.ProvokedUntil || CombatTarget.Find(_shard, comp.ProvokedBy) is not { } provoker)
         {
-            best = attacker;
+            return null;
         }
 
-        return best;
+        return CanAggroOn(npc, provoker) && HorizontalDistance(npc.Position, provoker.Position) <= _provokedLeashDistance ? provoker : null;
+    }
+
+    // Players, and deployables players own. In the replay the creatures go for a player's turret and Teleportal on their
+    // own, but for the wreck, its vulnerable spots and the powerups the encounter owns only when it sends them.
+    private bool CanAggroOn(CharacterEntity npc, BaseAptitudeEntity candidate) => candidate switch
+    {
+        CharacterEntity { IsNpc: false } => IsAttackable(npc, candidate),
+        DeployableEntity { Owner.IsPlayerControlled: true } => IsAttackable(npc, candidate) && _hostility.GetStance(npc, candidate) == HostilityStance.Hostile,
+        _ => false,
+    };
+
+    // Nobody owns a vehicle an encounter flies, e.g. the dropship that brings the squad in
+    private static bool RidesEncounterVehicle(CharacterEntity character) => character.AttachedToEntity is VehicleEntity { Owner: null };
+
+    private bool IsAttackable(CharacterEntity npc, BaseAptitudeEntity target)
+    {
+        if (target is CharacterEntity character && (character.NotTargetable || IsHiddenFromNpcs(character) || RidesEncounterVehicle(character)))
+        {
+            return false;
+        }
+
+        return CombatTarget.IsAlive(target) && _hostility.CanDamage(npc, target);
     }
 
     // Ranged fire control: drives the WeaponSim fire state machine while the target is in weapon range AND visible.
     // NPC attacks are 1ms trigger presses: FireBurst at T, FireEnd at T+1. By default they repeat every shot spacing
     // for triggerPullTime and then rest for fireRestDuration; singlePress behaviors press once per attack interval.
-    private void RunCombatFire(CharacterEntity npc, ResolvedBehavior combat, CharacterEntity target, float combatDist, float dt, bool los)
+    private void RunCombatFire(CharacterEntity npc, ResolvedBehavior combat, BaseAptitudeEntity target, float combatDist, float dt, bool los)
     {
-        var dist = HorizontalDistance(npc.Position, target.Position);
+        var dist = HorizontalDistance(npc.Position, CombatTarget.ReachPoint(target, npc.Position));
         var range = WeaponRange(npc);
 
         // The LOS raycast is done once per tick by the caller and passed in (also consumed by the movement system).
@@ -598,18 +687,21 @@ public sealed class NpcBehaviorSystem
 
     // True when nothing but the target itself blocks the muzzle->chest ray. Static terrain and other entities (deployables,
     // vehicles) occlude; other NPCs are ignored so a crowd never blinds the shooter. A hit on the target counts as clear.
-    private bool HasLineOfSight(CharacterEntity npc, CharacterEntity target)
+    // An encounter's objective can sit inside or behind the hull it is part of (the wreck's vulnerable spots), so a hit
+    // close to it counts as clear too.
+    private bool HasLineOfSight(CharacterEntity npc, BaseAptitudeEntity target, bool objective)
     {
         var from = new Vector3(npc.Position.X, npc.Position.Y, npc.Position.Z + _losMuzzleHeight);
-        var to = new Vector3(target.Position.X, target.Position.Y, target.Position.Z + _losChestHeight);
+        var to = target is CharacterEntity ? new Vector3(target.Position.X, target.Position.Y, target.Position.Z + _losChestHeight) : CombatTarget.AimPoint(target);
         var hit = _shard.Physics.SegmentRayCast(from, to, npc.EntityId, ignoreNpcs: true, lineOfSight: true);
-        return !hit.Hit || hit.HitEntityId == target.EntityId;
+        return !hit.Hit || hit.HitEntityId == target.EntityId
+            || (objective && Vector3.DistanceSquared(hit.HitPosition, to) <= _deployableLosSlack * _deployableLosSlack);
     }
 
     // Ability (am1/am2) cadence: when a slot's cooldown has elapsed, the target is within the ability's max distance,
     // the NPC can see the target, and the behavior's chance roll passes, activate the ability (see CastAbility). The
     // cooldown is spent whether or not the chance roll succeeds, so a failed roll just skips this cycle.
-    private void RunAbilityTimers(CharacterEntity npc, ResolvedBehavior combat, CharacterEntity target, float combatDist, float dist, float dt, bool los)
+    private void RunAbilityTimers(CharacterEntity npc, ResolvedBehavior combat, BaseAptitudeEntity target, float combatDist, float dist, float dt, bool los)
     {
         if (combat.Abilities.Count == 0 || npc.HasCombatFlag(CombatFlag.RestrictAbilities))
         {
@@ -659,7 +751,7 @@ public sealed class NpcBehaviorSystem
     // Activates an NPC ability. Projectile abilities queue a PendingAbilityProjectile on the NPC (possibly after a
     // delayed UpdateWaitAndFireOnce chain); WeaponSim then fires it for NPCs, since they have no client
     // FireWeaponProjectile to consume it. Non-projectile abilities run entirely inside the chain.
-    private void CastAbility(CharacterEntity npc, CharacterEntity target, uint abilityId, int slot)
+    private void CastAbility(CharacterEntity npc, BaseAptitudeEntity target, uint abilityId, int slot)
     {
         var time = _shard.CurrentTime;
         _shard.Abilities.HandleActivateAbility(_shard, npc, abilityId, time, new AptitudeTargets(target));

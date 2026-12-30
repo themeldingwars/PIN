@@ -37,6 +37,12 @@ public sealed class DeployableEntity : BaseAptitudeEntity, IAptitudeTarget
     public uint GibVisualsID { get; set; }
     public byte VisualInfoGroupIndex { get; private set; }
     public float Scale { get; set; }
+
+    /// <summary>
+    ///     The ground the deployable covers, for one whose model has no collision on the server. NPCs walk up to its edge
+    ///     instead of into its middle.
+    /// </summary>
+    public (Vector2 Min, Vector2 Max)? Footprint { get; set; }
     public byte Level { get; private set; }
     public byte ScalingLevel { get; private set; }
     public float TurretDamageMultiplier { get; set; } = 1f;
