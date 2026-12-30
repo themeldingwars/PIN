@@ -155,6 +155,9 @@ public sealed class NpcMovementComponent
 
     public float CombatDist { get; private set; }
     public float CombatMinDist { get; private set; }
+
+    /// <summary>The farthest gap it can still hit from, it closes in beyond that whatever its standoff.</summary>
+    public float CombatReach { get; private set; } = float.MaxValue;
     public bool HasCombat => CombatTargetId != 0;
 
     // Pet follow mode: a cosmetic pet trails its owner (see PetFollowSettings). PetOwnerId == 0 means not a pet.
@@ -424,11 +427,13 @@ public sealed class NpcMovementComponent
     /// <param name="targetId">The combat target's entity id.</param>
     /// <param name="combatDist">The horizontal standoff distance to hold.</param>
     /// <param name="minDist">The minimum distance; the NPC backs off if it closes under this.</param>
-    public void SetCombat(ulong targetId, float combatDist, float minDist)
+    /// <param name="reach">The farthest distance it can still hit from.</param>
+    public void SetCombat(ulong targetId, float combatDist, float minDist, float reach = float.MaxValue)
     {
         CombatTargetId = targetId;
         CombatDist = combatDist;
         CombatMinDist = minDist;
+        CombatReach = reach;
         Mode = NpcMovementMode.Combat;
     }
 
@@ -554,6 +559,7 @@ public sealed class NpcMovementComponent
         CombatTargetId = 0;
         CombatDist = 0f;
         CombatMinDist = 0f;
+        CombatReach = float.MaxValue;
         CombatHasLos = false;
         HasCombatFacing = false;
         CombatFacing = Vector3.Zero;

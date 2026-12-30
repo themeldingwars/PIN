@@ -149,7 +149,7 @@ public sealed class NpcMovementSystem
 
     // Standoff band hysteresis: only re-approach once the target is this far beyond CombatDist, so a strafe leg that
     // nudges the gap slightly past CombatDist doesn't immediately trigger a full approach (which would drag the NPC in).
-    private const float _combatApproachHysteresis = 1.5f;
+    internal const float CombatApproachHysteresis = 1.5f;
     private const float _nestReleaseDistance = 3f;
 
     // Pets: a moving pet re-plans once the point it follows has drifted this far from the goal it is heading to, so
@@ -1243,7 +1243,7 @@ public sealed class NpcMovementSystem
                 }
             }
         }
-        else if (distance > comp.CombatDist + _combatApproachHysteresis)
+        else if (distance > MathF.Min(comp.CombatDist + CombatApproachHysteresis, comp.CombatReach))
         {
             // Out of standoff range (beyond the hysteresis band): close in (keep the stored destination fresh for the
             // periodic repath).
