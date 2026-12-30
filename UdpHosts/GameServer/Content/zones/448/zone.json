@@ -1,0 +1,116 @@
+{
+  "$schema": "../../schemas/zone.schema.json",
+  "dropship_taxis": {
+    "enabled": true,
+    "stops": [
+      { "id": "copacabana", "position": [-635, -346, 455.3], "dialog": 17831 },
+      { "id": "sunken-harbor", "position": [978, -1556, 414.4], "dialog": 17892 },
+      { "id": "trans-hub", "position": [-1066.7, -968, 459.4], "dialog": 17906 },
+      { "id": "thump-dump", "position": [-1749, 1438, 517.2], "dialog": 17899 }
+    ],
+    "legs": [
+      {
+        "from": "copacabana", "to": "sunken-harbor", "climb_to": 497.7, "hover_at": 435.7,
+        "waypoints": [
+          { "position": [-548.4, -347.2, 517], "signal": "pad-cleared" },
+          { "position": [-342.6, -758.9, 496.4] },
+          { "position": [182.7, -904.2, 540.5] },
+          { "position": [540.8, -1128.8, 497.1] },
+          { "position": [764.3, -1522.2, 488.3], "signal": "request-landing" },
+          { "position": [978, -1556, 490], "signal": "arriving" }
+        ]
+      },
+      {
+        "from": "sunken-harbor", "to": "trans-hub", "climb_to": 435.7, "hover_at": 504.0,
+        "waypoints": [
+          { "position": [972.9, -1483.7, 440.5], "signal": "pad-cleared" },
+          { "position": [764.8, -1328.7, 500.1] },
+          { "position": [554.5, -1482.2, 570.9] },
+          { "position": [163, -1774.4, 597.7] },
+          { "position": [-23.9, -1522.7, 576.7] },
+          { "position": [-307.3, -1347.7, 556.4] },
+          { "position": [-569.6, -1343.6, 528.3] },
+          { "position": [-823.3, -1386.3, 530.6] },
+          { "position": [-917.1, -1115.8, 540.2], "signal": "request-landing" },
+          { "position": [-1016.6, -956.4, 508.5], "signal": "arriving" }
+        ]
+      },
+      {
+        "from": "trans-hub", "to": "thump-dump", "climb_to": 526.0, "hover_at": 567.8,
+        "waypoints": [
+          { "position": [-1052.4, -871.7, 534.2], "signal": "pad-cleared" },
+          { "position": [-1089.9, -544.4, 572.2] },
+          { "position": [-1116.3, -54.6, 568.8] },
+          { "position": [-1346.2, 205.8, 592.6] },
+          { "position": [-1546.4, 502.5, 627.9] },
+          { "position": [-1603.9, 896.6, 618.7] },
+          { "position": [-1821, 1239.4, 665.1], "signal": "request-landing" },
+          { "position": [-1838, 1418.3, 620.9], "signal": "arriving" }
+        ]
+      },
+      {
+        "from": "thump-dump", "to": "copacabana", "climb_to": 567.8, "hover_at": 497.7,
+        "waypoints": [
+          { "position": [-1723.3, 1336.6, 600.4], "signal": "pad-cleared" },
+          { "position": [-1533.1, 840, 591.8] },
+          { "position": [-1293, 731.5, 634.9] },
+          { "position": [-995, 767.5, 577.6] },
+          { "position": [-514.5, 877.8, 514] },
+          { "position": [-350.6, 214.1, 527.3] },
+          { "position": [-617.4, -159.1, 511.8], "signal": "request-landing" },
+          { "position": [-644.5, -264.3, 507.7], "signal": "arriving" }
+        ]
+      },
+      {
+        "from": "copacabana", "to": "thump-dump", "climb_to": 497.7, "hover_at": 567.8,
+        "waypoints": [
+          { "position": [-576.8, -373.7, 517.1], "signal": "pad-cleared" },
+          { "position": [-396.5, -254.5, 551.3] },
+          { "position": [-376, 296.4, 611.3] },
+          { "position": [-531.5, 841.5, 571.5] },
+          { "position": [-1277.4, 796.7, 636.8] },
+          { "position": [-1630.8, 1263.4, 630.5], "signal": "request-landing" },
+          { "position": [-1749, 1438, 625], "signal": "arriving" }
+        ]
+      },
+      {
+        "from": "thump-dump", "to": "trans-hub", "climb_to": 567.8, "hover_at": 504.0,
+        "waypoints": [
+          { "position": [-1723.3, 1336.6, 600.4], "signal": "pad-cleared" },
+          { "position": [-1538.4, 792.7, 614.9] },
+          { "position": [-1249.2, 219.7, 617] },
+          { "position": [-1110.3, -280.2, 613.3] },
+          { "position": [-979, -791.6, 541.2], "signal": "request-landing" },
+          { "position": [-1016.6, -956.4, 508.5], "signal": "arriving" }
+        ]
+      },
+      {
+        "from": "trans-hub", "to": "sunken-harbor", "climb_to": 526.0, "hover_at": 435.7,
+        "waypoints": [
+          { "position": [-1052.4, -871.7, 534.2], "signal": "pad-cleared" },
+          { "position": [-1134.1, -885.3, 571.1] },
+          { "position": [-1038, -1522, 528.4] },
+          { "position": [-567.7, -1298, 583.9] },
+          { "position": [-262.7, -1428, 620.5] },
+          { "position": [96.6, -1700.6, 637.5] },
+          { "position": [768.4, -1566.1, 527.3], "signal": "request-landing" },
+          { "position": [978, -1556, 490], "signal": "arriving" }
+        ]
+      },
+      {
+        "from": "sunken-harbor", "to": "copacabana", "climb_to": 435.7, "hover_at": 497.7,
+        "waypoints": [
+          { "position": [972.9, -1483.7, 440.5], "signal": "pad-cleared" },
+          { "position": [792.2, -1265.5, 500.8] },
+          { "position": [480, -1116, 542] },
+          { "position": [179.2, -834.5, 548.2] },
+          { "position": [-305.8, -703.4, 543.6] },
+          { "position": [-387.9, -250.6, 519.7] },
+          { "position": [-555.8, -171.8, 521.1], "signal": "request-landing" },
+          { "position": [-644.5, -264.3, 507.7], "signal": "arriving" }
+        ]
+      }
+    ],
+    "notes": "The stops and legs are the taxi paths 3165 to 3173 of the client's zone file 448.zone. A leg rises to its first fly step (climb_to), flies the plain steps and hovers at the first land step (hover_at), the signals are where the path has pad cleared, request landing and arriving. The curves between the steps are left out, one step of the leg Thump Dump to Copacabana is 5.6 m higher so the straight line clears a hill. The Melding Pocket Transports of the 2016 replay stand on three of the four pads, so those stops are at the closest pad free for a ship, and the ends of their legs are moved by the same distance: Copacabana to the client's other named pad (DropshipPadCopa), Sunken Harbor 95 m to the south east and Thump Dump 165 m to the north. Which line flies which way and which pilot line belongs to which signal are guesses."
+  }
+}

@@ -31,6 +31,7 @@ using GameServer.Systems.Population;
 using GameServer.Systems.Progression;
 using GameServer.Systems.ProjectileSim;
 using GameServer.Systems.SystemEvents;
+using GameServer.Systems.Travel;
 using GameServer.Systems.Turret;
 using GameServer.Systems.WeaponSim;
 using GameServer.Systems.ZoneBorders;
@@ -101,6 +102,7 @@ public class Shard : IShard
         EntityMan = new EntityManager(this);
         EncounterMan = new EncounterManager(this);
         Population = new PopulationDirector(this);
+        Taxis = new DropshipTaxis(this);
         WeaponSim = new WeaponSim(this);
         TurretSim = new TurretSystem(this);
         ProjectileSim = new ProjectileSim(this, debugCallbacks);
@@ -136,6 +138,7 @@ public class Shard : IShard
     public EntityManager EntityMan { get; }
     public EncounterManager EncounterMan { get; }
     public PopulationDirector Population { get; }
+    public DropshipTaxis Taxis { get; }
     public AbilitySystem Abilities { get; }
     public ProjectileSim ProjectileSim { get; }
     public WeaponSim WeaponSim { get; }
@@ -277,6 +280,8 @@ public class Shard : IShard
         last = Metrics.Tick(ShardSystem.Encounters, last);
         Population.Tick(deltaTime, currentTime, ct);
         last = Metrics.Tick(ShardSystem.Population, last);
+        Taxis.Tick(currentTime);
+        last = Metrics.Tick(ShardSystem.Taxis, last);
         Abilities.Tick(deltaTime, currentTime, ct);
         last = Metrics.Tick(ShardSystem.Abilities, last);
         WeaponSim.Tick(deltaTime, currentTime, ct);

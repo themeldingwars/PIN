@@ -97,7 +97,7 @@ public sealed class PopulationDirector
         }
 
         // The zone's defaults apply to every region that doesn't override them
-        if (before.Settings != after.Settings)
+        if (before.Settings.Population != after.Settings.Population)
         {
             foreach (var id in _regions.Keys.ToList())
             {

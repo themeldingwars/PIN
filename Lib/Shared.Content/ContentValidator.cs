@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using Shared.Content.Spawns;
+using Shared.Content.Travel;
 using Shared.Content.Zones;
 
 namespace Shared.Content;
@@ -35,6 +36,8 @@ public static partial class ContentValidator
         {
             problems.Add(new ContentProblem(zone.ZoneId, "zone", null, "population.activation_radius has to be more than 0"));
         }
+
+        Check(zone.Settings.DropshipTaxis, message => problems.Add(new ContentProblem(zone.ZoneId, "zone", null, $"dropship_taxis.{message}")));
 
         foreach (var region in zone.Regions)
         {
@@ -134,6 +137,67 @@ public static partial class ContentValidator
         }
 
         return problems;
+    }
+
+    private static void Check(DropshipTaxiSettings taxis, System.Action<string> add)
+    {
+        if (!(taxis.CruiseSpeed > 0) || !(taxis.LiftoffSpeed > 0))
+        {
+            add("cruise_speed and liftoff_speed have to be more than 0");
+        }
+
+        if (!(taxis.LandingSpeed >= TaxiFlight.TouchdownSpeed))
+        {
+            add($"landing_speed has to be at least the touchdown speed, {TaxiFlight.TouchdownSpeed}");
+        }
+
+        foreach (var duplicate in taxis.Stops.GroupBy(s => s.Id).Where(g => g.Count() > 1))
+        {
+            add($"stops has the id {duplicate.Key} {duplicate.Count()} times");
+        }
+
+        var stopIds = taxis.Stops.Select(s => s.Id).ToHashSet();
+        foreach (var leg in taxis.Legs.Where(l => !stopIds.Contains(l.From) || !stopIds.Contains(l.To)))
+        {
+            add($"legs has {leg.From} to {leg.To}, both have to be stops");
+        }
+
+        foreach (var leg in taxis.Legs.Where(l => l.Waypoints.Count == 0))
+        {
+            add($"the leg {leg.From} to {leg.To} has no waypoints");
+        }
+
+        if (!taxis.Enabled)
+        {
+            return;
+        }
+
+        if (taxis.Stops.Count < 2)
+        {
+            add("stops needs two stops or more");
+            return;
+        }
+
+        // One ship flies the loop forwards, the other backwards
+        for (var i = 0; i < taxis.Stops.Count; i++)
+        {
+            CheckLeg(taxis.Stops[i], taxis.Stops[(i + 1) % taxis.Stops.Count]);
+            CheckLeg(taxis.Stops[(i + 1) % taxis.Stops.Count], taxis.Stops[i]);
+        }
+
+        void CheckLeg(TaxiStop from, TaxiStop to)
+        {
+            var legs = taxis.Legs.Where(l => l.From == from.Id && l.To == to.Id).ToList();
+            if (legs.Count != 1)
+            {
+                add($"legs needs one from {from.Id} to {to.Id}, it has {legs.Count}");
+            }
+
+            foreach (var leg in legs.Where(l => !(l.ClimbTo > from.Position.Z + TaxiFlight.RestHeight) || !(l.HoverAt > to.Position.Z + TaxiFlight.RestHeight)))
+            {
+                add($"climb_to and hover_at of the leg {leg.From} to {leg.To} have to be above its stops");
+            }
+        }
     }
 
     private static void CheckRange(NumberRange range, string name, System.Action<string> add)

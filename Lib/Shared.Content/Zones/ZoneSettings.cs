@@ -7,6 +7,8 @@ namespace Shared.Content.Zones;
 public sealed record ZoneSettings
 {
     public PopulationSettings Population { get; init; } = new();
+
+    public DropshipTaxiSettings DropshipTaxis { get; init; } = new();
 }
 
 /// <summary>How the zone's spawn regions behave, a region can override each of these.</summary>
