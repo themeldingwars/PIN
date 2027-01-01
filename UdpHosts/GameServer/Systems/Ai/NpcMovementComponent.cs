@@ -168,6 +168,9 @@ public sealed class NpcMovementComponent
     public int CombatStrafeSide { get; private set; } = 1;
     public float CombatManeuverTimer { get; private set; }
 
+    // Strafe and back-off legs end at the standoff distance and may play out, approach and flank legs head for the target itself
+    public bool CombatKeepLeg { get; private set; }
+
     public int RepathAttempts { get; private set; }
     public float StepUpAccumulator { get; private set; }
 
@@ -461,6 +464,7 @@ public sealed class NpcMovementComponent
         CombatFacing = Vector3.Zero;
         CombatStrafeSide = 1;
         CombatManeuverTimer = 0f;
+        CombatKeepLeg = false;
     }
 
     public void Provoke(ulong attackerId, ulong until)
@@ -505,6 +509,11 @@ public sealed class NpcMovementComponent
     public void SetCombatStrafeSide(int side)
     {
         CombatStrafeSide = side;
+    }
+
+    public void SetCombatKeepLeg(bool keep)
+    {
+        CombatKeepLeg = keep;
     }
 
     public void DecrementCombatManeuverTimer(float dt)
