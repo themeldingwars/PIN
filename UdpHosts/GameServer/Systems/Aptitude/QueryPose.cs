@@ -18,6 +18,12 @@ internal static class QueryPose
     private const float _bodyPositionZOffset = 0.1f;
 
     /// <summary>
+    ///     The caster's physics scale, which ScaleQuerySize and ScaleOffset multiply the query by. A Brontodon's is
+    ///     0.7, its swing reaches as far as its size, not as far as a scale 1 model's would.
+    /// </summary>
+    public static float PhysicsScale(Context context) => context.Self is CharacterEntity { Collision: { Scale: > 0f } collision } ? collision.Scale : 1f;
+
+    /// <summary>
     ///     Reads the caster's orientation as the (right, forward, up) basis the client takes from its pose
     ///     matrix. Always live: the client reads the basis from the pose matrix regardless of UseInitPos.
     /// </summary>
