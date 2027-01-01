@@ -15,6 +15,7 @@ public enum ShardSystem
     Entities,
     Encounters,
     Population,
+    Taxis,
     Abilities,
     Weapons,
     Turrets,

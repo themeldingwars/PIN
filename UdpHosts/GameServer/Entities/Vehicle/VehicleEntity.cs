@@ -126,6 +126,12 @@ public sealed class VehicleEntity : BaseAptitudeEntity, IAptitudeTarget
     public SpawnPoseData SpawnPose { get; set; }
     public Vector3 SpawnVelocity { get; set; } = Vector3.Zero;
     public CurrentPoseData CurrentPose { get; set; }
+
+    /// <summary>
+    ///     How far ahead of now a pose is stamped, the client moves the vehicle there until then. The server sends the poses of
+    ///     a vehicle it moves itself at its own pace.
+    /// </summary>
+    public uint PoseLeadMs { get; set; } = 200;
     public ProcessDelayData ProcessDelay { get; set; }
     public ScopeBubbleInfoData ScopeBubble { get; set; }
     public uint ScalingLevel { get; set; }
@@ -334,6 +340,23 @@ public sealed class VehicleEntity : BaseAptitudeEntity, IAptitudeTarget
         AimDirection = poseData.Direction;
         MovementState = (short)poseData.MovementState;
         MovementTime = poseData.Time;
+        RefreshCurrentPose();
+    }
+
+    /// <summary>
+    ///     Moves a vehicle nobody drives in a single pose update. The pose has no velocity, the spawn velocity is the only one
+    ///     the views carry.
+    /// </summary>
+    public void SetServerMotion(Vector3 position, Quaternion orientation, Vector3 velocity)
+    {
+        Position = position;
+        Orientation = orientation;
+        Velocity = velocity;
+        if (SpawnVelocity != velocity)
+        {
+            SetSpawnVelocity(velocity);
+        }
+
         RefreshCurrentPose();
     }
 
@@ -785,7 +808,7 @@ public sealed class VehicleEntity : BaseAptitudeEntity, IAptitudeTarget
             Rotation = Orientation,
             Direction = AimDirection,
             State = (ushort)MovementState,
-            Time = Shard.CurrentTime + 200
+            Time = Shard.CurrentTime + PoseLeadMs
         };
 
         Vehicle_MovementView.CurrentPoseProp = CurrentPose;

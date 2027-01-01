@@ -22,6 +22,7 @@ using GameServer.Systems.Population;
 using GameServer.Systems.Progression;
 using GameServer.Systems.ProjectileSim;
 using GameServer.Systems.SystemEvents;
+using GameServer.Systems.Travel;
 using GameServer.Systems.Turret;
 using GameServer.Systems.WeaponSim;
 using Serilog;
@@ -50,6 +51,7 @@ public interface IShard : IPacketSender
     EntityManager EntityMan { get; }
     EncounterManager EncounterMan { get; }
     PopulationDirector Population { get; }
+    DropshipTaxis Taxis { get; }
     AbilitySystem Abilities { get; }
     ProjectileSim ProjectileSim { get; }
     TurretSystem TurretSim { get; }

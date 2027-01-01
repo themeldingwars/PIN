@@ -24,6 +24,8 @@ A spawn table lists groups with a weight, e.g. a herd of a Herdmaster and three 
 
 `zone.json` holds the defaults of the zone's regions under `population`: `activation_radius`, how close a player has to come to a region's edge for it to fill (300 m), and `despawn_after_seconds`, how long it keeps its NPCs after the last player left (180 s). A region can override both. Everything else about spawning, the tick rate and how members find a spot, stays in the code.
 
+`dropship_taxis` in `zone.json` holds the stops of the Accord taxi dropships and the legs between them. The Red Line flies the stops in order, the Blue Line the other way, so every two neighbouring stops need a leg in both directions.
+
 ## Rules
 
 - **Ids** are lowercase letters and digits with dashes, e.g. `ne-brontodon-01`, and unique within their file. Where the game itself uses a number, the entry keeps it, outposts for example, since the client and RIN refer to them by id.
@@ -35,7 +37,7 @@ A spawn table lists groups with a weight, e.g. a herd of a Herdmaster and three 
 
 ## Trying changes
 
-Set `WatchContent` to `true` and `ContentPath` to this folder in the `GameServer` section of `appsettings.json`, then the game server reloads a zone whenever one of its files changes. Without `ContentPath` it reads the copy in the build output, which doesn't see your edits. Deployables, regions, spawn tables and the population settings in `zone.json` change in the running game right away, the other kinds only after a restart. A file with problems is logged and the zone keeps what it had.
+Set `WatchContent` to `true` and `ContentPath` to this folder in the `GameServer` section of `appsettings.json`, then the game server reloads a zone whenever one of its files changes. Without `ContentPath` it reads the copy in the build output, which doesn't see your edits. Deployables, regions, spawn tables and the settings in `zone.json` change in the running game right away (the taxi dropships start over), the other kinds only after a restart. A file with problems is logged and the zone keeps what it had.
 
 In the game, `regions` lists the spawn regions near you with what's alive in them, and `region_respawn <id>` spawns a region's groups anew. A region only has NPCs while a player is within its activation radius.
 

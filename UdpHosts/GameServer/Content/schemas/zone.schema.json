@@ -21,6 +21,61 @@
         }
       },
       "additionalProperties": false
+    },
+    "dropship_taxis": {
+      "type": "object",
+      "description": "The Accord taxi dropships (vehicles 125 and 126), two ships that fly a loop between the stops and carry anyone who gets on. The Red Line flies the stops in order, the Blue Line the other way",
+      "properties": {
+        "enabled": { "type": "boolean", "description": "Whether the zone has taxi dropships, false when left out" },
+        "stops": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "description": "A name for the stop, unique in the list" },
+              "position": { "$ref": "common.schema.json#/$defs/vector3", "description": "Where the ship sets down" },
+              "dialog": { "$ref": "common.schema.json#/$defs/uint32", "description": "The first of the stop's seven pilot lines (dialog ids), 0 or left out for none" }
+            },
+            "required": ["id", "position"],
+            "additionalProperties": false
+          },
+          "description": "The stops of the loop in clockwise order, two or more"
+        },
+        "legs": {
+          "type": "array",
+          "description": "The flight between each two neighbouring stops, in both directions",
+          "items": {
+            "type": "object",
+            "properties": {
+              "from": { "type": "string", "description": "The id of the stop the ship leaves" },
+              "to": { "type": "string", "description": "The id of the stop the ship lands at" },
+              "climb_to": { "type": "number", "description": "The height (world z) the ship rises to straight above the pad it leaves" },
+              "hover_at": { "type": "number", "description": "The height (world z) the ship hovers at above the pad it lands on, before it sinks" },
+              "waypoints": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "position": { "$ref": "common.schema.json#/$defs/vector3" },
+                    "signal": { "enum": ["pad-cleared", "request-landing", "arriving"], "description": "The call of the client's flight path at this point" }
+                  },
+                  "required": ["position"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["from", "to", "climb_to", "hover_at", "waypoints"],
+            "additionalProperties": false
+          }
+        },
+        "wait_seconds": { "$ref": "common.schema.json#/$defs/uint32", "description": "How long a ship waits at each stop, 30 when left out" },
+        "cruise_speed": { "type": "number", "exclusiveMinimum": 0, "description": "Flight speed in m/s, 40 when left out" },
+        "liftoff_speed": { "type": "number", "exclusiveMinimum": 0, "description": "Climbing speed in m/s, 10 when left out" },
+        "landing_speed": { "type": "number", "minimum": 0.6, "description": "Fastest sinking speed in m/s, 6 when left out. The ship slows to 0.6 near the ground" },
+        "notes": { "$ref": "common.schema.json#/$defs/notes" }
+      },
+      "additionalProperties": false
     }
   },
   "additionalProperties": false

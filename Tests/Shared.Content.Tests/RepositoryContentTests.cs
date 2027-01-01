@@ -30,7 +30,7 @@ public sealed class RepositoryContentTests
         }
     }
 
-    private static string ContentRoot()
+    internal static string ContentRoot()
     {
         for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder != null; folder = folder.Parent)
         {

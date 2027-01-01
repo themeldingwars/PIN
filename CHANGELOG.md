@@ -62,6 +62,7 @@ If you're coming from 1.2, keep in mind:
   - World deployables from the 1962 replays in New Eden, Diamond Head, Sertão, Refinery TDM, Crash Down, Icebreaker and Defense of Dredge
   - The missing outpost services of New Eden, Sertão and Devil's Tusk from the replays
   - The Kisuton LGV challenges
+  - The Accord taxi dropships of New Eden, the Red and Blue Line fly between Copacabana, Sunken Harbor, Trans Hub and Thump Dump and take riders along
   - Pick up carryables
 - World
   - Physics with BepuPhysics2 on the zone's terrain and objects, read directly from the client's map files
