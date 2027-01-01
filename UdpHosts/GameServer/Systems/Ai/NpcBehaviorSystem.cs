@@ -70,7 +70,7 @@ public sealed class NpcBehaviorSystem
     private const float _escortLeash = 2.5f;
     private const float _escortSearchRadius = 40f;
 
-    // A weapon reads as ranged (worth firing via the projectile sim) at/above this reach; below it is melee (future).
+    // A weapon reads as ranged (worth firing via the projectile sim) at/above this reach. A melee behavior swings a shorter one.
     private const float _rangedWeaponMinRange = 10f;
 
     // Muzzle/chest heights (Z-up) for the line-of-sight ray, matching NpcMovementSystem's combat aim.
@@ -190,9 +190,19 @@ public sealed class NpcBehaviorSystem
                 combatDist += reach;
                 var minDist = combat.Spacing.MinDist ?? 0f;
 
+                // A melee one stands where it can swing and closes in as soon as the target steps out of its reach, its
+                // abilities keep the authored distance
+                var standoff = combatDist;
+                var swingReach = float.MaxValue;
+                if (IsMelee(combat.Style) && WeaponRange(npc) is > 0f and var swing)
+                {
+                    swingReach = reach + swing;
+                    standoff = MathF.Min(combatDist, MathF.Max(reach, swingReach - NpcMovementSystem.CombatApproachHysteresis));
+                }
+
                 var engaging = !comp.HasCombat;
                 var targetChanged = comp.CombatTargetId != aggro.EntityId;
-                comp.SetCombat(aggro.EntityId, combatDist, minDist);
+                comp.SetCombat(aggro.EntityId, standoff, minDist, swingReach);
 
                 // Publish the AI's current target on the CombatView (NPCTargetObjIdProp) so clients know who the monster
                 // is attacking. Only write it when the target actually changes, to avoid dirtying the shadowfield each tick.
@@ -761,7 +771,7 @@ public sealed class NpcBehaviorSystem
         var range = WeaponRange(npc);
 
         // The LOS raycast is done once per tick by the caller and passed in (also consumed by the movement system).
-        var inRange = (range >= _rangedWeaponMinRange || (combat.Style == BehaviorStyle.Ranged && range > 0f)) && dist - reach <= range && los
+        var inRange = (range >= _rangedWeaponMinRange || ((combat.Style == BehaviorStyle.Ranged || IsMelee(combat.Style)) && range > 0f)) && dist - reach <= range && los
             && !npc.HasCombatFlag(CombatFlag.RestrictWeapon);
         var details = npc.GetActiveWeaponDetails();
         if (details?.Weapon is { } weapon && (weapon.MsChargeUp > 0 || (!combat.Cadence.SinglePress && WeaponSim.WeaponSim.IsHeldNpcFireMode(weapon))))

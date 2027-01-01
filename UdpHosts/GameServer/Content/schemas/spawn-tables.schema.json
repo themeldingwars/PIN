@@ -94,7 +94,7 @@
             "items": {
               "$ref": "common.schema.json#/$defs/uint32"
             },
-            "description": "Ids of the ActivateSpawnTable commands that spawn one of the groups next to their caster"
+            "description": "Ids of the ActivateSpawnTable commands that spawn one of the groups next to their caster, e.g. a Herdmaster or a lair"
           },
           "source": {
             "$ref": "common.schema.json#/$defs/source"

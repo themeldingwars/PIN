@@ -55,6 +55,10 @@ public class EntityManager
     private readonly Dictionary<INetworkPlayer, int> _scopeInsThisInterval = new();
     private readonly ConcurrentDictionary<ulong, Lifetime> _lifetimeByEntity = new();
     private readonly Dictionary<string, DeployableEntity> _contentDeployables = new();
+
+    // How long a burst lair stays away. A guess, the replays only show lairs that stand.
+    private readonly ulong _lairRespawnMs = 300_000;
+    private readonly Dictionary<string, ulong> _lairsGoneSince = new();
     private readonly Dictionary<IAeroViewInterface, uint> _viewChecksums = new(ReferenceEqualityComparer.Instance);
     private uint _counter;
     private ulong _lastUpdateFlush;
@@ -614,6 +618,7 @@ public class EntityManager
         var deployables = ContentChanges<ZoneDeployable>.Between(before.Deployables, after.Deployables);
         foreach (var gone in deployables.Removed.Concat(deployables.Changed.Select(c => c.Before)))
         {
+            _lairsGoneSince.Remove(gone.Id);
             if (_contentDeployables.Remove(gone.Id, out var entity))
             {
                 // Remove doesn't take a deployable's turret along
@@ -724,6 +729,8 @@ public class EntityManager
                     Remove(entityId);
                 }
             }
+
+            RespawnLairs(currentTime);
         }
 
         // Check if we should scope in/out entities for each player
@@ -2373,6 +2380,31 @@ public class EntityManager
                 }
 
                 client.NetChannels[ChannelType.UnreliableGss].SendChecksum(view.EntityId, view.Typecode, checksum);
+            }
+        }
+    }
+
+    // Lairs and spawners remove themselves once they burst. Others that do, like some terminals, have no hit ability and
+    // stay gone.
+    private void RespawnLairs(ulong now)
+    {
+        foreach (var (id, entity) in _contentDeployables.ToList())
+        {
+            if (_shard.Entities.ContainsKey(entity.EntityId) || SDBInterface.GetDeployable(entity.Type) is not { HitAbilityid: > 0 })
+            {
+                continue;
+            }
+
+            if (_lairsGoneSince.TryAdd(id, now) || now < _lairsGoneSince[id] + _lairRespawnMs)
+            {
+                continue;
+            }
+
+            _lairsGoneSince.Remove(id);
+            if (_shard.Content.Deployables.FirstOrDefault(placed => placed.Id == id) is { } placed)
+            {
+                SpawnContentDeployable(placed);
+                _logger.Debug("{Lair} {Id} came back", _contentDeployables[id], id);
             }
         }
     }

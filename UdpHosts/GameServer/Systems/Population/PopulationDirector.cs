@@ -4,7 +4,9 @@ using System.Linq;
 using System.Numerics;
 using System.Threading;
 using GameServer.Entities.Character;
+using GameServer.Entities.Deployable;
 using GameServer.Systems.Ai;
+using GameServer.Systems.Thumping;
 using Serilog;
 using Shared.Content;
 using Shared.Content.Spawns;
@@ -34,10 +36,14 @@ public sealed class PopulationDirector
     // A group this big gets no more help, a Herdmaster calling every minute would grow its herd forever
     private const int _maxGroupSize = 12;
 
+    // Room a lair takes up, it still stands for a moment while its creatures come out
+    private const float _lairRadius = 3f;
+
     private readonly Shard _shard;
     private readonly ILogger _logger;
     private readonly Random _random = new();
     private readonly Dictionary<string, RegionState> _regions = new();
+    private readonly List<LairGroup> _lairGroups = [];
     private ulong _lastTick;
     private bool _started;
 
@@ -81,6 +87,8 @@ public sealed class PopulationDirector
         {
             Update(state, players, currentTime);
         }
+
+        UpdateLairGroups(players, currentTime);
     }
 
     public bool Respawn(string regionId)
@@ -223,18 +231,50 @@ public sealed class PopulationDirector
     }
 
     /// <summary>
+    ///     Spawns one of the table's groups around a lair that bursts open, for ActivateSpawnTable. They go for whoever hit
+    ///     the lair. Nothing spawns while creatures of the same lair are alive.
+    /// </summary>
+    public IReadOnlyList<CharacterEntity> SpawnFrom(SpawnTable table, DeployableEntity lair)
+    {
+        if (_lairGroups.Any(opened => opened.LairId == lair.EntityId))
+        {
+            return [];
+        }
+
+        var area = ThumperRules.AreaLevels(_shard.Content.Outposts, lair.Position) ?? (CharacterEntity.DefaultLevel, CharacterEntity.DefaultLevel);
+        var npcs = SpawnAt(PickGroup(table), lair.Position, lair.Position, table.Level ?? new NumberRange(area.Min, area.Max), clearance: _lairRadius);
+        _lairGroups.Add(new LairGroup(lair.EntityId, npcs) { LastPlayerNear = _lastTick });
+        if (lair.FirstAttacker is { } attacker)
+        {
+            foreach (var npc in npcs)
+            {
+                npc.NpcMovement?.Provoke(attacker.EntityId, _shard.CurrentTimeLong);
+            }
+        }
+
+        _logger.Debug("{Lair} spawned {Count} NPCs of {TableId}", lair, npcs.Count, table.Id);
+        return npcs;
+    }
+
+    /// <summary>
     ///     Spawns a group around a spot, e.g. a thumper's wave. The group shares aggro and is leashed to
     ///     <paramref name="home" />. Each NPC gets a level out of <paramref name="levels" />.
     ///     <paramref name="countScale" /> scales the first member's count, the group's batch, and
-    ///     <paramref name="extraScale" /> the others', a fraction rounds up by chance.
+    ///     <paramref name="extraScale" /> the others', a fraction rounds up by chance. Nobody spawns within
+    ///     <paramref name="clearance" /> of the spot if there's room elsewhere.
     /// </summary>
-    public IReadOnlyList<CharacterEntity> SpawnAt(SpawnGroup picked, Vector3 spot, Vector3 home, NumberRange levels, float countScale = 1f, float extraScale = 1f)
+    public IReadOnlyList<CharacterEntity> SpawnAt(SpawnGroup picked, Vector3 spot, Vector3 home, NumberRange levels, float countScale = 1f, float extraScale = 1f, float clearance = 0f)
     {
         // A wave comes to fight, a herd's rules would have it only fight back
         var rules = picked.AttacksOnSight == null ? GroupRules.For(picked) with { AttacksOnSight = true } : GroupRules.For(picked);
         var center = PointNear(spot, _spotSearch, out _);
         var group = new NpcGroup(home, rules);
         var placed = new List<(Vector3 Position, float Radius)>();
+        if (clearance > 0f)
+        {
+            placed.Add((spot, clearance));
+        }
+
         foreach (var member in picked.Members)
         {
             var scaled = member.Count.Pick(_random) * (ReferenceEquals(member, picked.Members[0]) ? countScale : extraScale);
@@ -310,6 +350,28 @@ public sealed class PopulationDirector
         while (state.IsActive && state.Groups.Count + state.Respawns.Count < region.Population)
         {
             state.Groups.Add(SpawnGroup(state));
+        }
+    }
+
+    // Creatures of a lair aren't replaced, the lair comes back. Without a player near they go like a region's.
+    private void UpdateLairGroups(List<Vector3> players, ulong now)
+    {
+        var population = _shard.Content.Settings.Population;
+        for (var i = _lairGroups.Count - 1; i >= 0; i--)
+        {
+            var opened = _lairGroups[i];
+            var alive = opened.Members.Where(npc => !IsGone(npc)).ToList();
+            if (alive.Any(npc => players.Any(position => Vector3.Distance(position, npc.Position) <= population.ActivationRadius)))
+            {
+                opened.LastPlayerNear = now;
+                continue;
+            }
+
+            if (alive.Count == 0 || now - opened.LastPlayerNear >= population.DespawnAfterSeconds * 1000UL)
+            {
+                alive.ForEach(npc => _shard.EntityMan.Remove(npc));
+                _lairGroups.RemoveAt(i);
+            }
         }
     }
 

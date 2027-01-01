@@ -191,6 +191,13 @@ public class DamageSystem
         }
 
         deployable.SetCurrentHealth(deployable.CurrentHealth - amount);
+        RunHitAbility(deployable, source);
+
+        // The hit ability may have destroyed or removed it already
+        if (deployable.IsDead || !_shard.Entities.ContainsKey(deployable.EntityId))
+        {
+            return;
+        }
 
         if (deployable.CurrentHealth > 0)
         {
@@ -235,6 +242,21 @@ public class DamageSystem
             _logger.Information("{Name} destroyed by {Source}", thumper, source);
             encounter.OnDestroyed();
         }
+    }
+
+    // A deployable of the zone reacts to its first hit, e.g. a lair bursts open. Players' deployables are
+    // left out until somebody looked at what their hit abilities do.
+    private void RunHitAbility(DeployableEntity deployable, IEntity source)
+    {
+        if (deployable.WasHit || deployable.Owner != null || SDBInterface.GetDeployable(deployable.Type) is not { HitAbilityid: > 0 and var hitAbility })
+        {
+            return;
+        }
+
+        deployable.WasHit = true;
+        deployable.FirstAttacker = source as CharacterEntity ?? (source as BaseAptitudeEntity)?.Owner;
+        var targets = deployable.FirstAttacker is { } attacker ? new AptitudeTargets(attacker) : new AptitudeTargets();
+        _shard.Abilities.HandleActivateAbility(_shard, deployable, hitAbility, _shard.CurrentTime, targets);
     }
 
     private int ApplyHealToDeployable(DeployableEntity deployable, int amount, IEntity source)
