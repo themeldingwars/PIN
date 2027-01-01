@@ -1,0 +1,37 @@
+{
+  "$schema": "../schemas/creature-pools.schema.json",
+  "creature_pools": [
+    {
+      "id": "centauri",
+      "roles": {
+        "basic": [
+          {
+            "monster": 1404,
+            "count": [4, 6]
+          }
+        ],
+        "extra": [
+          {
+            "monster": 1754,
+            "weight": 25
+          },
+          {
+            "monster": 1755,
+            "count": 2,
+            "weight": 13
+          },
+          {
+            "monster": 1417,
+            "weight": 15
+          }
+        ],
+        "heavy": [
+          {
+            "monster": 1426
+          }
+        ]
+      },
+      "notes": "Sertao thumper waves in the 1.6 replays: 4 to 6 Centauri Ticks in every group, a Tick Soldier, two Tick Spinners or a Spitter as the extra, weighted by how often each came, and a Shield Crawler in the heavy groups. The Centauri Mites that show up next to players come from the Spinners and Shield Crawlers, not from the waves. No boss role: the 1.0 wiki's bigger enemies at 60 to 75 % are the Shield Crawlers, nothing recorded shows another one"
+    }
+  ]
+}

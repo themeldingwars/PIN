@@ -1190,8 +1190,7 @@ public sealed class NpcMovementSystem
     /// <param name="dt">The timestep, in seconds.</param>
     private void TickCombat(CharacterEntity npc, NpcMovementComponent comp, float dt)
     {
-        if (!(_shard.Entities.TryGetValue(comp.CombatTargetId, out var entity) &&
-              entity is CharacterEntity { IsAlive: true } target))
+        if (!_shard.Entities.TryGetValue(comp.CombatTargetId, out var entity) || !NpcTargets.IsValid(entity, out var target))
         {
             return;
         }
@@ -1361,14 +1360,13 @@ public sealed class NpcMovementSystem
     /// <param name="facing">The body yaw of this tick, already held to the turn rate.</param>
     private void AimAtCombatTarget(CharacterEntity npc, NpcMovementComponent comp, Quaternion facing)
     {
-        if (!(_shard.Entities.TryGetValue(comp.CombatTargetId, out var entity) &&
-              entity is CharacterEntity { IsAlive: true } target))
+        if (!_shard.Entities.TryGetValue(comp.CombatTargetId, out var entity) || !NpcTargets.IsValid(entity, out var target))
         {
             return;
         }
 
         var muzzle = new Vector3(npc.Position.X, npc.Position.Y, npc.Position.Z + npc.AimHeights.Muzzle);
-        var chest = new Vector3(target.Position.X, target.Position.Y, target.Position.Z + target.AimHeights.Torso);
+        var chest = new Vector3(target.Position.X, target.Position.Y, target.Position.Z + ((target as CharacterEntity)?.AimHeights ?? AimHeights.Biped).Torso);
         var aim = chest - muzzle;
         if (aim.LengthSquared() <= 0.0001f)
         {

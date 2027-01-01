@@ -28,6 +28,7 @@ using GameServer.Systems.MovementRelay;
 using GameServer.Systems.NpcDeath;
 using GameServer.Systems.PlayerRespawn;
 using GameServer.Systems.Population;
+using GameServer.Systems.Thumping;
 using GameServer.Systems.Progression;
 using GameServer.Systems.ProjectileSim;
 using GameServer.Systems.SystemEvents;
@@ -36,6 +37,7 @@ using GameServer.Systems.WeaponSim;
 using GameServer.Systems.ZoneBorders;
 using Shared.Common;
 using Shared.Content.Spawns;
+using Shared.Content.Waves;
 using Shared.Content.Zones;
 using Shared.Udp;
 
@@ -47,6 +49,7 @@ public class Shard : IShard
     private readonly AutoResetEvent _wake = new(false);
     private readonly TimeSpan _gameTickRate;
     private readonly ContentStore _content;
+    private ResourceAreas _resourceAreas;
     private readonly ConcurrentQueue<(ulong DueTime, Action Action)> _postedActions = new();
     private readonly List<(ulong DueTime, Action Action)> _waitingActions = new();
 
@@ -128,6 +131,8 @@ public class Shard : IShard
     public IDictionary<uint, INetworkPlayer> Clients { get; }
     public ZoneContent Content => _content.Zone(ZoneId);
     public IReadOnlyDictionary<string, SpawnTable> SpawnTables => _content.SpawnTables;
+    public IReadOnlyDictionary<string, CreaturePool> CreaturePools => _content.CreaturePools;
+    public IReadOnlyDictionary<string, WavePlan> WavePlans => _content.WavePlans;
     public EventBus EventBus { get; }
     public PhysicsEngine Physics { get; }
     public ShardNavigation Navigation { get; }
@@ -136,6 +141,8 @@ public class Shard : IShard
     public EntityManager EntityMan { get; }
     public EncounterManager EncounterMan { get; }
     public PopulationDirector Population { get; }
+
+    public ResourceAreas ResourceAreas => _resourceAreas ??= ResourceAreas.For(ZoneId, Content.Outposts);
     public AbilitySystem Abilities { get; }
     public ProjectileSim ProjectileSim { get; }
     public WeaponSim WeaponSim { get; }

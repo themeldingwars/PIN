@@ -8,6 +8,7 @@ using GameServer.Entities.Thumper;
 using GameServer.Enums;
 using GameServer.StaticDB;
 using GameServer.Systems.Aptitude;
+using GameServer.Systems.Encounters.Encounters;
 using GameServer.Systems.NpcDeath;
 using GameServer.Systems.SystemEvents;
 using Serilog;
@@ -48,7 +49,7 @@ public class DamageSystem
         }
         else if (target is ThumperEntity thumper)
         {
-            thumper.SetCurrentHealth(thumper.CurrentHealth - Math.Min((uint)amount, thumper.CurrentHealth));
+            ApplyDamageToThumper(thumper, amount, source);
         }
         else
         {
@@ -124,7 +125,7 @@ public class DamageSystem
         {
             CharacterEntity character => character.CharacterState.State != CharacterStateData.CharacterStatus.Dead && character.CurrentHealth > 0,
             DeployableEntity deployable => !deployable.IsDead && deployable.CurrentHealth > 0,
-            ThumperEntity thumper => thumper.CurrentHealth > 0,
+            ThumperEntity thumper => thumper.CanTakeDamage,
             _ => false,
         };
     }
@@ -223,6 +224,17 @@ public class DamageSystem
         }
 
         _shard.EntityMan.SetRemainingLifetime(deployable, (uint)_rules.DestroyedDeployableLingerMs);
+    }
+
+    private void ApplyDamageToThumper(ThumperEntity thumper, int amount, IEntity source)
+    {
+        thumper.SetCurrentHealth(thumper.CurrentHealth - Math.Min((uint)amount, thumper.CurrentHealth));
+
+        if (thumper.CurrentHealth == 0 && thumper.Encounter?.Instance is Thumper encounter)
+        {
+            _logger.Information("{Name} destroyed by {Source}", thumper, source);
+            encounter.OnDestroyed();
+        }
     }
 
     private int ApplyHealToDeployable(DeployableEntity deployable, int amount, IEntity source)

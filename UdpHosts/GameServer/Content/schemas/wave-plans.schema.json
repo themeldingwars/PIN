@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Wave plans, when an encounter's attackers come and in which groups",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "wave_plans": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/$defs/id"
+          },
+          "first_seconds": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Seconds after the encounter starts until the first group, 6 when left out"
+          },
+          "interval_seconds": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Seconds between two groups, 30 when left out"
+          },
+          "interval_jitter_seconds": {
+            "type": "number",
+            "minimum": 0,
+            "description": "How many seconds a gap may be longer or shorter, 5 when left out"
+          },
+          "distance": {
+            "$ref": "common.schema.json#/$defs/range",
+            "description": "How far from the target a group spawns in meters, [70, 100] when left out"
+          },
+          "stages": {
+            "type": "array",
+            "minItems": 1,
+            "description": "A group comes from the last of these whose time has come",
+            "items": {
+              "type": "object",
+              "properties": {
+                "from_seconds": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Seconds into the encounter from when on this one counts, 0 when left out"
+                },
+                "every": {
+                  "$ref": "common.schema.json#/$defs/uint32",
+                  "minimum": 1,
+                  "description": "Only every n-th group, counted from the first, 1 when left out"
+                },
+                "groups": {
+                  "type": "array",
+                  "minItems": 1,
+                  "description": "One of these comes, by weight, out of those the creature pool has every role for",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "weight": {
+                        "$ref": "common.schema.json#/$defs/uint32",
+                        "minimum": 1,
+                        "description": "1 when left out"
+                      },
+                      "roles": {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {
+                          "$ref": "common.schema.json#/$defs/id"
+                        },
+                        "description": "One creature of each role, e.g. [\"basic\", \"extra\", \"extra\"]"
+                      }
+                    },
+                    "required": [
+                      "roles"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "groups"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "max_alive": {
+            "$ref": "common.schema.json#/$defs/uint32",
+            "description": "No new group while this many attackers are alive, times the thumper's scale above 1, 0 for no limit, 24 when left out"
+          },
+          "boss": {
+            "type": "object",
+            "description": "One extra group of bigger enemies, none when left out",
+            "properties": {
+              "roles": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "$ref": "common.schema.json#/$defs/id"
+                },
+                "description": "One creature of each role, the boss doesn't come when the creature pool lacks one of them"
+              },
+              "at_seconds": {
+                "$ref": "common.schema.json#/$defs/range",
+                "description": "Seconds into the encounter when it comes, each one rolls its own moment, [180, 225] (a thumper 60 to 75 % full) when left out"
+              }
+            },
+            "required": [
+              "roles"
+            ],
+            "additionalProperties": false
+          },
+          "source": {
+            "$ref": "common.schema.json#/$defs/source"
+          },
+          "edited": {
+            "$ref": "common.schema.json#/$defs/edited"
+          },
+          "notes": {
+            "$ref": "common.schema.json#/$defs/notes"
+          }
+        },
+        "required": [
+          "id",
+          "stages"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "wave_plans"
+  ],
+  "additionalProperties": false
+}
