@@ -1,4 +1,5 @@
 ﻿using GameServer.Entities;
+using GameServer.Entities.Character;
 using GameServer.StaticDB.Records.aptfs;
 using GameServer.Systems.Combat;
 
@@ -48,6 +49,14 @@ public class TargetHostilesCommand : Command, ICommand
     private static bool IsHostileTo(Context context, IAptitudeTarget target)
     {
         var stance = context.Shard.Hostility.GetStance(context.Self as IEntity, target as IEntity);
+
+        // Neutral is enough for a player. A monster's area attack would otherwise hit its herd, which can mix factions that
+        // are neutral to each other, and every other neutral monster nearby.
+        if (context.Self is CharacterEntity { NpcMovement: { } movement } && target is IEntity entity)
+        {
+            return movement.MayHurt(entity, stance, context.Shard.CurrentTimeLong);
+        }
+
         return stance is HostilityStance.Hostile or HostilityStance.Neutral;
     }
 

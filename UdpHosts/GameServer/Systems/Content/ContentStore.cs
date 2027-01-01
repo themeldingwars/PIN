@@ -125,6 +125,11 @@ public sealed class ContentStore
             {
                 yield return new ContentProblem(null, ContentKinds.SpawnTables.Name, table.Key, $"monster {monster} isn't in the SDB");
             }
+
+            foreach (var command in (table.ActivatedBy ?? []).Where(id => CustomDBInterface.GetActivateSpawnTableCommandDef(id) == null))
+            {
+                yield return new ContentProblem(null, ContentKinds.SpawnTables.Name, table.Key, $"{command} isn't an ActivateSpawnTable command");
+            }
         }
     }
 

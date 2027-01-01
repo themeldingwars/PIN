@@ -28,6 +28,9 @@ public sealed class PopulationDirector
     // How far below and above a polygon's points the navmesh search reaches, hills inside the polygon included
     private const float _polygonNavMeshSearch = 50f;
 
+    // A group this big gets no more help, a Herdmaster calling every minute would grow its herd forever
+    private const int _maxGroupSize = 12;
+
     private readonly Shard _shard;
     private readonly ILogger _logger;
     private readonly Random _random = new();
@@ -150,6 +153,72 @@ public sealed class PopulationDirector
         }
     }
 
+    /// <summary>
+    ///     Spawns one of the table's groups next to the caster, for ActivateSpawnTable. The NPCs join the caster's group
+    ///     and whoever it's fighting. Nothing spawns once the group has <see cref="_maxGroupSize" /> living members.
+    /// </summary>
+    public IReadOnlyList<CharacterEntity> SpawnFor(SpawnTable table, CharacterEntity caster)
+    {
+        if (caster.NpcMovement is not { } casterMovement)
+        {
+            return [];
+        }
+
+        // Called NPCs follow the caster's group, a caster without one starts a group of the style the table spawns
+        var picked = PickGroup(table);
+        var group = casterMovement.Group;
+        if (group == null)
+        {
+            group = new NpcGroup(caster.Position, GroupRules.For(picked));
+            group.Add(caster, caster.Position);
+            casterMovement.Group = group;
+
+            // Wandering is what walks a member home after its leash, one that only stands would stay on the way home
+            if (!casterMovement.HasWander && !casterMovement.HasPatrol)
+            {
+                _shard.AI.Wander(caster, group.Home, group.Rules.Spread);
+            }
+        }
+
+        if (group.Members.Count(npc => !IsGone(npc)) >= _maxGroupSize)
+        {
+            return [];
+        }
+
+        // A hostility hack's target comes before whoever provoked the caster, as it does for the caster itself
+        var enemy = casterMovement.ForcedTargetId != 0 && _shard.CurrentTimeLong < casterMovement.ForcedTargetUntil
+            ? casterMovement.ForcedTargetId
+            : casterMovement.ProvokedBy;
+
+        var spawned = new List<CharacterEntity>();
+        var placed = new List<(Vector3 Position, float Radius)> { (caster.Position, caster.BodySize.Radius) };
+        foreach (var member in picked.Members)
+        {
+            for (var count = member.Count.Pick(_random); count > 0; count--)
+            {
+                var level = table.Level is { } levels ? (byte)levels.Pick(_random) : caster.Level;
+                var position = PlaceMember(caster.Position, group.Rules.Spread, BodySize.ForMonster(member.Monster).Radius, placed);
+                var npc = _shard.EntityMan.SpawnCharacter(member.Monster, position, level: level);
+                var home = group.Rules.SharesHome ? group.Home : position;
+                _shard.AI.Wander(npc, home, group.Rules.Spread);
+                if (npc.NpcMovement is { } movement)
+                {
+                    movement.Group = group;
+                    movement.Provoke(enemy, _shard.CurrentTimeLong);
+
+                    // They join the caster's fight, or a caster chasing past its leash would send them home right away
+                    movement.LastDamagedAt = casterMovement.LastDamagedAt;
+                }
+
+                group.Add(npc, home);
+                spawned.Add(npc);
+            }
+        }
+
+        _logger.Debug("{Caster} called {Count} NPCs of {TableId}", caster, spawned.Count, table.Id);
+        return spawned;
+    }
+
     private void Add(SpawnRegion region)
     {
         // The content store doesn't let a table go while a region uses it
@@ -236,6 +305,11 @@ public sealed class PopulationDirector
                 // A behavior that wanders on its own keeps this center, the AI only sets one when there's none yet
                 var home = rules.SharesHome ? spot : position;
                 _shard.AI.Wander(npc, home, rules.Spread);
+                if (npc.NpcMovement is { } movement)
+                {
+                    movement.Group = spawned;
+                }
+
                 spawned.Add(npc, home);
             }
         }

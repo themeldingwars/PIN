@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace Shared.Content.Spawns;
 
-/// <summary>How the members of a group behave together, the game server has the defaults of each style.</summary>
+/// <summary>How the members of a group behave together, <see cref="GroupStyleDefaults" /> has the defaults of each style.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<GroupStyle>))]
 public enum GroupStyle
 {
