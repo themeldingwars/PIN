@@ -90,6 +90,12 @@ public class MovementRelay
         var movementStateValue = posRotState.MovementState;
         character.MovementStateContainer.MovementStateValue = (ushort)movementStateValue;
 
+        // A report from before a move by the server, or without a position, says nothing about a fall
+        if (!beforeTeleport && (poseData.Flags & MovementPoseFlags.PosRotState) != 0)
+        {
+            Combat.FallDamage.OnMovement(_shard, character, poseData);
+        }
+
         character.JetEnergy.Simulate(input.ShortTime, (ushort)movementStateValue, poseData.Velocity, character.EnergyParams, character.GetJetEnergyCosts());
         var jetpackEnergy = character.JetEnergy.Encode(character.EnergyParams.Max);
 
