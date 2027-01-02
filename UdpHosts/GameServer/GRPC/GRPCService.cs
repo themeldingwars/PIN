@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using GameServer.GRPC.EventHandlers;
@@ -131,6 +132,21 @@ public static class GRPCService
     public static async Task<CharacterUnlocksResponse> GetCharacterUnlocksAsync(long characterId)
     {
         return await _client.GetCharacterUnlocksAsync(new CharacterID { ID = characterId });
+    }
+
+    public static async Task<CharacterReputationResponse> GetCharacterReputationAsync(long characterId)
+    {
+        return await _client.GetCharacterReputationAsync(new CharacterID { ID = characterId });
+    }
+
+    /// <returns>False when RIN couldn't write the standings. A failed rpc throws instead</returns>
+    public static async Task<bool> SaveCharacterReputationAsync(ulong characterGuid, IEnumerable<(uint FactionId, int Points)> standings)
+    {
+        var request = new SaveCharacterReputationReq { CharacterGuid = characterGuid };
+        request.Standings.AddRange(standings.Select(s => new FactionStanding { FactionId = s.FactionId, Points = s.Points }));
+
+        var response = await _client.SaveCharacterReputationAsync(request);
+        return response.Success;
     }
 
     public static async Task SaveCharacterSessionDataAsync(ulong characterId, uint zoneId, uint outpostId, uint timePlayed)

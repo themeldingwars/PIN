@@ -1543,6 +1543,7 @@ public class EntityManager
                     player.Inventory.SendFullInventory();
                     player.Inventory.EnablePartialUpdates = true;
                     player.Unlocks.SendFullUnlocks();
+                    _shard.Reputation.SendSnapshot(player);
                 }
             }
 

@@ -84,6 +84,8 @@ public class CharacterCreationService
         player.Battleframes = new CharacterBattleframes(guid + (byte)GuidService.AdditionalTypes.Character);
         player.Battleframes.LoadRemote(data.Battleframes);
         player.CharacterEntity.Battleframes = player.Battleframes;
+        player.Reputation = new CharacterReputation(guid + (byte)GuidService.AdditionalTypes.Character);
+        player.Reputation.LoadRemote(data.Reputation);
         player.Inventory.ApplyBattleframeBandwidth(player.Battleframes);
 
         int loadoutId;

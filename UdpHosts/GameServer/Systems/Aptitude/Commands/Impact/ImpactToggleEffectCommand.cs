@@ -18,6 +18,7 @@ public class ImpactToggleEffectCommand : Command, ICommand
         {
             ExecutionId = context.ExecutionId,
             SourceAbilityId = context.SourceAbilityId,
+            ItemSdbId = context.ItemSdbId,
             CurrentTime = context.CurrentTime,
         };
 

@@ -21,6 +21,7 @@ using GameServer.Systems.PlayerRespawn;
 using GameServer.Systems.Population;
 using GameServer.Systems.Progression;
 using GameServer.Systems.ProjectileSim;
+using GameServer.Systems.Reputation;
 using GameServer.Systems.SystemEvents;
 using GameServer.Systems.Turret;
 using GameServer.Systems.WeaponSim;
@@ -66,6 +67,7 @@ public interface IShard : IPacketSender
     PlayerRespawnService PlayerRespawn { get; }
     LootService Loot { get; }
     ProgressionService Progression { get; }
+    ReputationService Reputation { get; }
     DuelService Duels { get; }
     uint ZoneId { get; }
     ShardMetrics Metrics { get; }

@@ -25,6 +25,7 @@ using GameServer.Systems.Aptitude.Commands.Self;
 using GameServer.Systems.Aptitude.Commands.SetFlags;
 using GameServer.Systems.Aptitude.Commands.Target;
 using GameServer.Systems.Aptitude.Commands.TinyObject;
+using GameServer.Systems.Aptitude.Commands.Unlock;
 using GameServer.Systems.Aptitude.Commands.Update;
 using Serilog;
 
@@ -681,8 +682,8 @@ public class Factory
             //     return new ReputationModifierCommand(CustomDBInterface.GetReputationModifierCommandDef(commandId));
             // case CommandType.HostilityOverride:
             //     return new HostilityOverrideCommand(CustomDBInterface.GetHostilityOverrideCommandDef(commandId));
-            // case CommandType.AddFactionReputation:
-            //     return new AddFactionReputationCommand(CustomDBInterface.GetAddFactionReputationCommandDef(commandId));
+            case CommandType.AddFactionReputation when CustomDBInterface.GetAddFactionReputationCommandDef(commandId) is { } reputationDef:
+                return new AddFactionReputationCommand(reputationDef);
             // case CommandType.MovementFacing:
             //     return new MovementFacingCommand(SDBInterface.GetMovementFacingCommandDef(commandId));
             case CommandType.RequireFriends:

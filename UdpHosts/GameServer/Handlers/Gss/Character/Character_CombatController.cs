@@ -298,7 +298,7 @@ public static class Character_CombatController
             var activationTime = query.Time;
             var initiator = character as IAptitudeTarget;
             var targets = new AptitudeTargets();
-            var context = shard.Abilities.HandleActivateAbility(shard, initiator, abilityId, activationTime, targets);
+            var context = shard.Abilities.HandleActivateAbility(shard, initiator, abilityId, activationTime, targets, initiate: c => c.ItemSdbId = query.ItemSdbId);
             ReportActivationFailure(character, abilityId, context);
         }
     }
