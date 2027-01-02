@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Numerics;
 using System.Text;
 using AeroMessages.Common;
 using AeroMessages.GSS;
@@ -7,11 +8,13 @@ using AeroMessages.GSS.Character.Command;
 using AeroMessages.GSS.Generic;
 using GameServer.Entities;
 using GameServer.Entities.Character;
+using GameServer.Entities.Vehicle;
 using GameServer.Enums;
 using GameServer.Extensions;
 using GameServer.Protocol;
 using GameServer.Systems.SystemEvents;
 using Serilog;
+using Shared.Content.Chat;
 
 namespace GameServer.Systems.Chat;
 
@@ -60,6 +63,10 @@ public class ChatService
         {
             SendToAll(query.Message, queryChannel, entity);
         }
+        else if (queryChannel == ChatChannel.Whisper)
+        {
+            Whisper(((CharacterEntity)entity).Player, query.HaveTargetName == 1 ? query.TargetName : null, query.Message);
+        }
         else if (queryChannel == ChatChannel.Admin)
         {
             _shard.Admin.ExecuteCommand(query.Message, ((CharacterEntity)entity).Player);
@@ -77,11 +84,28 @@ public class ChatService
         player.NetChannels[ChannelType.UnreliableGss].SendMessage(response, _shard.InstanceId);
     }
 
+    /// <summary>
+    ///     Sends a chat line to the players of this shard. Say and Yell from a character only reach the players near it.
+    /// </summary>
     public void SendToAll(string message, ChatChannel channel, IEntity sender)
     {
         var response = PrepareSingleMessage(message, channel, sender);
+        float? range = channel switch
+        {
+            ChatChannel.Say => ChatRange.Say,
+            ChatChannel.Yell => ChatRange.Yell,
+            _ => null,
+        };
 
-        Broadcast(response);
+        if (range is { } meters && sender is CharacterEntity speaker)
+        {
+            var origin = PositionOf(speaker);
+            Broadcast(response, player => player.CharacterEntity != null && ChatRange.Hears(meters, origin, PositionOf(player.CharacterEntity)));
+        }
+        else
+        {
+            Broadcast(response);
+        }
     }
 
     public void SendDuelResult(string winnerName, string loserName)
@@ -107,6 +131,47 @@ public class ChatService
     public string GetCommandList()
     {
         return _commandService.GetCommandList();
+    }
+
+    // Only the driver of a vehicle moves with it here, a passenger keeps the position it got in at
+    private static Vector3 PositionOf(CharacterEntity character) =>
+        character.AttachedToEntity is VehicleEntity vehicle ? vehicle.Position : character.Position;
+
+    // The client shows its own copy of a whisper, so only the one it is for gets a line
+    private void Whisper(INetworkPlayer sender, string targetName, string message)
+    {
+        var name = PlayerNames.StripArmyTag(targetName);
+        if (name.Length == 0)
+        {
+            return;
+        }
+
+        var online = InstanceTransfer.Shards.Shards
+            .SelectMany(shard => shard.Clients.Values)
+            .Where(player => player.Status == IPlayer.PlayerStatus.Playing && player.CharacterEntity != null)
+            .ToList();
+        var target = PlayerNames.Find(online, player => player.CharacterEntity.StaticInfo.DisplayName, name);
+
+        if (target == null)
+        {
+            // The client takes the first word as the name, so say how to reach a name with spaces
+            var spaced = online.Select(player => player.CharacterEntity.StaticInfo.DisplayName)
+                .FirstOrDefault(other => other.StartsWith(name + " ", StringComparison.OrdinalIgnoreCase));
+            sender.SendDebugChat(spaced == null
+                ? $"{name} is not online"
+                : $"To whisper {spaced}, type the name without spaces: {PlayerNames.WithoutSpaces(spaced)}");
+            return;
+        }
+
+        if (target == sender)
+        {
+            return;
+        }
+
+        // The target may be in another zone, sending to it is done on its shard's thread
+        var response = PrepareSingleMessage(message, ChatChannel.Whisper, sender.CharacterEntity);
+        var shard = target.AssignedShard;
+        shard?.Post(() => target.NetChannels[ChannelType.ReliableGss].SendMessage(response, shard.InstanceId));
     }
 
     private ChatMessageList PrepareSingleMessage(string message, ChatChannel channel, IEntity sender)
@@ -139,7 +204,7 @@ public class ChatService
         return response;
     }
 
-    private void Broadcast(ChatMessageList response)
+    private void Broadcast(ChatMessageList response, Predicate<INetworkPlayer> filter = null)
     {
         if (!WireIds.TryGetGssWireIds(typeof(ChatMessageList), _shard.Settings.GssProtocolVersion, out var typecode, out var messageId))
         {
@@ -148,7 +213,7 @@ public class ChatService
         }
 
         response.SerializeToMemory(out var messageData);
-        _shard.BroadcastGssMessage(_shard.InstanceId, messageId, typecode, messageData.Span, ChannelType.UnreliableGss, static player => player.Status.Equals(IPlayer.PlayerStatus.Playing));
+        _shard.BroadcastGssMessage(_shard.InstanceId, messageId, typecode, messageData.Span, ChannelType.UnreliableGss, player => player.Status.Equals(IPlayer.PlayerStatus.Playing) && (filter == null || filter(player)));
     }
 
     private void OnDebugChatDirectMessage(DebugChatDirectMessageEvent evt)
