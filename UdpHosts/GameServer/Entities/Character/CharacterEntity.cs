@@ -742,6 +742,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     public uint BeginTeleport(Vector3 destination, bool holdMovement)
     {
         EndTeleport();
+        ExcuseFall();
 
         var effectiveTime = unchecked(Shard.CurrentTime + TeleportLeadMs);
         _teleport = new PendingTeleport(destination, effectiveTime, holdMovement);
@@ -2034,6 +2035,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
 
     public void SetSpawnPose()
     {
+        ExcuseFall();
         SpawnPose = new CharacterSpawnPose
         {
             Time = Shard.CurrentTime,
@@ -2235,6 +2237,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     {
         AttachedToEntity = entity;
         AttachedTo = newValue;
+        ExcuseFall();
         Collision.AttachmentPoseId = pose;
         Collision.AttachmentPoseOffset = poseOffset;
         Character_ObserverView.AttachedToProp = AttachedTo;
@@ -2249,6 +2252,7 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
     {
         AttachedToEntity = null;
         AttachedTo = null;
+        ExcuseFall();
         Collision.AttachmentPoseId = 0;
         Collision.AttachmentPoseOffset = Vector3.Zero;
         Character_ObserverView.AttachedToProp = AttachedTo;

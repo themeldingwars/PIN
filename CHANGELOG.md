@@ -24,6 +24,7 @@ If you're coming from 1.2, keep in mind:
   - Deal extra damage on headshots and critical projectile impacts, and scale damage with the power rating
   - Regenerate health out of combat, a combat timer decides when a character is in combat
   - Simulate jet energy and SuperCharge
+  - Damage players who land too fast, with the speeds and damage of the client's console variables; jets, gliders, water and vehicles break the fall
   - Fire weapon and ability projectiles with the client's aim at the moment of the shot, waiting briefly for it to arrive, and let late projectiles catch up
   - Duels between players
 - NPCs

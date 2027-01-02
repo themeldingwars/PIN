@@ -30,6 +30,7 @@ public class TeleportCommand : Command, ICommand
 
         if (context.Self is CharacterEntity character)
         {
+            character.ExcuseFall();
             character.SetPosition(destination);
             context.Shard.Physics.UpdateEntity(character);
 
