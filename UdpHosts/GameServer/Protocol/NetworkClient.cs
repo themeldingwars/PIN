@@ -9,6 +9,7 @@ using AeroMessages.GSS.Generic;
 using GameServer.Enums;
 using GameServer.Extensions;
 using GameServer.Handlers;
+using GameServer.Systems.Squads;
 using Serilog;
 using Serilog.Events;
 using Shared.Udp;
@@ -162,6 +163,7 @@ public class NetworkClient : INetworkClient
             {
                 player.SaveSession();
                 FriendsList.ReportOffline(player);
+                SquadService.OnDisconnected(player);
             }
             finally
             {

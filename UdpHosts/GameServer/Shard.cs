@@ -30,6 +30,7 @@ using GameServer.Systems.PlayerRespawn;
 using GameServer.Systems.Population;
 using GameServer.Systems.Progression;
 using GameServer.Systems.ProjectileSim;
+using GameServer.Systems.Squads;
 using GameServer.Systems.SystemEvents;
 using GameServer.Systems.Turret;
 using GameServer.Systems.WeaponSim;
@@ -119,6 +120,7 @@ public class Shard : IShard
         Duels = new DuelService(this, EventBus, new StandardDuelRules());
         CharacterCreation = new CharacterCreationService(this, EventBus, new StandardCharacterCreationRules());
         ZoneBorders = new ZoneBorderService(this);
+        SquadTracker = new SquadTracker(this);
     }
 
     public DateTime StartTime => DateTimeExtensions.Epoch.AddSeconds(_startTime);
@@ -141,6 +143,7 @@ public class Shard : IShard
     public WeaponSim WeaponSim { get; }
     public TurretSystem TurretSim { get; }
     public ChatService Chat { get; }
+    public SquadTracker SquadTracker { get; }
     public AdminService Admin { get; }
     public DamageSystem Damage { get; }
     public SuperChargeSystem SuperCharge { get; }
@@ -299,6 +302,7 @@ public class Shard : IShard
         last = Metrics.Tick(ShardSystem.Loot, last);
         ZoneBorders.Tick(currentTime);
         last = Metrics.Tick(ShardSystem.Borders, last);
+        SquadTracker.Tick(currentTime);
         UpdatePingTimes(currentTime);
         EventBus.Flush();
         Metrics.Tick(ShardSystem.Events, last);

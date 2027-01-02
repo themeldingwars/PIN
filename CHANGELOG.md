@@ -71,6 +71,8 @@ If you're coming from 1.2, keep in mind:
   - Only send clients the entities around them, scoped by distance
   - Interpolate and relay player movement to the other players
 - Zone chat and emotes
+- Whispers to players in any zone, and Say and Yell only reach the players within 50 and 150 meters
+- Squads: invite, accept, decline, leave, kick and promote, the squad list, squad chat, the squad waypoint and markers for squadmates on the map
 - Friends lists with requests, presence and login notices
 - Admin commands for testing, `/help` lists them all, e.g.:
   - teleport, change the zone, spectate
