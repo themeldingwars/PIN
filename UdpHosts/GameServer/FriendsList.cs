@@ -275,6 +275,31 @@ public static class FriendsList
         }
     }
 
+    /// <summary>
+    ///     What squadmates see of each other: the presence details on the squad channel. The client keeps the first ones it
+    ///     gets for a player, so the old ones are dropped first, as for friends (a guess for this channel).
+    /// </summary>
+    internal static IEnumerable<ChatMessageData> SquadDetails(INetworkPlayer member)
+    {
+        var character = member.CharacterEntity;
+        if (character == null)
+        {
+            return [];
+        }
+
+        return new[] { TransferringAltData(), StateDetailsAltData(PresenceOf(member, character)) }.Select(data => new ChatMessageData
+        {
+            SenderId = character.AeroEntityId,
+            SenderName = character.StaticInfo.DisplayName,
+            Message = string.Empty,
+            Channel = (byte)ChatChannel.Squad,
+            ChatIconFlags = 0,
+            AltData = data,
+            HaveAltEntity = 0,
+            HaveAltString = 0,
+        });
+    }
+
     private static async Task SendPageAsync(INetworkPlayer player, uint page)
     {
         var friends = await FetchAsync(CharacterGuid(player));

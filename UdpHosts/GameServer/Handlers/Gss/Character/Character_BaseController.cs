@@ -18,6 +18,7 @@ using GameServer.Protocol;
 using GameServer.StaticDB;
 using GameServer.StaticDB.Records.customdata;
 using GameServer.Systems.Encounters;
+using GameServer.Systems.Squads;
 using GameServer.Systems.SystemEvents;
 using Serilog;
 using static AeroMessages.GSS.Character.Command.NonDevDebugCommand;
@@ -213,12 +214,27 @@ public static class Character_BaseController
     public static void PlayerReady(NetworkClient client, IShard shard, IPlayer player, ulong entityId, GamePacket packet)
     {
         player.Ready();
-        if (packet.Unpack<PlayerReady>() is { StreamingComplete: not 0 })
+        var streamingComplete = packet.Unpack<PlayerReady>() is { StreamingComplete: not 0 };
+        if (streamingComplete)
         {
             player.StreamingComplete();
         }
 
         FriendsList.ReportOnline((INetworkPlayer)client);
+        SquadService.OnReady((INetworkPlayer)client, streamingComplete);
+    }
+
+    [MessageID(GssCharacterCommand.UpdateChatPartyMembers)]
+    public static void UpdateChatPartyMembers(NetworkClient client, IShard shard, IPlayer player, ulong entityId, GamePacket packet)
+    {
+        SquadService.HandleRequest((INetworkPlayer)client, packet.Unpack<UpdateChatPartyMembers>());
+    }
+
+    [MessageID(GssCharacterCommand.RunTeamManagerCommand)]
+    public static void RunTeamManagerCommand(NetworkClient client, IShard shard, IPlayer player, ulong entityId, GamePacket packet)
+    {
+        var request = packet.Unpack<RunTeamManagerCommand>();
+        SquadService.HandleTeamCommand((INetworkPlayer)client, request.Type, request.PlayerName);
     }
 
     [MessageID(GssCharacterCommand.MovementInput)]

@@ -12,6 +12,7 @@ using GameServer.Entities.Vehicle;
 using GameServer.Enums;
 using GameServer.Extensions;
 using GameServer.Protocol;
+using GameServer.Systems.Squads;
 using GameServer.Systems.SystemEvents;
 using Serilog;
 using Shared.Content.Chat;
@@ -45,6 +46,11 @@ public class ChatService
 
     public void CharacterPerformTextChat(INetworkClient client, IEntity entity, PerformTextChat query)
     {
+        if (entity is CharacterEntity { Player: { } squadMate } && SquadService.HandleChatData(squadMate, (ChatChannel)query.Channel, query.AlternateData))
+        {
+            return;
+        }
+
         if (query.Message.Length == 0 || query.AlternateData.AlternateType != ChatMessageAlternateData.ChatMessageAlternateType.NONE)
         {
             // TODO: AlternateType messages
@@ -62,6 +68,10 @@ public class ChatService
         else if (PublicBroadcastChannels.Contains(queryChannel))
         {
             SendToAll(query.Message, queryChannel, entity);
+        }
+        else if (queryChannel == ChatChannel.Squad)
+        {
+            SquadService.Chat(((CharacterEntity)entity).Player, query.Message);
         }
         else if (queryChannel == ChatChannel.Whisper)
         {
@@ -106,6 +116,22 @@ public class ChatService
         {
             Broadcast(response);
         }
+    }
+
+    /// <summary>
+    ///     Sends a character's line to one player, who may be in another zone, on the reliable channel.
+    /// </summary>
+    public void SendTo(string message, ChatChannel channel, IEntity sender, INetworkPlayer target, ChatMessageAlternateData? altData = null)
+    {
+        var response = PrepareSingleMessage(message, channel, sender);
+        if (altData is { } data)
+        {
+            response.Messages[0].AltData = data;
+        }
+
+        // Sending is done on the thread of the target's shard
+        var shard = target.AssignedShard;
+        shard?.Post(() => target.NetChannels[ChannelType.ReliableGss].SendMessage(response, shard.InstanceId));
     }
 
     public void SendDuelResult(string winnerName, string loserName)
@@ -168,10 +194,7 @@ public class ChatService
             return;
         }
 
-        // The target may be in another zone, sending to it is done on its shard's thread
-        var response = PrepareSingleMessage(message, ChatChannel.Whisper, sender.CharacterEntity);
-        var shard = target.AssignedShard;
-        shard?.Post(() => target.NetChannels[ChannelType.ReliableGss].SendMessage(response, shard.InstanceId));
+        SendTo(message, ChatChannel.Whisper, sender.CharacterEntity, target);
     }
 
     private ChatMessageList PrepareSingleMessage(string message, ChatChannel channel, IEntity sender)

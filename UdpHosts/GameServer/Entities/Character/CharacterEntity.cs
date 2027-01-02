@@ -1890,6 +1890,14 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
         Character_ObserverView.EffectsFlagsProp = EffectsFlags;
     }
 
+    public void SetChatPartyLeaderId(EntityId value)
+    {
+        if (Character_BaseController != null)
+        {
+            Character_BaseController.ChatPartyLeaderIdProp = value;
+        }
+    }
+
     public void SetFriendCount(ushort value)
     {
         FriendCount = value;
