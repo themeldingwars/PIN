@@ -25,6 +25,7 @@ public class AttemptToCalldownVehicleCommand : Command, ICommand
             var position = request.Position;
             var orientation = request.Rotation;
             entityMan.SpawnVehicle(typeId, position, orientation, caller as CharacterEntity);
+            context.Shard.Achievements.OnVehicleCalldown((caller as CharacterEntity)?.Player, typeId);
             result.SetPass();
             return;
         }

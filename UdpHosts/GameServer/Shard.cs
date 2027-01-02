@@ -12,6 +12,7 @@ using GameServer.Entities.Outpost;
 using GameServer.Navigation;
 using GameServer.Physics;
 using GameServer.Protocol;
+using GameServer.Systems.Achievements;
 using GameServer.Systems.Admin;
 using GameServer.Systems.Aptitude;
 using GameServer.Systems.Carryables;
@@ -116,6 +117,7 @@ public class Shard : IShard
         NpcDeath = new NpcDeathService(this, EventBus, npcDeathRules);
         Loot = new LootService(this, EventBus, new StandardLootRules());
         Progression = new ProgressionService(this, EventBus, new StandardProgressionRules());
+        Achievements = new AchievementService(this, EventBus);
         Duels = new DuelService(this, EventBus, new StandardDuelRules());
         CharacterCreation = new CharacterCreationService(this, EventBus, new StandardCharacterCreationRules());
         ZoneBorders = new ZoneBorderService(this);
@@ -153,6 +155,7 @@ public class Shard : IShard
     public NpcDeathService NpcDeath { get; }
     public LootService Loot { get; }
     public ProgressionService Progression { get; }
+    public AchievementService Achievements { get; }
     public DuelService Duels { get; }
     public ZoneBorderService ZoneBorders { get; }
     public ulong InstanceId { get; }
@@ -298,6 +301,7 @@ public class Shard : IShard
         Loot.Tick(deltaTime, currentTime, ct);
         last = Metrics.Tick(ShardSystem.Loot, last);
         ZoneBorders.Tick(currentTime);
+        Achievements.Tick(currentTime);
         last = Metrics.Tick(ShardSystem.Borders, last);
         UpdatePingTimes(currentTime);
         EventBus.Flush();
@@ -328,6 +332,7 @@ public class Shard : IShard
             }
 
             Clients.Remove(player.SocketId);
+            player.Achievements?.Save(player);
             player.Views.Clear();
             player.NetChannels[ChannelType.UnreliableGss].DropViews(InstanceId);
             EntityMan.OnPlayerLeft(player);

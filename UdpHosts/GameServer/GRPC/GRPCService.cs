@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using GameServer.GRPC.EventHandlers;
@@ -131,6 +132,22 @@ public static class GRPCService
     public static async Task<CharacterUnlocksResponse> GetCharacterUnlocksAsync(long characterId)
     {
         return await _client.GetCharacterUnlocksAsync(new CharacterID { ID = characterId });
+    }
+
+    public static async Task<CharacterAchievementsResponse> GetCharacterAchievementsAsync(long characterId)
+    {
+        return await _client.GetCharacterAchievementsAsync(new CharacterID { ID = characterId });
+    }
+
+    /// <returns>False when RIN couldn't write the progress. A failed rpc throws instead</returns>
+    public static async Task<bool> SaveCharacterAchievementsAsync(ulong characterGuid, IEnumerable<(uint Id, uint Time)> completed, IEnumerable<(string Counter, uint Value)> counters)
+    {
+        var request = new SaveCharacterAchievementsReq { CharacterGuid = characterGuid };
+        request.Completed.AddRange(completed.Select(c => new CharacterAchievement { AchievementId = c.Id, CompletedAt = c.Time }));
+        request.Counters.AddRange(counters.Select(c => new CharacterAchievementCounter { Name = c.Counter, Value = c.Value }));
+
+        var response = await _client.SaveCharacterAchievementsAsync(request);
+        return response.Success;
     }
 
     public static async Task SaveCharacterSessionDataAsync(ulong characterId, uint zoneId, uint outpostId, uint timePlayed)

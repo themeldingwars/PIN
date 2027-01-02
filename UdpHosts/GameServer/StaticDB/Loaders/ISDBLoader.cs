@@ -3,6 +3,7 @@ namespace GameServer.StaticDB;
 using System.Collections.Generic;
 using Records.apt;
 using Records.aptfs;
+using Records.clientmissions;
 using Records.dbcharacter;
 using Records.dbconfig;
 using Records.dbelitelevels;
@@ -28,6 +29,8 @@ public interface ISDBLoader
     Dictionary<uint, List<FactionReputations>> LoadFactionReputations();
     Dictionary<uint, List<HitFeedbackEntry>> LoadHitFeedbackEntry();
     Dictionary<uint, Monster> LoadMonster();
+    Dictionary<uint, uint[]> LoadMonsterItemTags();
+    Dictionary<uint, Mission> LoadAchievements();
     Dictionary<byte, MonsterScaling> LoadMonsterScaling();
     Dictionary<uint, Dictionary<ushort, MonsterAttributeRange>> LoadMonsterAttributeRange();
     Dictionary<uint, XPRewardType> LoadXPRewardType();

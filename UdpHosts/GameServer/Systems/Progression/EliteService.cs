@@ -360,6 +360,7 @@ public class EliteService
 
         player.Battleframes.PersistElite(frame.ChassisId);
         player.Battleframes.PersistAvailableUpgrades(frame.ChassisId);
+        _shard.Achievements.OnEliteRanks(player);
     }
 
     private void ApplyRankUpEffect(INetworkPlayer player)

@@ -101,6 +101,18 @@ message BattleframeUpgradeEntry {
    uint32 UpgradeId = 1;
    uint32 Count = 2;
 }
+message CharacterAchievement {
+   uint32 AchievementId = 1;
+   uint32 CompletedAt = 2;
+}
+message CharacterAchievementCounter {
+   string Name = 1;
+   uint32 Value = 2;
+}
+message CharacterAchievementsResponse {
+   repeated CharacterAchievement Completed = 1;
+   repeated CharacterAchievementCounter Counters = 2;
+}
 message CharacterAndBattleframeVisuals {
    BasicCharacterInfo CharacterInfo = 1;
    CharacterVisuals CharacterVisuals = 2;
@@ -435,6 +447,14 @@ message SaveCharacterUnlock {
    uint32 UnlockId = 3;
    uint32 FrameId = 4;
 }
+message SaveCharacterAchievementsReq {
+   uint64 CharacterGuid = 1;
+   repeated CharacterAchievement Completed = 2;
+   repeated CharacterAchievementCounter Counters = 3;
+}
+message SaveCharacterAchievementsResp {
+   bool Success = 1;
+}
 message SaveCurrentBattleframe {
    uint64 CharacterGuid = 1;
    int32 ChassisId = 2;
@@ -579,12 +599,14 @@ service GameServerAPI {
    rpc AuthorizeLogin (LoginAuthorizationRequest) returns (LoginAuthorizationResponse);
    rpc ClaimCurrencyDeliveries (CharacterID) returns (CurrencyDeliveriesResponse);
    rpc GetBattleframeProgression (CharacterID) returns (BattleframeProgressionResponse);
+   rpc GetCharacterAchievements (CharacterID) returns (CharacterAchievementsResponse);
    rpc GetCharacterAndBattleframeVisuals (CharacterID) returns (CharacterAndBattleframeVisuals);
    rpc GetCharacterFriends (CharacterID) returns (CharacterFriendsResponse);
    rpc GetCharacterInventory (CharacterID) returns (CharacterInventoryResponse);
    rpc GetCharacterUnlocks (CharacterID) returns (CharacterUnlocksResponse);
    rpc GetRedBeanBalance (CharacterID) returns (RedBeanBalanceResponse);
    rpc Ping (PingReq) returns (PingResp);
+   rpc SaveCharacterAchievements (SaveCharacterAchievementsReq) returns (SaveCharacterAchievementsResp);
    rpc SettleWalletCharge (SettleWalletChargeReq) returns (SettleWalletChargeResp);
    rpc Stream (stream Command) returns (stream Event);
    rpc TransferCharacter (TransferCharacterReq) returns (TransferCharacterResp);

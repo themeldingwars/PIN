@@ -13,6 +13,7 @@ using GameServer.GRPC;
 using GameServer.Protocol;
 using GameServer.StaticDB.Records.customdata.Encounters;
 using GrpcGameServerAPIClient;
+using Shared.Content.Achievements;
 using Command = GrpcGameServerAPIClient.Command;
 using SinCardTimer = AeroMessages.GSS.Timer;
 
@@ -170,6 +171,7 @@ public class LgvRace : BaseEncounter, IExitAttachmentHandler, IProximityHandler,
     {
         RemoveEntities();
         DismountAndRemoveVehicle(_vehicle);
+        Shard.Achievements.Count(SoloParticipant, AchievementCatalog.LgvRaces);
 
         uint exp;
 

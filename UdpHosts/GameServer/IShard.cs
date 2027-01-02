@@ -5,6 +5,7 @@ using GameServer.Entities;
 using GameServer.Entities.Outpost;
 using GameServer.Navigation;
 using GameServer.Physics;
+using GameServer.Systems.Achievements;
 using GameServer.Systems.Admin;
 using GameServer.Systems.Aptitude;
 using GameServer.Systems.Carryables;
@@ -66,6 +67,7 @@ public interface IShard : IPacketSender
     PlayerRespawnService PlayerRespawn { get; }
     LootService Loot { get; }
     ProgressionService Progression { get; }
+    AchievementService Achievements { get; }
     DuelService Duels { get; }
     uint ZoneId { get; }
     ShardMetrics Metrics { get; }
