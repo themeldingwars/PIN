@@ -292,8 +292,8 @@ public class Factory
             //     return new InteractionCompletionTimeCommand(CustomDBInterface.GetInteractionCompletionTimeCommandDef(commandId));
             // case CommandType.Execute:
             //     return new ExecuteCommand(CustomDBInterface.GetExecuteCommandDef(commandId));
-            // case CommandType.Revive:
-            //     return new ReviveCommand(CustomDBInterface.GetReviveCommandDef(commandId));
+            case CommandType.Revive:
+                return new ReviveCommand(CustomDBInterface.GetReviveCommandDef(commandId));
             case CommandType.RequireHasEffect:
                 return new RequireHasEffectCommand(SDBInterface.GetRequireHasEffectCommandDef(commandId));
             case CommandType.RequireInVehicle:

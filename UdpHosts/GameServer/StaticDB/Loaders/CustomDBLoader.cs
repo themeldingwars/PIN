@@ -252,7 +252,7 @@ public class CustomDBLoader
 
     public Dictionary<uint, ReviveCommandDef> LoadReviveCommandDef()
     {
-        return LoadJSON<ReviveCommandDef>("./StaticDB/CustomData/Todo/aptgss_agsReviveCommandDef.json")
+        return LoadJSON<ReviveCommandDef>("./StaticDB/CustomData/aptgss_agsReviveCommandDef.json")
             .ToDictionary(row => row.Id);
     }
 

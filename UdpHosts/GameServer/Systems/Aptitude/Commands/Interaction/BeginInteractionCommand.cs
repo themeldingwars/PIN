@@ -29,7 +29,7 @@ public class BeginInteractionCommand : ICommand
         source.SetInteractionTarget((IEntity)target);
         source.InteractionExecutionId = context.ExecutionId;
 
-        var abilityId = ((BaseEntity)target).Interaction.StartedAbilityId;
+        var abilityId = ((BaseEntity)target).Interaction?.StartedAbilityId ?? 0;
         if (abilityId != 0)
         {
             context.Shard.Abilities.HandleActivateAbility(
