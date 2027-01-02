@@ -36,9 +36,18 @@ public class EndInteractionCommand : ICommand
         var elapsedMs = context.Shard.CurrentTimeLong - source.InteractionStartedAt;
         source.SetInteractionTarget(null);
 
+        // The target can stop offering it during the hold, like a downed player who bled out. Kept in a variable, as
+        // completing a revive takes it off the target
+        var interaction = interactionEntity.Interaction;
+        if (interaction == null)
+        {
+            result.SetPass();
+            return;
+        }
+
         // Ended before the interaction took as long as its target asks for: cancelled, not completed.
         // The client times the hold itself, so a release right at the end may arrive a little early.
-        if (elapsedMs + _releaseToleranceMs < interactionEntity.Interaction.DurationMs)
+        if (elapsedMs + _releaseToleranceMs < interaction.DurationMs)
         {
             result.SetPass();
             return;
@@ -48,6 +57,11 @@ public class EndInteractionCommand : ICommand
         {
             var message = new InteractionCompleted { Percent = 100 };
             character.Player.NetChannels[ChannelType.ReliableGss].SendMessage(message, character.EntityId);
+        }
+
+        if (interaction.Type == InteractionType.Revive && interactionEntity is CharacterEntity downed && downed.CanBeInteractedBy(character))
+        {
+            context.Shard.CharacterLifecycle.TryRevive(downed, character);
         }
 
         if (interactionEntity is CarryableEntity carryable)
@@ -65,17 +79,17 @@ public class EndInteractionCommand : ICommand
             context.Shard.EncounterMan.Factory.SpawnEncounter(spawnData, character);
         }
 
-        if (interactionEntity.Interaction.LeaderboardId != 0)
+        if (interaction.LeaderboardId != 0)
         {
-            character.OpenLeaderboard(interactionEntity.Interaction.LeaderboardId);
+            character.OpenLeaderboard(interaction.LeaderboardId);
         }
 
-        if (interactionEntity.Interaction.VendorId != 0 && character.IsPlayerControlled)
+        if (interaction.VendorId != 0 && character.IsPlayerControlled)
         {
-            character.OpenVendor(interactionEntity.Interaction.VendorId, interactionEntity.AeroEntityId.Backing);
+            character.OpenVendor(interaction.VendorId, interactionEntity.AeroEntityId.Backing);
         }
 
-        var abilityId = interactionEntity.Interaction.CompletedAbilityId;
+        var abilityId = interaction.CompletedAbilityId;
         if (abilityId != 0)
         {
                 context.Shard.Abilities.HandleActivateAbility(
@@ -92,7 +106,7 @@ public class EndInteractionCommand : ICommand
             ZoneTransfer.BoardTransitDropship(character.Player, deployable.Type);
         }
 
-        var interactionType = interactionEntity.Interaction.Type;
+        var interactionType = interaction.Type;
 
             // if (hack is DeployableEntity { Turret: not null } deployable)
             // {

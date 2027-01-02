@@ -3104,12 +3104,25 @@ public sealed partial class CharacterEntity : BaseAptitudeEntity, IAptitudeTarge
 
     public override bool IsInteractable()
     {
-        return Interaction != null && Interaction.Type != 0 && IsAlive;
+        if (Interaction == null || Interaction.Type == 0)
+        {
+            return false;
+        }
+
+        // A revive is the one thing a character offers while downed
+        return Interaction.Type == InteractionType.Revive
+            ? CharacterState.State == CharacterStateData.CharacterStatus.Incapacitated
+            : IsAlive;
     }
 
     public override bool CanBeInteractedBy(IEntity other)
     {
-        return IsInteractable();
+        if (!IsInteractable())
+        {
+            return false;
+        }
+
+        return Interaction.Type != InteractionType.Revive || other is CharacterEntity { IsPlayerControlled: true, IsAlive: true };
     }
 
     public void SetInteractionTarget(IEntity target)

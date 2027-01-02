@@ -4,6 +4,7 @@ using System.Threading;
 using AeroMessages.GSS.Character;
 using GameServer.Entities;
 using GameServer.Entities.Character;
+using GameServer.StaticDB;
 using GameServer.Systems.Aptitude;
 using GameServer.Systems.SystemEvents;
 using Serilog;
@@ -58,6 +59,8 @@ public class CharacterLifecycleService
 
     public void Reset(CharacterEntity character)
     {
+        ClearReviveInteraction(character);
+
         if (_trackers.TryGetValue(character.EntityId, out var tracker))
         {
             tracker.State = CharacterLifecycleState.Living;
@@ -102,8 +105,19 @@ public class CharacterLifecycleService
         tracker.BleedoutStartTime = 0;
         tracker.DeadStartTime = 0;
 
+        ClearReviveInteraction(target);
         target.SetCharacterState(CharacterStateData.CharacterStatus.Living, target.Shard.CurrentTime);
-        target.SetCurrentHealth(fullHealth ? target.MaxHealth.Value : int.Min(target.CurrentHealth + (target.MaxHealth.Value / 4), target.MaxHealth.Value));
+        if (fullHealth)
+        {
+            target.SetCurrentHealth(target.MaxHealth.Value);
+        }
+        else
+        {
+            var healthShare = SDBInterface.GetConsoleVariableFloat("Revive.HealthPercent", 0.5f);
+            var shieldShare = SDBInterface.GetConsoleVariableFloat("Revive.ShieldPercent", 0f);
+            target.SetCurrentHealth(int.Max(1, (int)(target.MaxHealth.Value * healthShare)));
+            target.SetCurrentShields((int)(target.MaxShields.Value * shieldShare));
+        }
 
         if (reviver != null)
         {
@@ -140,6 +154,14 @@ public class CharacterLifecycleService
             }
 
             HandleBleedoutTick(tracker, character);
+        }
+    }
+
+    private static void ClearReviveInteraction(CharacterEntity character)
+    {
+        if (character.Interaction?.Type == InteractionType.Revive)
+        {
+            character.Interaction = null;
         }
     }
 
@@ -190,6 +212,16 @@ public class CharacterLifecycleService
 
         character.SetCharacterState(CharacterStateData.CharacterStatus.Incapacitated, character.Shard.CurrentTime);
 
+        if (character.IsPlayerControlled)
+        {
+            // Lets other players hold the interact key on them to get them back up
+            character.Interaction = new InteractionComponent
+            {
+                Type = InteractionType.Revive,
+                DurationMs = (uint)SDBInterface.GetConsoleVariableFloat("tweak.InteractReviveMs", 5000f),
+            };
+        }
+
         Logger.Information("{Name} entered bleedout", character);
         _eventBus.Publish(new CharacterEnteredBleedoutEvent(character, tracker.BleedoutStartTime + (ulong)_rules.BleedoutDurationMs));
     }
@@ -209,6 +241,7 @@ public class CharacterLifecycleService
         tracker.State = CharacterLifecycleState.Dead;
         tracker.DeadStartTime = character.Shard.CurrentTimeLong;
 
+        ClearReviveInteraction(character);
         character.SetCharacterState(CharacterStateData.CharacterStatus.Dead, character.Shard.CurrentTime);
         character.Alive = false;
 

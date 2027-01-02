@@ -18,6 +18,7 @@ If you're coming from 1.2, keep in mind:
   - Detect hits against the world and the hit shapes of characters, deployables and vehicles
   - Apply damage with damage types and the damage response of the target, show damage numbers and hit sounds through hit feedback
   - Let characters die with the matching gib visuals and respawn
+  - Revive downed players by holding the interact key on them, or with abilities that revive
   - Decide who can fight whom through faction hostility, between players, NPCs, deployables and turrets
   - Fire projectiles from abilities and deal area damage in a radius, a sphere or a cone
   - Track ammo per weapon and fire mode like the client: clips regenerate on every weapon, ammo pickups refill the reserve, and each weapon slot keeps its fire mode
