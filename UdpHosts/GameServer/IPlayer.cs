@@ -27,6 +27,7 @@ public interface IPlayer
     CharacterInventory Inventory { get; set; }
     CharacterUnlocks Unlocks { get; set; }
     CharacterBattleframes Battleframes { get; set; }
+    CharacterReputation Reputation { get; set; }
     PlayerStatus Status { get; set; }
     PlayerPreferences Preferences { get; }
     Zone CurrentZone { get; }

@@ -20,6 +20,7 @@ public class ImpactApplyEffectCommand : Command, ICommand
         {
             ExecutionId = context.ExecutionId,
             SourceAbilityId = context.SourceAbilityId,
+            ItemSdbId = context.ItemSdbId,
             CurrentTime = context.CurrentTime,
             ExecutionHint = ExecutionHint.ApplyEffect,
             DamagePoints = context.IsEffectContext ? 0 : context.DamagePoints,

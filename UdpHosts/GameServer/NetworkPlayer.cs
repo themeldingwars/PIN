@@ -55,6 +55,7 @@ public class NetworkPlayer : NetworkClient, INetworkPlayer
     public CharacterInventory Inventory { get; set; }
     public CharacterUnlocks Unlocks { get; set; }
     public CharacterBattleframes Battleframes { get; set; }
+    public CharacterReputation Reputation { get; set; }
     public uint PlayedSince { get; set; }
     public bool SessionSaved { get; set; }
     public bool TransferringZone { get; set; }

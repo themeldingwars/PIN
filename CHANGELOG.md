@@ -39,6 +39,7 @@ If you're coming from 1.2, keep in mind:
   - Award XP for kills, scaled by the level and XP modifiers, and level up battleframes along the SDB's progression curve
   - Drop loot from the loot tables of monsters and destroyed deployables, collected loot goes into the inventory
   - Grant and persist unlocks such as battleframes and titles
+  - Faction reputation: lost for killing members of hostile factions, shared with their allies and enemies, raised by the reputation items, and saved
   - Elite rank bonuses
   - Scale item stats with modules, perks and level sync, and persist the perks
   - Exchange currencies and red beans

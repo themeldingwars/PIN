@@ -32,6 +32,9 @@ public class Context
     public uint ChainId { get; set; }
     public uint AbilityId { get; set; }
     public uint SourceAbilityId { get; set; }
+
+    /// <summary>The item the player used to start the ability, 0 when it wasn't an item.</summary>
+    public uint ItemSdbId { get; set; }
     public bool Success { get; set; }
     public IShard Shard { get; set; }
     public AbilitySystem Abilities { get; set; }
@@ -133,6 +136,7 @@ public class Context
             ChainId = original.ChainId,
             AbilityId = original.AbilityId,
             SourceAbilityId = original.SourceAbilityId,
+            ItemSdbId = original.ItemSdbId,
             Success = original.Success,
             Shard = original.Shard,
             Abilities = original.Abilities,

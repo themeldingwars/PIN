@@ -158,6 +158,9 @@ message CharacterLoadoutVisualsEntry {
    uint32 ConfigId = 2;
    repeated LoadoutVisual Visuals = 3;
 }
+message CharacterReputationResponse {
+   repeated FactionStanding Standings = 1;
+}
 message CharacterResource {
    uint32 SdbId = 1;
    uint32 Quantity = 2;
@@ -287,6 +290,10 @@ message Event {
       CurrencyDeliveriesAvailable CurrencyDeliveriesAvailable = 19;
       RedBeansUpdated RedBeansUpdated = 20;
    }
+}
+message FactionStanding {
+   uint32 FactionId = 1;
+   int32 Points = 2;
 }
 message FriendNotification {
    repeated uint64 TargetGuids = 1 [packed = false];
@@ -435,6 +442,13 @@ message SaveCharacterUnlock {
    uint32 UnlockId = 3;
    uint32 FrameId = 4;
 }
+message SaveCharacterReputationReq {
+   uint64 CharacterGuid = 1;
+   repeated FactionStanding Standings = 2;
+}
+message SaveCharacterReputationResp {
+   bool Success = 1;
+}
 message SaveCurrentBattleframe {
    uint64 CharacterGuid = 1;
    int32 ChassisId = 2;
@@ -582,9 +596,11 @@ service GameServerAPI {
    rpc GetCharacterAndBattleframeVisuals (CharacterID) returns (CharacterAndBattleframeVisuals);
    rpc GetCharacterFriends (CharacterID) returns (CharacterFriendsResponse);
    rpc GetCharacterInventory (CharacterID) returns (CharacterInventoryResponse);
+   rpc GetCharacterReputation (CharacterID) returns (CharacterReputationResponse);
    rpc GetCharacterUnlocks (CharacterID) returns (CharacterUnlocksResponse);
    rpc GetRedBeanBalance (CharacterID) returns (RedBeanBalanceResponse);
    rpc Ping (PingReq) returns (PingResp);
+   rpc SaveCharacterReputation (SaveCharacterReputationReq) returns (SaveCharacterReputationResp);
    rpc SettleWalletCharge (SettleWalletChargeReq) returns (SettleWalletChargeResp);
    rpc Stream (stream Command) returns (stream Event);
    rpc TransferCharacter (TransferCharacterReq) returns (TransferCharacterResp);
