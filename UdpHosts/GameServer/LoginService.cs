@@ -85,7 +85,11 @@ public static class LoginService
         var (battleframes, battleframesFailed) = await FetchAsync(() => GRPCService.GetBattleframeProgressionAsync((long)characterId), "character battleframe progression");
         var (redBeans, _) = await FetchAsync(() => GRPCService.GetRedBeanBalanceAsync((long)characterId), "account red beans");
 
-        return new CharacterData(character, inventory, unlocks, battleframes, redBeans)
+        // A save of the character may still be on its way, e.g. from the shard it just left
+        await CharacterAchievements.SavedAsync(characterId);
+        var (achievements, _) = await FetchAsync(() => GRPCService.GetCharacterAchievementsAsync((long)characterId), "character achievements");
+
+        return new CharacterData(character, inventory, unlocks, battleframes, redBeans, achievements)
         {
             FetchFailed = characterFailed || inventoryFailed || unlocksFailed || battleframesFailed,
         };

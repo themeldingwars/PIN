@@ -527,6 +527,11 @@ public class ProgressionService
 
         player.Battleframes.Persist(chassisId);
 
+        if (levelsGained > 0)
+        {
+            _shard.Achievements.OnFrameLevel(player, chassisId, newLevel);
+        }
+
         return new ProgressionUpdate(chassisId, frame.Level, frame.CurrentXp, frame.LifetimeXp, levelsGained, GetXpCost(frame.Level));
     }
 

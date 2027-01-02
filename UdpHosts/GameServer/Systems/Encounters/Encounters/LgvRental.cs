@@ -4,6 +4,7 @@ using GameServer.Entities;
 using GameServer.Entities.Deployable;
 using GameServer.Entities.Vehicle;
 using GameServer.StaticDB.Records.customdata.Encounters;
+using Shared.Content.Achievements;
 
 namespace GameServer.Systems.Encounters.Encounters;
 
@@ -80,6 +81,7 @@ public class LgvRental : BaseEncounter, IDonationHandler, IExitAttachmentHandler
         Shard.EncounterMan.ClearRemainingLifetime(this);
 
         _vehicle = Shard.EntityMan.SpawnVehicle(_rentalCobraR54, character.Position, character.Orientation, character, true);
+        Shard.Achievements.Count(player, AchievementCatalog.RentalCalldowns);
         _vehicle.Encounter = new EncounterComponent()
         {
             EncounterId = EntityId, Instance = this, Events = EncounterComponent.Event.ExitAttachment,

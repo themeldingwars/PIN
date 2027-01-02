@@ -6,6 +6,7 @@ using System.Linq;
 using FauFau.Formats;
 using Records.apt;
 using Records.aptfs;
+using Records.clientmissions;
 using Records.dbcharacter;
 using Records.dbconfig;
 using Records.dbelitelevels;
@@ -135,6 +136,20 @@ public class StaticDBLoader : ISDBLoader
     public Dictionary<uint, Monster> LoadMonster()
     {
         return LoadStaticDB<Monster>("dbcharacter::Monster")
+        .ToDictionary(row => row.Id);
+    }
+
+    public Dictionary<uint, uint[]> LoadMonsterItemTags()
+    {
+        return LoadStaticDB<MonsterItemTags>("dbcharacter::MonsterItemTags")
+        .GroupBy(row => row.ObjectId)
+        .ToDictionary(group => group.Key, group => group.Select(row => row.TagId).ToArray());
+    }
+
+    public Dictionary<uint, Mission> LoadAchievements()
+    {
+        return LoadStaticDB<Mission>("clientmissions::Mission")
+        .Where(row => row.IsAchievement != 0)
         .ToDictionary(row => row.Id);
     }
 

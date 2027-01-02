@@ -6,6 +6,7 @@ using System.Linq;
 using FauFau.Formats;
 using Records.apt;
 using Records.aptfs;
+using Records.clientmissions;
 using Records.dbcharacter;
 using Records.dbconfig;
 using Records.dbelitelevels;
@@ -37,6 +38,8 @@ public class SDBInterface
     private static Dictionary<uint, List<FactionReputations>> _factionReputations;
     private static Dictionary<uint, List<HitFeedbackEntry>> _hitFeedbackEntry;
     private static Dictionary<uint, Monster> _monster;
+    private static Dictionary<uint, uint[]> _monsterItemTags;
+    private static Dictionary<uint, Mission> _achievements;
     private static Dictionary<byte, MonsterScaling> _monsterScaling;
     private static Dictionary<uint, Dictionary<ushort, MonsterAttributeRange>> _monsterAttributeRange;
     private static Dictionary<uint, XPRewardType> _xpRewardType;
@@ -337,6 +340,8 @@ public class SDBInterface
         _factionReputations = loader.LoadFactionReputations();
         _hitFeedbackEntry = loader.LoadHitFeedbackEntry();
         _monster = loader.LoadMonster();
+        _monsterItemTags = loader.LoadMonsterItemTags();
+        _achievements = loader.LoadAchievements();
         _monsterScaling = loader.LoadMonsterScaling();
         _monsterAttributeRange = loader.LoadMonsterAttributeRange();
         _xpRewardType = loader.LoadXPRewardType();
@@ -672,6 +677,9 @@ public class SDBInterface
     public static List<HitFeedbackEntry> GetHitFeedbackEntries(uint hitfeedbackId) => _hitFeedbackEntry.GetValueOrDefault(hitfeedbackId);
 
     public static Monster GetMonster(uint id) => _monster.GetValueOrDefault(id);
+    public static uint[] GetMonsterItemTags(uint monsterId) => _monsterItemTags.GetValueOrDefault(monsterId, []);
+    public static Mission GetMission(uint achievementId) => _achievements.GetValueOrDefault(achievementId);
+    public static IReadOnlyCollection<Mission> GetAchievements() => _achievements.Values;
     public static MonsterScaling GetMonsterScaling(byte level) => _monsterScaling.GetValueOrDefault(level);
     public static XPRewardType GetXPRewardType(uint id) => _xpRewardType.GetValueOrDefault(id);
     public static IReadOnlyDictionary<ushort, MonsterAttributeRange> GetMonsterAttributeRange(uint monsterId) => _monsterAttributeRange.GetValueOrDefault(monsterId) ?? _noMonsterAttributeRange;

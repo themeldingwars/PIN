@@ -33,6 +33,12 @@ public static class Character_BaseController
 
     private static readonly ILogger _logger = Log.ForContext(typeof(Character_BaseController));
 
+    [MessageID(GssCharacterCommand.RequestAllAchievements)]
+    public static void RequestAllAchievements(NetworkClient client, IShard shard, IPlayer player, ulong entityId, GamePacket packet)
+    {
+        shard.Achievements.SendAll(client as INetworkPlayer);
+    }
+
     [MessageID(GssCharacterCommand.SelectEliteLevelsAward)]
     public static void SelectEliteLevelsAward(NetworkClient client, IShard shard, IPlayer player, ulong entityId, GamePacket packet)
     {

@@ -13,6 +13,7 @@ using GameServer.StaticDB;
 using GameServer.Systems.CharacterLifecycle;
 using GameServer.Systems.SystemEvents;
 using Serilog;
+using Shared.Content.Achievements;
 
 namespace GameServer.Systems.Duels;
 
@@ -276,10 +277,12 @@ public class DuelService
         if (winningTeam == _initiatorTeam)
         {
             _shard.Chat.SendDuelResult(duel.InitiatorName, duel.RecipientName);
+            _shard.Achievements.Count(duel.InitiatorPlayer, AchievementCatalog.DuelsWon);
         }
         else if (winningTeam == _recipientTeam)
         {
             _shard.Chat.SendDuelResult(duel.RecipientName, duel.InitiatorName);
+            _shard.Achievements.Count(duel.RecipientPlayer, AchievementCatalog.DuelsWon);
         }
 
         foreach (var character in new[] { duel.Initiator, duel.Recipient })

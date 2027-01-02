@@ -1,3 +1,4 @@
+using GrpcAchievementsResponse = GrpcGameServerAPIClient.CharacterAchievementsResponse;
 using GrpcCharacter = GrpcGameServerAPIClient.CharacterAndBattleframeVisuals;
 using GrpcInventoryResponse = GrpcGameServerAPIClient.CharacterInventoryResponse;
 using GrpcProgressionResponse = GrpcGameServerAPIClient.BattleframeProgressionResponse;
@@ -11,7 +12,8 @@ public sealed record CharacterData(
     GrpcInventoryResponse Inventory,
     GrpcUnlocksResponse Unlocks,
     GrpcProgressionResponse Battleframes,
-    GrpcRedBeanBalanceResponse RedBeans)
+    GrpcRedBeanBalanceResponse RedBeans,
+    GrpcAchievementsResponse Achievements)
 {
     public bool FetchFailed { get; init; }
 
